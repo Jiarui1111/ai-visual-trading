@@ -31,4 +31,4 @@ scripts/build.ts      前后端构建
 tests/                回放与 HTTP 接口测试
 ```
 
-运行 `npm run check` 可完成类型检查、测试和构建。构建结果位于 `dist/`，源代码均为 TypeScript。后续产品目标和实时模拟盘范围见 [产品方案](docs/AI可视化交易-产品方案.md)。
+运行 `npm run check` 可完成类型检查、测试和构建。构建结果位于 `dist/`，源代码均为 TypeScript。后续目标见 [产品方案](docs/AI可视化交易-产品方案.md)，参考产品的流程与下一阶段验收见 [参考产品对齐方案](docs/参考产品对齐方案.md)。
