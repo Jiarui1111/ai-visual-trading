@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#090a13" />
+  <title>AI 可视化交易 · 交易办公室</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="page-glow" aria-hidden="true"></div>
+  <main class="shell">
+    <header class="masthead">
+      <div class="brand-wrap">
+        <div class="brand-mark" aria-hidden="true"><span>◕</span></div>
+        <div>
+          <p class="eyebrow">AUTONOMOUS TRADING DESK <span class="tiny-star">✦</span> VISUAL LAB</p>
+          <h1>AI 可视化交易<span class="title-plus"> / THE OFFICE</span></h1>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="mode-pill"><span class="dot"></span> <span id="modeLabel">示例数据回放</span></div>
+        <div class="clock-box"><small>SCENARIO TIME</small><strong id="clock">09:00</strong></div>
+      </div>
+    </header>
+
+    <section class="topline" aria-label="账户概要">
+      <span><i class="status-light"></i> DESK ONLINE <b>·</b> 单币工作流</span>
+      <span>账户权益 <strong id="topEquity">—</strong></span>
+      <span>已实现收益 <strong id="topPnl">$0.00</strong></span>
+      <span>场景进度 <strong id="topProgress">—</strong></span>
+    </section>
+
+    <section class="agent-grid" id="agentGrid" aria-label="办公室角色状态"></section>
+
+    <section class="office-board" aria-label="交易办公室">
+      <div class="board-head">
+        <div><span class="section-kicker">01 / LIVE WORKSPACE</span><h2>交易办公室 <span>TRADING FLOOR</span></h2></div>
+        <div class="phase-chip"><span class="pulse-dot"></span><span id="phaseLabel">待命</span></div>
+      </div>
+
+      <div class="office-scene">
+        <div class="scene-scanlines" aria-hidden="true"></div>
+        <div class="wall-label wall-label-left">FOCUS<br>ON DATA</div>
+        <div class="wall-label wall-label-right">ONE<br>POSITION</div>
+        <div class="side-monitor side-monitor-left" aria-hidden="true"><span>MARKET RADAR</span><div class="bar-pack"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="side-monitor side-monitor-right" aria-hidden="true"><span>RISK SIGNAL</span><div class="radar-rings"><i></i><i></i><i></i></div></div>
+
+        <div class="main-screen">
+          <div class="screen-top"><span class="screen-logo">◕</span><span id="marketChainLabel">MARKET</span><span id="screenPrice">—</span></div>
+          <div class="screen-chart" id="marketChart"></div>
+          <div class="screen-bottom"><span id="screenSymbol">—</span><span id="screenStatus">等待扫描</span></div>
+        </div>
+
+        <div class="workstations" id="workstations" aria-label="角色工位"></div>
+        <div class="office-floor-grid" aria-hidden="true"></div>
+        <div class="floor-caption"><span>SCANNING → VETTING → PICKING → SIZING → FILLING → EXITING</span><span class="floor-running">● SYSTEM LOOP</span></div>
+      </div>
+
+      <div class="playback-bar">
+        <div class="playback-actions">
+          <button class="icon-btn" id="restartBtn" type="button" aria-label="重新播放" title="重新播放">↺</button>
+          <button class="icon-btn" id="prevBtn" type="button" aria-label="上一步" title="上一步">❮</button>
+          <button class="play-btn" id="playBtn" type="button" aria-label="暂停播放"><span id="playIcon">Ⅱ</span><span id="playText">暂停</span></button>
+          <button class="icon-btn" id="nextBtn" type="button" aria-label="下一步" title="下一步">❯</button>
+        </div>
+        <div class="timeline-wrap"><input id="timeline" type="range" min="0" max="0" value="0" aria-label="回放进度" /><div class="timeline-labels"><span id="timelineStart">—</span><span id="timelineNow">—</span><span id="timelineEnd">—</span></div></div>
+        <button class="speed-btn" id="speedBtn" type="button" aria-label="播放速度">1×</button>
+      </div>
+    </section>
+
+    <section class="performance" aria-label="模拟账户走势">
+      <div class="panel-title-row"><div><span class="section-kicker">02 / ACCOUNT PERFORMANCE</span><h2>模拟账户走势</h2></div><span class="panel-meta">起始资金 <span id="openingBalance">—</span> · 含模拟手续费</span></div>
+      <div class="performance-content"><div class="equity-chart" id="equityChart"></div><div class="balance-stat"><span>ACCOUNT EQUITY</span><strong id="balanceBig">—</strong><small id="balanceDelta">—</small></div></div>
+    </section>
+
+    <div class="lower-grid">
+      <section class="detail-panel" aria-label="候选代币与决策详情">
+        <div class="panel-title-row"><div><span class="section-kicker">03 / CANDIDATE REVIEW</span><h2>候选与判断</h2></div><span class="panel-meta" id="candidateCount">0 个候选</span></div>
+        <div class="candidate-list" id="candidateList"></div>
+        <div class="evidence-head"><span>CHECKS / 审查依据</span><span id="selectedRoleName">点击工位查看角色</span></div>
+        <div class="evidence-list" id="evidenceList"></div>
+      </section>
+      <section class="activity-panel" aria-label="事件与成交记录">
+        <div class="panel-title-row"><div><span class="section-kicker">04 / DECISION LOG</span><h2>办公室流水</h2></div><span class="panel-meta" id="eventCount">1 条事件</span></div>
+        <div class="current-decision"><span id="activeRoleTag">SYSTEM</span><strong id="eventTitle">正在加载回放</strong><p id="eventDescription">读取场景数据中。</p></div>
+        <div class="activity-list" id="activityList"></div>
+        <div class="orders-head">成交记录 <span id="orderCount">0 笔</span></div>
+        <div class="order-list" id="orderList"></div>
+      </section>
+    </div>
+
+    <footer class="footer"><span>AI 可视化交易 / TRADING OFFICE</span><span>所有代币、价格与成交均为示例数据 · 不连接真实市场或账户</span></footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

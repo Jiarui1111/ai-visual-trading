@@ -1,0 +1,34 @@
+import { build } from 'esbuild';
+import { copyFile, mkdir, rm } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '..');
+const output = resolve(root, 'dist');
+const publicDir = resolve(output, 'public');
+
+await rm(output, { recursive: true, force: true });
+await mkdir(publicDir, { recursive: true });
+
+await Promise.all([
+  build({
+    entryPoints: [resolve(root, 'src/client/main.ts')],
+    outfile: resolve(publicDir, 'app.js'),
+    bundle: true,
+    format: 'esm',
+    target: 'es2022',
+    minify: false,
+  }),
+  build({
+    entryPoints: [resolve(root, 'src/server/index.ts')],
+    outfile: resolve(output, 'server.js'),
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node24',
+    packages: 'external',
+  }),
+  copyFile(resolve(root, 'index.html'), resolve(publicDir, 'index.html')),
+  copyFile(resolve(root, 'src/client/styles.css'), resolve(publicDir, 'styles.css')),
+]);
+
+console.log('Built client and server in dist/');
