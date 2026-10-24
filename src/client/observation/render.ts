@@ -1,0 +1,93 @@
+import type { CandidateObservation, ObservationRun, ObservationSnapshot } from '../../shared/observation.ts';
+import type { RoleId } from '../../shared/types.ts';
+import { roles } from '../../shared/roles.ts';
+import { element, escapeHtml } from '../render/html.ts';
+import { renderOfficeRoles } from '../render/roles.ts';
+import { observationRoleState, selectObservedCandidate } from './view.ts';
+
+const statusLabels = { running: '扫描中', completed: '扫描完成', partial: '部分完成', failed: '扫描失败', interrupted: '已中断' };
+const candidateLabels = { rejected: '拒绝', waiting: '等待复查', incomplete: '数据不足', awaiting_review: '等待审查' };
+export const displayTime = (time: string | null): string => time ? new Date(time).toLocaleString('zh-CN', { hour12: false }) : '—';
+const metric = (value: number | null): string => value === null ? '未知' : value.toLocaleString('en-US', { maximumSignificantDigits: 7 });
+const rowMarkup = (rows: [string, string][]) => rows.map(([label, value]) => `<div class="evidence-row ${/未通过/.test(value) ? 'danger' : /未知|未验证|未接入|尚未|缺失/.test(value) ? 'warning' : ''}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('');
+
+function evidence(candidate: CandidateObservation): string {
+  const { token } = candidate;
+  const rows: [string, string][] = [
+    ['状态', candidateLabels[candidate.status]], ['原因', candidate.reason], ['链与合约', token.id], ['交易池', token.poolAddress],
+    ['采集时间', displayTime(token.fetchedAt)], ['来源', token.source], ['来源请求', token.sourceUrl],
+    ['价格快照 USD', metric(token.priceUsd)], ['池创建时间', displayTime(token.poolCreatedAt)], ['代币发行时间', '未接入（池创建时间不能替代）'],
+  ];
+  for (const check of candidate.checks) rows.push([check.label,
+    `${metric(check.value)} ${check.unit} / 门槛 ${metric(check.minimum)}${check.maximum === null ? ' 以上' : `～${metric(check.maximum)}`} / ${check.status === 'passed' ? '通过' : check.status === 'unknown' ? '未知' : '未通过'}`]);
+  if (candidate.nextReviewAt) rows.push(['最早复查时间', displayTime(candidate.nextReviewAt)]);
+  rows.push(['链上权限、持币分布与可卖出性', '尚未接入，未通过安全审查'], ['项目账号及社交正文', '尚未接入，未生成社交结论']);
+  if (candidate.judgment) {
+    const judgment = candidate.judgment;
+    rows.push(['Jev 市场判断模型', judgment.model], ['问题版本', judgment.questionVersion],
+      ['动量已消耗概率 / 上限 0.60', String(judgment.answers.momentum_already_spent)],
+      ['流动性适合观察金额概率 / 下限 0.60', String(judgment.answers.liquidity_fits_ticket)],
+      ['市场判断结果', judgment.passed ? '数值通过，仍需安全与社交审查' : '未通过市场观察阈值']);
+  } else rows.push(['Jev 市场判断', '尚无结果']);
+  return rowMarkup(rows) + `<details class="raw-evidence"><summary>查看已保存的来源字段${candidate.judgment ? '与模型输入' : ''}</summary><pre>${escapeHtml(JSON.stringify({ source: token.sourceSnapshot, ...(candidate.judgment ? { judgmentInput: candidate.judgment.input } : {}) }, null, 2))}</pre></details>`;
+}
+
+export function renderObservation(snapshot: ObservationSnapshot, run: ObservationRun | null,
+  selection: { role: RoleId | null; candidate: string | null; runId: string }): void {
+  const candidates = run?.candidates ?? [];
+  const selected = selectObservedCandidate(run, selection.candidate);
+  const last = run?.events.at(-1);
+  element('clock').textContent = run ? new Date(run.startedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '—';
+  element('clock').title = displayTime(run?.startedAt ?? null);
+  element('deskStatus').textContent = selection.runId ? '历史扫描记录' : snapshot.running ? '后台扫描中 · SOLANA' : '后台等待下一轮 · SOLANA';
+  element('topEquity').textContent = String(candidates.length);
+  element('topPnl').textContent = String(candidates.filter((candidate) => candidate.checks.every((check) => check.status === 'passed')).length);
+  element('topProgress').textContent = snapshot.nextRunAt ? new Date(snapshot.nextRunAt).toLocaleTimeString('zh-CN', { hour12: false }) : snapshot.running ? '扫描中' : '等待调度';
+  element('phaseLabel').textContent = run ? statusLabels[run.status] : '等待扫描记录';
+  element('marketChainLabel').textContent = 'MARKET / SOLANA';
+  element('screenSymbol').textContent = selected ? `${selected.token.symbol} / SOLANA` : '尚无代币快照';
+  element('screenPrice').textContent = selected?.token.priceUsd != null ? `$${metric(selected.token.priceUsd)}` : '—';
+  element('screenStatus').textContent = '采集快照 · 尚未采集 K 线';
+  element('marketChart').innerHTML = selected ? `<div class="market-snapshot">${[['LIQUIDITY', selected.token.liquidityUsd], ['VOLUME 24H', selected.token.volume24hUsd], ['MARKET CAP', selected.token.marketCapUsd]].map(([label, value]) => `<div><small>${label}</small><strong>${escapeHtml(metric(value as number | null))}</strong></div>`).join('')}<p>仅显示本次公开接口快照</p></div>` : '<div class="empty-copy">等待真实市场采集记录</div>';
+  renderOfficeRoles((role) => observationRoleState(run, role), selection.role);
+
+  const alert = element('observationAlert');
+  alert.hidden = false;
+  alert.textContent = run?.error ? `${run.error.code} · ${run.error.message}`
+    : `每 ${snapshot.intervalSeconds / 60} 分钟扫描；Jev 市场判断${snapshot.judgeConfigured ? '已配置' : '未接入'}。链上安全与社交证据尚未接入，当前只观察，不生成拟交易或成交。`;
+  alert.classList.toggle('error', Boolean(run?.error));
+  element('observationMeta').textContent = run ? `${displayTime(run.startedAt)} · ${run.ruleVersion}` : '等待首次后台扫描';
+  element('observationStats').innerHTML = [
+    ['采集候选', candidates.length], ['拒绝', candidates.filter((candidate) => candidate.status === 'rejected').length],
+    ['等待复查', candidates.filter((candidate) => candidate.status === 'waiting').length],
+    ['数据不足 / 待审查', candidates.filter((candidate) => ['incomplete', 'awaiting_review'].includes(candidate.status)).length],
+  ].map(([label, count]) => `<div><span>${escapeHtml(label)}</span><strong>${count}</strong></div>`).join('');
+  element('candidateCount').textContent = `${candidates.length} 个候选`;
+  element('candidateList').innerHTML = candidates.length ? candidates.map((candidate) => `<button type="button" class="candidate-card" data-candidate="${escapeHtml(candidate.token.id)}" aria-pressed="${candidate.token.id === selected?.token.id}"><span><strong>${escapeHtml(candidate.token.symbol)}</strong><small>${escapeHtml(candidate.token.id)}</small></span><span class="tag ${candidate.status === 'rejected' ? 'rejected' : ''}">${candidateLabels[candidate.status]}</span></button>`).join('')
+    : `<div class="empty-copy">${run?.sourceStatus === 'failed' ? '数据来源不可用，本轮没有可核对的候选。' : run?.status === 'running' ? '后台正在采集…' : '本轮暂无候选记录。'}</div>`;
+
+  if (selection.role) {
+    const role = roles.find((role) => role.id === selection.role)!;
+    const state = observationRoleState(run, role.id);
+    element('selectedRoleName').textContent = `${role.id} · ${role.name}`;
+    const rows: [string, string][] = [['职责', role.description], ['状态', state.label], ['最近动作', state.title]];
+    if (state.event) rows.push(['时间', displayTime(state.event.time)], ['记录', state.event.description]);
+    const matching = state.event?.candidateId ? candidates.find((candidate) => candidate.token.id === state.event?.candidateId) : null;
+    element('evidenceList').innerHTML = rowMarkup(rows) + (matching ? evidence(matching) : '');
+  } else {
+    element('selectedRoleName').textContent = selected ? `${selected.token.symbol} · 候选详情` : '点击工位或候选查看记录';
+    element('evidenceList').innerHTML = selected ? evidence(selected) : '<div class="empty-copy">没有候选证据。可以点击工位查看真实任务状态。</div>';
+  }
+  element('eventCount').textContent = `${run?.events.length ?? 0} 条事件`;
+  element('activeRoleTag').textContent = last?.role ?? 'SYSTEM';
+  element('eventTitle').textContent = last?.title ?? '等待后台记录';
+  element('eventDescription').textContent = run?.decision.reason ?? '服务启动后会自动扫描，页面每 5 秒读取一次状态。';
+  element('activityList').innerHTML = run?.events.slice().reverse().map((event) => `<div class="activity-row"><time title="${escapeHtml(displayTime(event.time))}">${escapeHtml(new Date(event.time).toLocaleTimeString('zh-CN', { hour12: false }))}</time><b>${event.role}</b><span title="${escapeHtml(event.description)}">${escapeHtml(event.title)}</span></div>`).join('') ?? '';
+  element('orderCount').textContent = '0 笔';
+  element('orderList').innerHTML = '<div class="order-empty">观察模式：未执行订单，未产生收益。</div>';
+
+  const options = '<option value="">最新扫描（自动更新）</option>' + snapshot.runs.map((summary) => `<option value="${escapeHtml(summary.id)}">${escapeHtml(displayTime(summary.startedAt))} · ${statusLabels[summary.status]} · ${summary.candidateCount} 个候选</option>`).join('');
+  const select = element('runSelect') as HTMLSelectElement;
+  if (select.innerHTML !== options) select.innerHTML = options;
+  select.value = selection.runId;
+}

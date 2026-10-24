@@ -3,6 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleApiRequest } from './api/scenarios.ts';
+import { handleObservationRequest, type ObservationView } from './api/observation.ts';
+import { readRuntimeConfig } from './config.ts';
+import { ObservationStore } from './storage/observationStore.ts';
+import { GeckoTerminalSource } from './sources/geckoTerminal.ts';
+import { JevMarketJudge } from './judgments/jevMarketJudge.ts';
+import { ObservationRunner } from './observation/runner.ts';
+import { shutdownObservation } from './lifecycle.ts';
 
 const staticFiles: Record<string, { file: string; contentType: string }> = {
   '/': { file: 'index.html', contentType: 'text/html; charset=utf-8' },
@@ -18,11 +25,12 @@ const securityHeaders = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
 };
 
-export function createApplicationServer(publicDirectory: string): Server {
+export function createApplicationServer(publicDirectory: string, observation?: ObservationView): Server {
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://localhost');
-      const apiResponse = handleApiRequest(new Request(url, { method: request.method }));
+      const apiRequest = new Request(url, { method: request.method });
+      const apiResponse = handleObservationRequest(apiRequest, observation) ?? handleApiRequest(apiRequest);
       if (apiResponse) {
         response.writeHead(apiResponse.status, { ...securityHeaders, ...Object.fromEntries(apiResponse.headers) });
         response.end(Buffer.from(await apiResponse.arrayBuffer()));
@@ -52,10 +60,34 @@ export function createApplicationServer(publicDirectory: string): Server {
 
 const executedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (executedDirectly) {
-  const publicDirectory = join(dirname(fileURLToPath(import.meta.url)), 'public');
-  const port = Number(process.env.PORT ?? 8000);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535');
-  createApplicationServer(publicDirectory).listen(port, '127.0.0.1', () => {
-    console.log(`AI 可视化交易已启动：http://127.0.0.1:${port}`);
-  });
+  try {
+    const publicDirectory = join(dirname(fileURLToPath(import.meta.url)), 'public');
+    const config = readRuntimeConfig(process.env, resolve(publicDirectory, '../..'));
+    const store = new ObservationStore(config.databasePath);
+    const runner = new ObservationRunner({ store, source: new GeckoTerminalSource(),
+      judge: new JevMarketJudge(config.typesafeKey), intervalMs: config.intervalMs });
+    const server = createApplicationServer(publicDirectory, { snapshot: () => runner.snapshot(), getRun: (id) => store.get(id) });
+    let stopping = false;
+    const shutdown = async () => {
+      if (stopping) return;
+      stopping = true;
+      try { await shutdownObservation(server, runner, store); }
+      catch { console.error('服务已关闭，但观察记录保存失败。请检查数据目录。'); process.exitCode = 1; }
+    };
+    server.once('error', (error: NodeJS.ErrnoException) => {
+      console.error(error.code === 'EADDRINUSE' ? `端口 ${config.port} 已被占用。请停止已有服务，或通过 PORT 指定其他端口。` : '本地服务启动失败。');
+      void shutdown().finally(() => { process.exitCode = 1; });
+    });
+    process.once('SIGINT', () => { void shutdown(); });
+    process.once('SIGTERM', () => { void shutdown(); });
+    server.listen(config.port, '127.0.0.1', () => {
+      console.log(`AI 可视化交易已启动：http://127.0.0.1:${config.port} · 观察模式`);
+      runner.start();
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    console.error(message === 'database_in_use' ? '观察数据目录正在被另一个服务使用。请停止已有服务后再启动。'
+      : message.startsWith('PORT must') || message.startsWith('SCAN_INTERVAL_SECONDS must') ? message : '无法初始化观察服务，请检查数据目录权限与配置。');
+    process.exitCode = 1;
+  }
 }

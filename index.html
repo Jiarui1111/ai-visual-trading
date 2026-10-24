@@ -19,17 +19,25 @@
         </div>
       </div>
       <div class="header-right">
-        <div class="mode-pill"><span class="dot"></span> <span id="modeLabel">示例数据回放</span></div>
-        <div class="clock-box"><small>SCENARIO TIME</small><strong id="clock">09:00</strong></div>
+        <div class="mode-pill"><span class="dot"></span> <span id="modeLabel">观察模式</span></div>
+        <div class="clock-box"><small id="clockLabel">LAST SCAN</small><strong id="clock">—</strong></div>
       </div>
     </header>
 
     <section class="topline" aria-label="账户概要">
-      <span><i class="status-light"></i> DESK ONLINE <b>·</b> 单币工作流</span>
-      <span>账户权益 <strong id="topEquity">—</strong></span>
-      <span>已实现收益 <strong id="topPnl">$0.00</strong></span>
-      <span>场景进度 <strong id="topProgress">—</strong></span>
+      <span id="deskStatus">正在连接后台</span>
+      <span><span id="topValueLabel">候选数量</span> <strong id="topEquity">—</strong></span>
+      <span><span id="topResultLabel">数值初筛通过</span> <strong id="topPnl">—</strong></span>
+      <span><span id="topProgressLabel">下次扫描</span> <strong id="topProgress">—</strong></span>
     </section>
+
+    <nav class="mode-navigation" aria-label="运行模式"><a href="/">观察模式</a><a href="/?mode=replay">示例数据回放</a></nav>
+    <section class="observation-controls" id="observationControls" aria-label="扫描记录选择">
+      <label for="runSelect">扫描记录</label><select id="runSelect"><option value="">最新扫描</option></select>
+      <button type="button" id="refreshObservation">刷新记录</button><span id="syncStatus" role="status">正在读取后台记录…</span>
+    </section>
+    <div class="observation-alert" id="connectionBanner" role="status" hidden></div>
+    <div class="observation-alert" id="observationAlert" role="status" hidden></div>
 
     <section class="agent-grid" id="agentGrid" aria-label="办公室角色状态"></section>
 
@@ -57,7 +65,7 @@
         <div class="floor-caption"><span>SCANNING → VETTING → PICKING → SIZING → FILLING → EXITING</span><span class="floor-running">● SYSTEM LOOP</span></div>
       </div>
 
-      <div class="playback-bar">
+      <div class="playback-bar" id="playbackBar" hidden>
         <div class="playback-actions">
           <button class="icon-btn" id="restartBtn" type="button" aria-label="重新播放" title="重新播放">↺</button>
           <button class="icon-btn" id="prevBtn" type="button" aria-label="上一步" title="上一步">❮</button>
@@ -69,7 +77,12 @@
       </div>
     </section>
 
-    <section class="performance" aria-label="模拟账户走势">
+    <section class="performance" id="observationSummary" aria-label="观察结果">
+      <div class="panel-title-row"><div><span class="section-kicker">02 / OBSERVATION SUMMARY</span><h2>本轮观察</h2></div><span class="panel-meta" id="observationMeta">只记录候选与检查，不产生订单或收益</span></div>
+      <div class="observation-stats" id="observationStats"></div>
+    </section>
+
+    <section class="performance" id="accountPanel" aria-label="模拟账户走势" hidden>
       <div class="panel-title-row"><div><span class="section-kicker">02 / ACCOUNT PERFORMANCE</span><h2>模拟账户走势</h2></div><span class="panel-meta">起始资金 <span id="openingBalance">—</span> · 含模拟手续费</span></div>
       <div class="performance-content"><div class="equity-chart" id="equityChart"></div><div class="balance-stat"><span>ACCOUNT EQUITY</span><strong id="balanceBig">—</strong><small id="balanceDelta">—</small></div></div>
     </section>
@@ -83,14 +96,14 @@
       </section>
       <section class="activity-panel" aria-label="事件与成交记录">
         <div class="panel-title-row"><div><span class="section-kicker">04 / DECISION LOG</span><h2>办公室流水</h2></div><span class="panel-meta" id="eventCount">1 条事件</span></div>
-        <div class="current-decision"><span id="activeRoleTag">SYSTEM</span><strong id="eventTitle">正在加载回放</strong><p id="eventDescription">读取场景数据中。</p></div>
+        <div class="current-decision"><span id="activeRoleTag">SYSTEM</span><strong id="eventTitle">正在读取办公室记录</strong><p id="eventDescription">等待后台状态。</p></div>
         <div class="activity-list" id="activityList"></div>
         <div class="orders-head">成交记录 <span id="orderCount">0 笔</span></div>
         <div class="order-list" id="orderList"></div>
       </section>
     </div>
 
-    <footer class="footer"><span>AI 可视化交易 / TRADING OFFICE</span><span>所有代币、价格与成交均为示例数据 · 不连接真实市场或账户</span></footer>
+    <footer class="footer"><span>AI 可视化交易 / TRADING OFFICE</span><span id="modeDescription">观察模式 · 读取公开市场数据，尚未执行模拟或真实交易</span></footer>
   </main>
   <script type="module" src="./app.js"></script>
 </body>

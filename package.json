@@ -8,8 +8,8 @@
   },
   "scripts": {
     "build": "node --experimental-strip-types scripts/build.ts",
-    "dev": "npm run build && node dist/server.js",
-    "start": "node dist/server.js",
+    "dev": "npm run build && node --env-file-if-exists=.env dist/server.js",
+    "start": "node --env-file-if-exists=.env dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "check": "npm run typecheck && npm test && npm run build"
