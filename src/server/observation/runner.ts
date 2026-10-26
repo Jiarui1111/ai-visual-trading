@@ -4,11 +4,14 @@ import type { MarketJudge } from '../judgments/jevMarketJudge.ts';
 import type { MarketSource } from '../sources/types.ts';
 import { UpstreamError } from '../sources/http.ts';
 import type { ObservationStore } from '../storage/observationStore.ts';
-import { evaluateCandidate, RULE_VERSION } from './rules.ts';
+import { evidenceStopsBatch, type TokenEvidenceSource } from '../sources/gmgn/evidence.ts';
+import { applyEvidence, reviewEvidence } from './evidenceReview.ts';
+import { evaluateBasicCandidate, evaluateCandidate, RULE_VERSION } from './rules.ts';
 
 export class ObservationRunner {
   private store: ObservationStore;
   private source: MarketSource;
+  private evidence?: TokenEvidenceSource;
   private judge: MarketJudge;
   private now: () => number;
   private intervalMs: number;
@@ -19,9 +22,10 @@ export class ObservationRunner {
   private started = false;
   private nextRunAt: string | null = null;
 
-  constructor(options: { store: ObservationStore; source: MarketSource; judge: MarketJudge; now?: () => number; intervalMs?: number }) {
+  constructor(options: { store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; now?: () => number; intervalMs?: number }) {
     this.store = options.store;
     this.source = options.source;
+    this.evidence = options.evidence;
     this.judge = options.judge;
     this.now = options.now ?? Date.now;
     this.intervalMs = options.intervalMs ?? 900000;
@@ -92,19 +96,43 @@ export class ObservationRunner {
         event('SCAN', candidate.status === 'awaiting_review' ? 'completed' : candidate.status === 'waiting' ? 'waiting' : 'blocked',
           `${candidate.token.symbol} · ${candidate.reason}`, `${candidate.token.id} · 规则 ${RULE_VERSION}`, candidate.token.id);
       }
+      if (this.evidence) {
+        const shortlist = run.candidates.filter((candidate) => candidate.token.source === 'GMGN'
+          && !evaluateBasicCandidate(candidate.token).some((check) => check.status === 'rejected'));
+        for (const candidate of shortlist) {
+          candidate.status = 'incomplete'; candidate.reason = '本轮未深入审查；每轮最多取证 3 个候选';
+        }
+        for (const candidate of shortlist.slice(0, 3)) {
+          event('VET', 'running', `正在补充 ${candidate.token.symbol} 的 GMGN 证据`, '顺序读取详情、安全与池信息；缺失不等于通过。', candidate.token.id);
+          candidate.evidence = await this.evidence.collect(candidate.token, controller.signal);
+          const updated = evaluateCandidate(applyEvidence(candidate.token, candidate.evidence), this.now());
+          Object.assign(candidate, updated);
+          const safety = reviewEvidence(candidate.evidence);
+          if (safety === 'rejected') { candidate.status = 'rejected'; candidate.reason = 'Solana 铸币或冻结权限未放弃'; }
+          else if (safety === 'incomplete' && candidate.status !== 'rejected') { candidate.status = 'incomplete'; candidate.reason = 'GMGN 取证或 Solana 权限证据不完整'; }
+          const failed = [candidate.evidence.info, candidate.evidence.security, candidate.evidence.pool].some((part) => part.state === 'failed');
+          if (failed) {
+            run.status = 'partial';
+            run.error = { code: 'evidence_incomplete', message: '部分 GMGN 证据未完成；保留已采集记录，不将缺失解释为通过。' };
+          }
+          event('VET', candidate.status === 'awaiting_review' ? 'completed' : 'blocked', `${candidate.token.symbol} · ${candidate.reason}`,
+            '只完成数据与硬性检查；链上 AI 审查与最终选币尚未接入。', candidate.token.id);
+          if (evidenceStopsBatch(candidate.evidence)) break;
+        }
+      }
       event('SCAN', 'completed', '本轮数值初筛完成', `${run.candidates.filter((candidate) => candidate.status === 'awaiting_review').length} 个候选通过数值门槛；通过初筛不代表安全或值得交易。`);
       const eligible = run.candidates.filter((candidate) => candidate.status === 'awaiting_review');
       if (eligible.length) {
-        event('VET', 'blocked', '链上安全证据尚未接入', '合约权限、可卖出性与排除池地址后的持币分布未验证；不视为通过。');
+        event('VET', 'blocked', '链上 AI 审查尚未接入', '已采集事实不代表完整安全审查；可卖出性、持币口径和链上 AI 问题仍需核验。');
         event('SOCIAL', 'blocked', '项目社交证据尚未接入', '未读取项目账号正文与账号关联证据；不生成社交判断。');
         if (!this.judge.configured) event('VET', 'blocked', 'Jev 市场判断未接入', '配置 TYPESAFE_API_KEY 后，可对少量通过初筛的候选进行结构化市场判断。');
         else {
           for (const candidate of eligible.slice(0, 3)) {
-            event('VET', 'running', `正在读取 ${candidate.token.symbol} 的 Jev 市场判断`, '仅检查池市场证据；此结果不代替链上安全审查。', candidate.token.id);
+            event('VET', 'running', `正在读取 ${candidate.token.symbol} 的 Jev 市场判断`, '仅判断已提供的市场指标；此结果不代替完整链上安全审查。', candidate.token.id);
             try {
               candidate.judgment = await this.judge.evaluate(candidate.token, controller.signal);
               if (!candidate.judgment.passed) { candidate.status = 'rejected'; candidate.reason = 'Jev 市场数值未通过观察阈值'; }
-              event('VET', 'blocked', `${candidate.token.symbol} · 市场判断已记录`, `${candidate.judgment.model}；链上安全证据仍未验证。`, candidate.token.id);
+              event('VET', 'blocked', `${candidate.token.symbol} · 市场判断已记录`, `${candidate.judgment.model}；完整链上 AI 审查仍未接入。`, candidate.token.id);
             } catch (error) {
               if (controller.signal.aborted) throw error;
               run.status = 'partial';

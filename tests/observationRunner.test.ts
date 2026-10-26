@@ -111,3 +111,38 @@ test('all failed rankings do not create an empty-market no-trade result', async 
     assert.equal(run.sources?.length, 3);
   } finally { await runner.stop(); store.close(); }
 });
+
+test('GMGN candidates missing detailed fields enter evidence collection and only the first three are reviewed', async () => {
+  const { gmgnToken, evidenceSource } = await import('./fixtures/gmgn.ts');
+  const store = new ObservationStore(':memory:'); const calls: string[] = [];
+  const evidence = evidenceSource({}, calls);
+  const tokens = [0, 1, 2, 3].map((index) => ({ ...gmgnToken, id: `solana:Token${index}`, address: `Token${index}` }));
+  const collected: string[] = [];
+  const runner = new ObservationRunner({ store, source: { collect: async () => ({ ...readyBatch(tokens), reports: readyBatch(tokens).reports.filter((r) => r.source === 'GMGN') }) },
+    evidence: { collect: async (token, signal) => { collected.push(token.id); const value = await evidence.collect(gmgnToken, signal); return { ...value, tokenId: token.id }; } },
+    judge: new JevMarketJudge(''), now: () => Date.parse(observedToken.fetchedAt) });
+  try {
+    await runner.runOnce(); const run = store.latest()!;
+    assert.deepEqual(collected, tokens.slice(0, 3).map((token) => token.id));
+    assert.equal(run.candidates[0].evidence?.info.state, 'ready');
+    assert.equal(run.candidates[0].token.volume24hUsd, 50000);
+    assert.equal(run.candidates[3].evidence, undefined);
+    assert.match(run.candidates[3].reason, /未深入审查/);
+    assert.equal(run.decision.status, 'blocked');
+  } finally { await runner.stop(); store.close(); }
+});
+
+test('a token evidence rate limit stops the rest of the candidate batch', async () => {
+  const { gmgnToken } = await import('./fixtures/gmgn.ts');
+  const { GmgnClient } = await import('../src/server/sources/gmgn/client.ts');
+  const { GmgnEvidenceSource } = await import('../src/server/sources/gmgn/evidence.ts');
+  const store = new ObservationStore(':memory:'); let requests = 0;
+  const evidence = new GmgnEvidenceSource(new GmgnClient('test', { fetcher: async () => { requests++; return Response.json({ code: 429 }); } }));
+  const runner = new ObservationRunner({ store, source: { collect: async () => readyBatch([gmgnToken, { ...gmgnToken, id: 'solana:TokenB', address: 'TokenB' }]) }, evidence, judge: new JevMarketJudge('') });
+  try {
+    await runner.runOnce(); const run = store.latest()!;
+    assert.equal(requests, 1); assert.equal(run.status, 'partial');
+    assert.equal(run.candidates[1].evidence, undefined);
+    assert.equal(run.decision.status, 'blocked');
+  } finally { await runner.stop(); store.close(); }
+});

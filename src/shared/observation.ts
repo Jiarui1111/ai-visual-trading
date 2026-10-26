@@ -1,3 +1,4 @@
+import type { GmgnEvidence } from './gmgnEvidence.ts';
 import type { RoleId } from './types.ts';
 
 export const MARKET_PROVIDERS = ['GeckoTerminal', 'GMGN', 'OKX'] as const;
@@ -73,6 +74,7 @@ export interface MarketJudgment {
 
 export interface CandidateObservation {
   token: ObservedToken;
+  evidence?: GmgnEvidence;
   status: 'rejected' | 'waiting' | 'incomplete' | 'awaiting_review';
   reason: string;
   checks: RuleCheck[];

@@ -6,6 +6,8 @@ import { handleApiRequest } from './api/scenarios.ts';
 import { handleObservationRequest, type ObservationView } from './api/observation.ts';
 import { readRuntimeConfig } from './config.ts';
 import { ObservationStore } from './storage/observationStore.ts';
+import { GmgnClient } from './sources/gmgn/client.ts';
+import { GmgnEvidenceSource } from './sources/gmgn/evidence.ts';
 import { GmgnTrendingSource } from './sources/gmgn/trending.ts';
 import { TrendingMarketSource } from './sources/trendingMarket.ts';
 import { JevMarketJudge } from './judgments/jevMarketJudge.ts';
@@ -65,8 +67,9 @@ if (executedDirectly) {
     const publicDirectory = join(dirname(fileURLToPath(import.meta.url)), 'public');
     const config = readRuntimeConfig(process.env, resolve(publicDirectory, '../..'));
     const store = new ObservationStore(config.databasePath);
-    const source = new TrendingMarketSource([new GmgnTrendingSource(config.gmgnKey)]);
-    const runner = new ObservationRunner({ store, source,
+    const gmgn = new GmgnClient(config.gmgnKey);
+    const source = new TrendingMarketSource([new GmgnTrendingSource(gmgn)]);
+    const runner = new ObservationRunner({ store, source, evidence: new GmgnEvidenceSource(gmgn),
       judge: new JevMarketJudge(config.typesafeKey), intervalMs: config.intervalMs });
     const server = createApplicationServer(publicDirectory, { snapshot: () => runner.snapshot(), getRun: (id) => store.get(id) });
     let stopping = false;
