@@ -6,7 +6,7 @@ import { handleApiRequest } from './api/scenarios.ts';
 import { handleObservationRequest, type ObservationView } from './api/observation.ts';
 import { readRuntimeConfig } from './config.ts';
 import { ObservationStore } from './storage/observationStore.ts';
-import { GmgnTrendingSource } from './sources/gmgn.ts';
+import { GmgnTrendingSource } from './sources/gmgn/trending.ts';
 import { TrendingMarketSource } from './sources/trendingMarket.ts';
 import { JevMarketJudge } from './judgments/jevMarketJudge.ts';
 import { ObservationRunner } from './observation/runner.ts';

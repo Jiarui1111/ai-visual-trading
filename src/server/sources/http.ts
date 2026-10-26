@@ -20,6 +20,7 @@ export function number(value: unknown): number | null {
 export async function readRemoteJson(url: string, options: {
   fetcher?: typeof fetch; signal?: AbortSignal; timeoutMs?: number; maximumBytes?: number;
   method?: string; headers?: Record<string, string>; body?: string;
+  onHttpError?: (status: number, headers: Headers, payload: unknown) => void;
 } = {}): Promise<unknown> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 15000);
@@ -28,7 +29,7 @@ export async function readRemoteJson(url: string, options: {
     const response = await (options.fetcher ?? fetch)(url, { method: options.method ?? 'GET', headers: {
       Accept: 'application/json', ...options.headers,
     }, body: options.body, signal, redirect: 'error' });
-    if (!response.ok) {
+    if (!response.ok && !options.onHttpError) {
       await response.body?.cancel();
       throw new UpstreamError(response.status === 429 ? 'rate_limited'
         : response.status === 401 || response.status === 403 ? 'unauthorized'
@@ -50,8 +51,17 @@ export async function readRemoteJson(url: string, options: {
     } finally {
       await reader.cancel();
     }
-    try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown; }
-    catch { throw new UpstreamError('invalid_payload'); }
+    let payload: unknown;
+    try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+    catch {
+      if (!response.ok) options.onHttpError?.(response.status, response.headers, null);
+      throw new UpstreamError('invalid_payload');
+    }
+    if (!response.ok) {
+      options.onHttpError?.(response.status, response.headers, payload);
+      throw new UpstreamError(`upstream_http_${response.status}`);
+    }
+    return payload;
   } catch (error) {
     if (error instanceof UpstreamError) throw error;
     throw new UpstreamError(options.signal?.aborted ? 'cancelled' : controller.signal.aborted ? 'timeout' : 'network_unavailable');

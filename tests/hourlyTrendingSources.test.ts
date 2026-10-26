@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { GmgnTrendingSource } from '../src/server/sources/gmgn.ts';
+import { GmgnTrendingSource } from '../src/server/sources/gmgn/trending.ts';
 import { OkxTrendingSource } from '../src/server/sources/okx.ts';
 import { TrendingMarketSource } from '../src/server/sources/trendingMarket.ts';
 import { GeckoTerminalSource } from '../src/server/sources/geckoTerminal.ts';

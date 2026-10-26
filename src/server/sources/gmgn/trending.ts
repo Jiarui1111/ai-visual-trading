@@ -1,28 +1,21 @@
-import { randomUUID } from 'node:crypto';
-import type { ObservedToken } from '../../shared/observation.ts';
-import type { TrendingProvider } from './types.ts';
-import { number, object, readRemoteJson, UpstreamError } from './http.ts';
-import { asTrendingToken, assertEnvelope, quoteAssets, signedNumber, tokenAddress } from './normalization.ts';
+import type { ObservedToken } from '../../../shared/observation.ts';
+import { GmgnClient, type GmgnClientOptions } from './client.ts';
+import type { TrendingProvider } from '../types.ts';
+import { number, object, UpstreamError } from '../http.ts';
+import { asTrendingToken, quoteAssets, signedNumber, tokenAddress } from '../normalization.ts';
 
 export class GmgnTrendingSource implements TrendingProvider {
   readonly name = 'GMGN' as const;
-  private key: string;
-  private fetcher: typeof fetch;
-  constructor(key: string, options: { fetcher?: typeof fetch } = {}) {
-    this.key = key.trim(); this.fetcher = options.fetcher ?? fetch;
+  private client: GmgnClient;
+  constructor(key: string | GmgnClient, options: GmgnClientOptions = {}) {
+    this.client = typeof key === 'string' ? new GmgnClient(key, options) : key;
   }
 
   async collect(signal: AbortSignal): Promise<ObservedToken[]> {
-    if (!this.key) throw new UpstreamError('not_configured');
     const publicQuery = new URLSearchParams({ chain: 'sol', interval: '1h', limit: '20', order_by: 'volume', direction: 'desc' });
     const sourceUrl = `https://openapi.gmgn.ai/v1/market/rank?${publicQuery}`;
-    const query = new URLSearchParams(publicQuery);
-    query.set('timestamp', String(Math.floor(Date.now() / 1000))); query.set('client_id', randomUUID());
-    const payload = object(await readRemoteJson(`https://openapi.gmgn.ai/v1/market/rank?${query}`, {
-      fetcher: this.fetcher, signal, headers: { 'X-APIKEY': this.key },
-    }));
-    assertEnvelope(payload.code);
-    const rows = object(payload.data).rank;
+    const data = object(await this.client.get('/v1/market/rank', Object.fromEntries(publicQuery), signal));
+    const rows = data.rank;
     if (!Array.isArray(rows) || rows.length > 100) throw new UpstreamError('invalid_payload');
     return rows.slice(0, 20).flatMap((entry: unknown, index) => {
       const row = object(entry);
