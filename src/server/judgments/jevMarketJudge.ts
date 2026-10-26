@@ -27,12 +27,13 @@ export class JevMarketJudge implements MarketJudge {
     const input = {
       token_id: token.id, fetched_at: token.fetchedAt, source: token.source,
       price_usd: token.priceUsd, liquidity_usd: token.liquidityUsd,
+      market_data_scope: token.source === 'GMGN' ? 'token' : token.listings?.[0]?.scope ?? 'pool',
       volume_24h_usd: token.volume24hUsd, market_cap_usd: token.marketCapUsd,
       volume_to_market_cap: token.marketCapUsd && token.volume24hUsd !== null ? token.volume24hUsd / token.marketCapUsd : null,
       observation_ticket_usd: 50,
       ticket_to_liquidity: token.liquidityUsd ? 50 / token.liquidityUsd : null,
-      price_change_h1_percent: change(priceChanges.h1), price_change_h6_percent: change(priceChanges.h6),
-      evidence_limitations: 'Pool metrics only. Token safety and social evidence are not verified. No trade authorization.',
+      price_change_h1_percent: token.priceChange1hPercent === undefined ? change(priceChanges.h1) : token.priceChange1hPercent, price_change_h6_percent: change(priceChanges.h6),
+      evidence_limitations: 'Market metrics only; scope and time windows are explicit. Full token safety and social content are not verified. No trade authorization.',
     };
     const payload = object(await readRemoteJson('https://api.typesafe.ai/v1/systemone', {
       fetcher: this.fetcher, signal, maximumBytes: 65536, method: 'POST',

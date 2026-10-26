@@ -39,3 +39,16 @@ test('missing credentials, malformed numbers and unknown question types cannot p
     await assert.rejects(judge.evaluate(observedToken, new AbortController().signal), /invalid_judgment/);
   }
 });
+
+test('GMGN normalized change and interval evidence drive market inputs without legacy source assumptions', async () => {
+  const judge = new JevMarketJudge('test', { fetcher: async (_url, init) => {
+    const request = JSON.parse(String(init?.body));
+    assert.equal(request.state.price_change_h1_percent, -5);
+    assert.equal(request.state.volume_24h_usd, null);
+    assert.equal(request.state.market_data_scope, 'token');
+    assert.match(request.state.evidence_limitations, /social.*not verified/i);
+    assert.doesNotMatch(request.state.evidence_limitations, /Pool metrics only/);
+    return Response.json({ model: 'test', answers: { momentum_already_spent: { type: 'noul', noul: 0.2 }, liquidity_fits_ticket: { type: 'noul', noul: 0.7 } } });
+  } });
+  await judge.evaluate({ ...observedToken, source: 'GMGN', priceChange1hPercent: -5, volume24hUsd: null, sourceSnapshot: {} }, new AbortController().signal);
+});

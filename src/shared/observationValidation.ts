@@ -1,3 +1,4 @@
+import { isGmgnEvidence } from './gmgnEvidenceValidation.ts';
 import { MARKET_PROVIDERS, type ObservationRun, type ObservationSnapshot } from './observation.ts';
 import { roles } from './roles.ts';
 
@@ -49,6 +50,7 @@ export function isObservationRun(value: unknown): value is ObservationRun {
     if (!Array.isArray(candidate.checks) || !candidate.checks.every((check: unknown) => record(check)
       && text(check.code) && text(check.label) && metric(check.value) && typeof check.minimum === 'number' && Number.isFinite(check.minimum)
       && metric(check.maximum) && text(check.unit) && member(check.status, ['passed', 'rejected', 'unknown']))) return false;
+    if (candidate.evidence !== undefined && !isGmgnEvidence(candidate.evidence, token.id as string)) return false;
     const judgment = candidate.judgment;
     return judgment === null || record(judgment) && text(judgment.model) && text(judgment.questionVersion) && record(judgment.input)
       && record(judgment.answers) && ['momentum_already_spent', 'liquidity_fits_ticket'].every((key) => {

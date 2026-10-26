@@ -8,7 +8,7 @@ test('threshold boundaries pass arithmetic but remain subject to evidence review
   const candidate = evaluateCandidate(observedToken, now);
   assert.equal(candidate.status, 'awaiting_review');
   assert.ok(candidate.checks.every((check) => check.status === 'passed'));
-  assert.match(RULE_VERSION, /pool/);
+  assert.equal(RULE_VERSION, 'solana-gmgn-evidence-v3');
   assert.equal(candidate.token.id, 'solana:TokenA');
 });
 
