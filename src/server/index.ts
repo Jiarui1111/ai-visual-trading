@@ -6,9 +6,7 @@ import { handleApiRequest } from './api/scenarios.ts';
 import { handleObservationRequest, type ObservationView } from './api/observation.ts';
 import { readRuntimeConfig } from './config.ts';
 import { ObservationStore } from './storage/observationStore.ts';
-import { GeckoTerminalSource } from './sources/geckoTerminal.ts';
 import { GmgnTrendingSource } from './sources/gmgn.ts';
-import { OkxTrendingSource } from './sources/okx.ts';
 import { TrendingMarketSource } from './sources/trendingMarket.ts';
 import { JevMarketJudge } from './judgments/jevMarketJudge.ts';
 import { ObservationRunner } from './observation/runner.ts';
@@ -67,7 +65,7 @@ if (executedDirectly) {
     const publicDirectory = join(dirname(fileURLToPath(import.meta.url)), 'public');
     const config = readRuntimeConfig(process.env, resolve(publicDirectory, '../..'));
     const store = new ObservationStore(config.databasePath);
-    const source = new TrendingMarketSource([new GeckoTerminalSource(), new GmgnTrendingSource(config.gmgnKey), new OkxTrendingSource(config.okx)]);
+    const source = new TrendingMarketSource([new GmgnTrendingSource(config.gmgnKey)]);
     const runner = new ObservationRunner({ store, source,
       judge: new JevMarketJudge(config.typesafeKey), intervalMs: config.intervalMs });
     const server = createApplicationServer(publicDirectory, { snapshot: () => runner.snapshot(), getRun: (id) => store.get(id) });

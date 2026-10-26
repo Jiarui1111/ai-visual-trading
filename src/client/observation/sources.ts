@@ -1,4 +1,4 @@
-import { MARKET_PROVIDERS, type ObservedToken, type ObservationRun } from '../../shared/observation.ts';
+import { ACTIVE_MARKET_PROVIDERS, MARKET_PROVIDERS, type ObservedToken, type ObservationRun } from '../../shared/observation.ts';
 import { escapeHtml } from '../render/html.ts';
 
 export function sourceLabels(token: ObservedToken): string {
@@ -11,7 +11,7 @@ export function sourceLabels(token: ObservedToken): string {
 
 export function sourceCards(run: ObservationRun | null): string {
   if (run && run.feed !== 'trending-1h') return '<div class="legacy-source-note">历史新池扫描记录 · 未记录热门榜窗口和排名</div>';
-  return MARKET_PROVIDERS.map((source) => {
+  return (run?.sources?.map((report) => report.source) ?? ACTIVE_MARKET_PROVIDERS).map((source) => {
     const report = run?.sources?.find((report) => report.source === source);
     const state = report?.state ?? 'pending';
     const label = { ready: '已获取', pending: '等待获取', failed: '获取失败', not_configured: '尚未连接' }[state];

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { MARKET_PROVIDERS, type ObservationEvent, type ObservationRun, type ObservationSnapshot } from '../../shared/observation.ts';
+import { ACTIVE_MARKET_PROVIDERS, type ObservationEvent, type ObservationRun, type ObservationSnapshot } from '../../shared/observation.ts';
 import type { MarketJudge } from '../judgments/jevMarketJudge.ts';
 import type { MarketSource } from '../sources/types.ts';
 import { UpstreamError } from '../sources/http.ts';
@@ -69,14 +69,14 @@ export class ObservationRunner {
     const time = () => new Date(this.now()).toISOString();
     const run: ObservationRun = { id: randomUUID(), startedAt: time(), finishedAt: null, status: 'running',
       ruleVersion: RULE_VERSION, candidates: [], events: [], sourceStatus: 'pending', error: null, feed: 'trending-1h',
-      sources: MARKET_PROVIDERS.map((source) => ({ source, timeframe: '1h', state: 'pending', candidateCount: 0, completedAt: null, errorCode: null })),
+      sources: ACTIVE_MARKET_PROVIDERS.map((source) => ({ source, timeframe: '1h', state: 'pending', candidateCount: 0, completedAt: null, errorCode: null })),
       decision: { status: 'blocked', reason: '扫描进行中' } };
     const event = (role: ObservationEvent['role'], status: ObservationEvent['status'], title: string, description: string, candidateId?: string) => {
       run.events.push({ id: randomUUID(), time: time(), role, status, title, description, ...(candidateId ? { candidateId } : {}) });
       this.store.save(run);
     };
     try {
-      event('CRAWLER', 'running', '正在读取 Solana 三来源 1h 热门榜', '并行读取 GeckoTerminal、GMGN、OKX；各来源保留自己的排名与状态。');
+      event('CRAWLER', 'running', '正在读取 GMGN Solana 1h 热门榜', '读取 GMGN 热门榜，保存排名、时间与采集状态。');
       const batch = await this.source.collect(controller.signal);
       run.sources = batch.reports;
       const available = batch.reports.filter((report) => report.state === 'ready');
@@ -118,7 +118,7 @@ export class ObservationRunner {
       const allSourcesReady = batch.reports.every((report) => report.state === 'ready');
       const allRejected = allSourcesReady && run.candidates.every((candidate) => candidate.status === 'rejected');
       run.decision = !allSourcesReady ? { status: 'blocked', reason: '部分热门榜不可用；只保留已获取的候选，本轮来源不完整' }
-        : allRejected ? { status: 'no_trade', reason: run.candidates.length ? '已获取的热门候选均未通过当前观察检查' : '三份热门榜未返回可观察的候选' }
+        : allRejected ? { status: 'no_trade', reason: run.candidates.length ? '已获取的热门候选均未通过当前观察检查' : 'GMGN 热门榜未返回可观察的候选' }
         : { status: 'blocked', reason: '候选尚未完成必要证据与 AI 审查，本轮不选币、不生成拟交易计划' };
       event('CHIEF', allRejected ? 'completed' : 'blocked', allRejected ? '本轮不交易' : '等待审查完成，暂停选币', run.decision.reason);
       if (run.status === 'running') run.status = allSourcesReady ? 'completed' : 'partial';

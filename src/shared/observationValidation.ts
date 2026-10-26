@@ -19,7 +19,7 @@ function isListing(value: unknown): boolean {
 }
 
 function isSourceReports(value: unknown): boolean {
-  return Array.isArray(value) && value.length === MARKET_PROVIDERS.length && new Set(value.map((item) => record(item) ? item.source : '')).size === MARKET_PROVIDERS.length
+  return Array.isArray(value) && value.length > 0 && value.length <= MARKET_PROVIDERS.length && new Set(value.map((item) => record(item) ? item.source : '')).size === value.length
     && value.every((item: unknown) => record(item) && provider(item.source) && item.timeframe === '1h'
       && member(item.state, ['pending', 'ready', 'failed', 'not_configured'])
       && typeof item.candidateCount === 'number' && Number.isInteger(item.candidateCount) && item.candidateCount >= 0

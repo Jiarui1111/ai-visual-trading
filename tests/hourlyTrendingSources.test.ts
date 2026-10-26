@@ -136,3 +136,13 @@ test('token-wide market data is labeled separately from individual pool evidence
   assert.match(candidate.checks.find((check) => check.code === 'liquidity')!.label, /代币汇总/);
   assert.equal(candidate.checks.find((check) => check.code === 'pool_age')!.status, 'unknown');
 });
+
+test('GMGN can run alone while historical three-source records remain readable', async () => {
+  const source = new TrendingMarketSource([{ name: 'GMGN', collect: async () => [] }]);
+  const batch = await source.collect(signal());
+  assert.deepEqual(batch.reports.map((item) => item.source), ['GMGN']);
+  assert.equal(isObservationRun({ ...observationRun(), feed: 'trending-1h', sources: batch.reports }), true);
+  assert.equal(isObservationRun({ ...observationRun(), feed: 'trending-1h', sources: readyBatch().reports }), true);
+  assert.throws(() => new TrendingMarketSource([{ name: 'GMGN', collect: async () => [] }, { name: 'GMGN', collect: async () => [] }]), /invalid_source_configuration/);
+  assert.equal(isObservationRun({ ...observationRun(), feed: 'trending-1h', sources: [...batch.reports, ...batch.reports] }), false);
+});

@@ -1,6 +1,7 @@
 import type { RoleId } from './types.ts';
 
 export const MARKET_PROVIDERS = ['GeckoTerminal', 'GMGN', 'OKX'] as const;
+export const ACTIVE_MARKET_PROVIDERS = ['GMGN'] as const;
 export type MarketProvider = (typeof MARKET_PROVIDERS)[number];
 
 export interface TrendingListing {

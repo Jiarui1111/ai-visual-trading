@@ -5,7 +5,7 @@ import { UpstreamError } from './http.ts';
 export class TrendingMarketSource implements MarketSource {
   private providers: TrendingProvider[];
   constructor(providers: TrendingProvider[]) {
-    if (providers.length !== MARKET_PROVIDERS.length || !MARKET_PROVIDERS.every((name) => providers.filter((provider) => provider.name === name).length === 1)) {
+    if (!providers.length || new Set(providers.map((provider) => provider.name)).size !== providers.length || providers.some((provider) => !MARKET_PROVIDERS.includes(provider.name))) {
       throw new Error('invalid_source_configuration');
     }
     this.providers = [...providers].sort((a, b) => MARKET_PROVIDERS.indexOf(a.name) - MARKET_PROVIDERS.indexOf(b.name));
