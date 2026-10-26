@@ -35,27 +35,14 @@ export async function readRemoteJson(url: string, options: {
         : response.status === 401 || response.status === 403 ? 'unauthorized'
         : response.status === 451 ? 'region_restricted' : `upstream_http_${response.status}`);
     }
-    const reader = response.body?.getReader();
-    if (!reader) throw new UpstreamError('invalid_payload');
-    const maximum = options.maximumBytes ?? 2 * 1024 * 1024;
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    try {
-      while (true) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        size += chunk.value.byteLength;
-        if (size > maximum) throw new UpstreamError('response_too_large');
-        chunks.push(chunk.value);
-      }
-    } finally {
-      await reader.cancel();
-    }
     let payload: unknown;
-    try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-    catch {
-      if (!response.ok) options.onHttpError?.(response.status, response.headers, null);
-      throw new UpstreamError('invalid_payload');
+    try {
+      payload = await readPayload(response, options.maximumBytes ?? 2 * 1024 * 1024);
+    } catch (error) {
+      // HTTP status remains authoritative even when the error body is absent or unreadable.
+      // External cancellation is still classified by the outer catch.
+      if (!signal.aborted && !response.ok) options.onHttpError?.(response.status, response.headers, null);
+      throw error;
     }
     if (!response.ok) {
       options.onHttpError?.(response.status, response.headers, payload);
@@ -68,4 +55,24 @@ export async function readRemoteJson(url: string, options: {
   } finally {
     clearTimeout(timeout);
   }
+}
+
+async function readPayload(response: Response, maximumBytes: number): Promise<unknown> {
+  const reader = response.body?.getReader();
+  if (!reader) throw new UpstreamError('invalid_payload');
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      size += chunk.value.byteLength;
+      if (size > maximumBytes) throw new UpstreamError('response_too_large');
+      chunks.push(chunk.value);
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown; }
+  catch { throw new UpstreamError('invalid_payload'); }
 }

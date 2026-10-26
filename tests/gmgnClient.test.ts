@@ -39,3 +39,24 @@ test('queued cancellation and non-JSON authentication failure remain explicit an
   await assert.rejects(client.get('/v1/token/info', {}, controller.signal), /cancelled/);
   assert.equal(calls, 1);
 });
+
+test('bodyless, oversized and unreadable auth/rate failures stop evidence requests and preserve cooldown', async () => {
+  const { GmgnEvidenceSource } = await import('../src/server/sources/gmgn/evidence.ts');
+  const { gmgnToken } = await import('./fixtures/gmgn.ts');
+  for (const status of [401, 403, 429]) {
+    for (const mode of ['absent', 'oversized', 'unreadable']) {
+      let calls = 0;
+      const client = new GmgnClient('test', { now: () => 1000, sleep: async () => {}, fetcher: async () => {
+        calls++;
+        const body = mode === 'absent' ? null : mode === 'oversized' ? 'x'.repeat(2 * 1024 * 1024 + 1)
+          : new ReadableStream({ start(controller) { controller.error(new Error('private-stream-error')); } });
+        return new Response(body, { status, headers: { 'X-RateLimit-Reset': '300' } });
+      } });
+      const evidence = await new GmgnEvidenceSource(client).collect(gmgnToken, signal());
+      assert.equal(calls, 1, `${status}/${mode} must stop the batch`);
+      assert.equal(evidence.info.errorCode, status === 429 ? 'rate_limited' : 'unauthorized');
+      assert.equal(evidence.security.state, 'skipped');
+      if (status === 429) assert.equal(client.retryAt, 300000);
+    }
+  }
+});
