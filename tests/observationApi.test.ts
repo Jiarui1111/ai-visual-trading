@@ -8,12 +8,12 @@ import { ObservationStore } from '../src/server/storage/observationStore.ts';
 import { ObservationRunner } from '../src/server/observation/runner.ts';
 import { JevMarketJudge } from '../src/server/judgments/jevMarketJudge.ts';
 import { readRuntimeConfig } from '../src/server/config.ts';
-import { observedToken } from './fixtures/observation.ts';
+import { observedToken, readyBatch } from './fixtures/observation.ts';
 
 test('observation API serves saved runs, rejects writes and validates run identities', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'trading-observation-api-'));
   const store = new ObservationStore(':memory:');
-  const runner = new ObservationRunner({ store, source: { collect: async () => ({ tokens: [observedToken], warnings: [] }) },
+  const runner = new ObservationRunner({ store, source: { collect: async () => readyBatch([observedToken]) },
     judge: new JevMarketJudge('') });
   await runner.runOnce();
   await writeFile(join(directory, 'index.html'), '<h1>office</h1>');

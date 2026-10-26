@@ -18,10 +18,10 @@ test('missing market capitalization stays unknown rather than being inferred', (
   assert.equal(candidate.checks.find((check) => check.code === 'market_cap')?.status, 'unknown');
 });
 
-test('young pools are retained for a timed recheck and future timestamps are unknown', () => {
+test('young trending pools wait for future rankings without scheduling separate pool discovery', () => {
   const young = evaluateCandidate({ ...observedToken, poolCreatedAt: '2026-10-24T00:25:00.000Z' }, now);
   assert.equal(young.status, 'waiting');
-  assert.equal(young.nextReviewAt, '2026-10-24T00:40:00.000Z');
+  assert.equal(young.nextReviewAt, null);
   const future = evaluateCandidate({ ...observedToken, poolCreatedAt: '2026-10-25T00:00:00Z' }, now);
   assert.equal(future.checks[0].status, 'unknown');
 });

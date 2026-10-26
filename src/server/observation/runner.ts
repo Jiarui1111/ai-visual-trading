@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { ObservationEvent, ObservationRun, ObservationSnapshot } from '../../shared/observation.ts';
+import { MARKET_PROVIDERS, type ObservationEvent, type ObservationRun, type ObservationSnapshot } from '../../shared/observation.ts';
 import type { MarketJudge } from '../judgments/jevMarketJudge.ts';
-import type { MarketSource } from '../sources/geckoTerminal.ts';
+import type { MarketSource } from '../sources/types.ts';
 import { UpstreamError } from '../sources/http.ts';
 import type { ObservationStore } from '../storage/observationStore.ts';
 import { evaluateCandidate, RULE_VERSION } from './rules.ts';
@@ -68,18 +68,24 @@ export class ObservationRunner {
     this.controller = controller;
     const time = () => new Date(this.now()).toISOString();
     const run: ObservationRun = { id: randomUUID(), startedAt: time(), finishedAt: null, status: 'running',
-      ruleVersion: RULE_VERSION, candidates: [], events: [], sourceStatus: 'pending', error: null,
+      ruleVersion: RULE_VERSION, candidates: [], events: [], sourceStatus: 'pending', error: null, feed: 'trending-1h',
+      sources: MARKET_PROVIDERS.map((source) => ({ source, timeframe: '1h', state: 'pending', candidateCount: 0, completedAt: null, errorCode: null })),
       decision: { status: 'blocked', reason: '扫描进行中' } };
     const event = (role: ObservationEvent['role'], status: ObservationEvent['status'], title: string, description: string, candidateId?: string) => {
       run.events.push({ id: randomUUID(), time: time(), role, status, title, description, ...(candidateId ? { candidateId } : {}) });
       this.store.save(run);
     };
     try {
-      event('CRAWLER', 'running', '正在发现 Solana 新交易池', '读取 GeckoTerminal 公开接口，同时复查到期的年轻交易池。');
-      const batch = await this.source.collect(this.store.duePools(this.now()), controller.signal);
+      event('CRAWLER', 'running', '正在读取 Solana 三来源 1h 热门榜', '并行读取 GeckoTerminal、GMGN、OKX；各来源保留自己的排名与状态。');
+      const batch = await this.source.collect(controller.signal);
+      run.sources = batch.reports;
+      const available = batch.reports.filter((report) => report.state === 'ready');
+      if (!available.length) throw new UpstreamError('all_sources_unavailable');
       run.sourceStatus = 'ready';
-      event('CRAWLER', 'completed', `发现 ${batch.tokens.length} 个候选代币`, '以链和合约地址去重；多个池优先保留流动性较高的池。');
-      for (const warning of batch.warnings) event('CRAWLER', 'error', '部分交易池复查失败', warning);
+      event('CRAWLER', 'completed', `热门榜合并后 ${batch.tokens.length} 个候选`, `${available.length}/${batch.reports.length} 个来源可用；以链和合约去重，各来源快照分别保存。`);
+      for (const report of batch.reports.filter((report) => report.state !== 'ready')) {
+        event('CRAWLER', report.state === 'not_configured' ? 'blocked' : 'error', `${report.source} 1h 热门榜未完成`, report.errorCode ?? 'source_failed');
+      }
       event('SCAN', 'running', '正在检查版本化观察阈值', '池龄、流动性、24h 成交量、市值和交易次数逐项检查。');
       run.candidates = batch.tokens.map((token) => evaluateCandidate(token, this.now()));
       for (const candidate of run.candidates) {
@@ -109,17 +115,20 @@ export class ObservationRunner {
           }
         }
       }
-      const allRejected = run.candidates.every((candidate) => candidate.status === 'rejected');
-      run.decision = allRejected ? { status: 'no_trade', reason: run.candidates.length ? '所有候选均未通过当前观察检查' : '本轮来源没有返回可观察的新币' }
+      const allSourcesReady = batch.reports.every((report) => report.state === 'ready');
+      const allRejected = allSourcesReady && run.candidates.every((candidate) => candidate.status === 'rejected');
+      run.decision = !allSourcesReady ? { status: 'blocked', reason: '部分热门榜不可用；只保留已获取的候选，本轮来源不完整' }
+        : allRejected ? { status: 'no_trade', reason: run.candidates.length ? '已获取的热门候选均未通过当前观察检查' : '三份热门榜未返回可观察的候选' }
         : { status: 'blocked', reason: '候选尚未完成必要证据与 AI 审查，本轮不选币、不生成拟交易计划' };
       event('CHIEF', allRejected ? 'completed' : 'blocked', allRejected ? '本轮不交易' : '等待审查完成，暂停选币', run.decision.reason);
-      if (run.status === 'running') run.status = batch.warnings.length ? 'partial' : 'completed';
+      if (run.status === 'running') run.status = allSourcesReady ? 'completed' : 'partial';
     } catch (error) {
       run.status = controller.signal.aborted ? 'interrupted' : 'failed';
       if (run.sourceStatus === 'pending') run.sourceStatus = 'failed';
       run.error = { code: controller.signal.aborted ? 'cancelled' : error instanceof UpstreamError ? error.code : 'scan_failed',
         message: controller.signal.aborted ? '服务正在停止，本轮扫描中断。' : '本轮扫描失败；没有用示例数据替代，后台会在下一周期重试。' };
       run.decision = { status: 'blocked', reason: run.error.message };
+      run.sources = run.sources?.map((report) => report.state === 'pending' ? { ...report, state: 'failed', completedAt: time(), errorCode: run.error!.code } : report);
       event('CRAWLER', 'error', '扫描未完成', `${run.error.code} · ${run.error.message}`);
     } finally {
       run.finishedAt = time();

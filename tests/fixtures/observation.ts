@@ -1,4 +1,5 @@
-import type { ObservedToken, ObservationRun } from '../../src/shared/observation.ts';
+import { MARKET_PROVIDERS, type ObservedToken, type ObservationRun } from '../../src/shared/observation.ts';
+import type { MarketBatch } from '../../src/server/sources/types.ts';
 
 export const observedToken: ObservedToken = {
   id: 'solana:TokenA', chain: 'solana', address: 'TokenA', symbol: 'SAME', poolAddress: 'PoolA',
@@ -12,4 +13,9 @@ export function observationRun(): ObservationRun {
   return { id: '58210687-93b7-4188-ad55-b74c31e4da69', startedAt: observedToken.fetchedAt,
     finishedAt: null, status: 'running', ruleVersion: 'solana-pool-observation-v1', candidates: [], events: [],
     sourceStatus: 'pending', error: null, decision: { status: 'blocked', reason: '扫描中' } };
+}
+
+export function readyBatch(tokens: ObservedToken[] = []): MarketBatch {
+  return { tokens, reports: MARKET_PROVIDERS.map((source) => ({ source, timeframe: '1h', state: 'ready',
+    candidateCount: tokens.filter((token) => token.source === source).length, completedAt: observedToken.fetchedAt, errorCode: null })) };
 }

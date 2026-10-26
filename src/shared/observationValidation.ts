@@ -1,4 +1,4 @@
-import type { ObservationRun, ObservationSnapshot } from './observation.ts';
+import { MARKET_PROVIDERS, type ObservationRun, type ObservationSnapshot } from './observation.ts';
 import { roles } from './roles.ts';
 
 type RecordValue = Record<string, unknown>;
@@ -7,6 +7,24 @@ const date = (value: unknown): value is string => typeof value === 'string' && N
 const metric = (value: unknown): boolean => value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
 const text = (value: unknown): value is string => typeof value === 'string';
 const member = (value: unknown, choices: string[]): boolean => text(value) && choices.includes(value);
+const provider = (value: unknown) => MARKET_PROVIDERS.some((source) => source === value);
+const signedMetric = (value: unknown) => value === null || typeof value === 'number' && Number.isFinite(value);
+
+function isListing(value: unknown): boolean {
+  return record(value) && provider(value.source) && value.timeframe === '1h' && member(value.scope, ['pool', 'token'])
+    && typeof value.rank === 'number' && Number.isInteger(value.rank) && value.rank > 0 && date(value.fetchedAt)
+    && text(value.sourceUrl) && (value.poolAddress === null || text(value.poolAddress)) && record(value.sourceSnapshot)
+    && ['priceUsd', 'liquidityUsd', 'marketCapUsd', 'volume1hUsd', 'trades1h'].every((key) => metric(value[key]))
+    && signedMetric(value.priceChange1hPercent);
+}
+
+function isSourceReports(value: unknown): boolean {
+  return Array.isArray(value) && value.length === MARKET_PROVIDERS.length && new Set(value.map((item) => record(item) ? item.source : '')).size === MARKET_PROVIDERS.length
+    && value.every((item: unknown) => record(item) && provider(item.source) && item.timeframe === '1h'
+      && member(item.state, ['pending', 'ready', 'failed', 'not_configured'])
+      && typeof item.candidateCount === 'number' && Number.isInteger(item.candidateCount) && item.candidateCount >= 0
+      && (item.completedAt === null || date(item.completedAt)) && (item.errorCode === null || text(item.errorCode)));
+}
 
 export function isObservationRun(value: unknown): value is ObservationRun {
   if (!record(value) || !text(value.id) || !date(value.startedAt) || !(value.finishedAt === null || date(value.finishedAt))
@@ -14,14 +32,20 @@ export function isObservationRun(value: unknown): value is ObservationRun {
     || !member(value.sourceStatus, ['pending', 'ready', 'failed']) || !text(value.ruleVersion)
     || !record(value.decision) || !member(value.decision.status, ['no_trade', 'blocked']) || !text(value.decision.reason)
     || !(value.error === null || record(value.error) && text(value.error.code) && text(value.error.message))) return false;
+  if (value.feed !== undefined && value.feed !== 'trending-1h') return false;
+  if (value.feed === 'trending-1h' && !isSourceReports(value.sources)) return false;
+  if (value.sources !== undefined && !isSourceReports(value.sources)) return false;
   if (!Array.isArray(value.candidates) || value.candidates.length > 1000 || !value.candidates.every((candidate: unknown) => {
     if (!record(candidate) || !record(candidate.token) || !member(candidate.status, ['rejected', 'waiting', 'incomplete', 'awaiting_review'])
       || !text(candidate.reason) || !(candidate.nextReviewAt === null || date(candidate.nextReviewAt))) return false;
     const token = candidate.token;
     if (token.chain !== 'solana' || !text(token.address) || token.id !== `solana:${token.address}` || !text(token.symbol)
-      || !text(token.poolAddress) || !(token.poolCreatedAt === null || date(token.poolCreatedAt)) || !date(token.fetchedAt)
-      || token.source !== 'GeckoTerminal' || !text(token.sourceUrl) || !record(token.sourceSnapshot)
+      || !(token.poolAddress === null || text(token.poolAddress)) || !(token.poolCreatedAt === null || date(token.poolCreatedAt)) || !date(token.fetchedAt)
+      || !provider(token.source) || !text(token.sourceUrl) || !record(token.sourceSnapshot)
       || !['priceUsd', 'liquidityUsd', 'volume24hUsd', 'marketCapUsd', 'trades24h'].every((key) => metric(token[key]))) return false;
+    if (!['volume1hUsd', 'trades1h'].every((key) => token[key] === undefined || metric(token[key]))
+      || !(token.priceChange1hPercent === undefined || signedMetric(token.priceChange1hPercent))) return false;
+    if (token.listings !== undefined && (!Array.isArray(token.listings) || token.listings.length < 1 || token.listings.length > 1000 || !token.listings.every(isListing))) return false;
     if (!Array.isArray(candidate.checks) || !candidate.checks.every((check: unknown) => record(check)
       && text(check.code) && text(check.label) && metric(check.value) && typeof check.minimum === 'number' && Number.isFinite(check.minimum)
       && metric(check.maximum) && text(check.unit) && member(check.status, ['passed', 'rejected', 'unknown']))) return false;

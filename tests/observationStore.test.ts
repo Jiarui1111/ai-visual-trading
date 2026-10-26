@@ -7,7 +7,7 @@ import { ObservationStore } from '../src/server/storage/observationStore.ts';
 import { evaluateCandidate } from '../src/server/observation/rules.ts';
 import { observationRun, observedToken } from './fixtures/observation.ts';
 
-test('SQLite restores interrupted runs, source evidence and due young pools after restart', () => {
+test('SQLite restores interrupted legacy runs and source evidence after restart', () => {
   const directory = mkdtempSync(join(tmpdir(), 'trading-observation-'));
   const path = join(directory, 'office.sqlite');
   const run = observationRun();
@@ -22,8 +22,8 @@ test('SQLite restores interrupted runs, source evidence and due young pools afte
     try {
       assert.equal(reopened.latest()?.status, 'interrupted');
       assert.deepEqual(reopened.get(run.id)?.candidates[0].token.sourceSnapshot, observedToken.sourceSnapshot);
-      assert.deepEqual(reopened.duePools(Date.parse('2026-10-24T00:16:00Z')), [{ poolAddress: 'PoolA' }]);
-      assert.deepEqual(reopened.duePools(Date.parse('2026-10-24T00:10:00Z')), []);
+      assert.equal(reopened.get(run.id)?.feed, undefined);
+      assert.equal(reopened.get(run.id)?.candidates[0].token.source, 'GeckoTerminal');
     } finally { reopened.close(); }
   } finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
 });

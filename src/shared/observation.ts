@@ -1,20 +1,53 @@
 import type { RoleId } from './types.ts';
 
+export const MARKET_PROVIDERS = ['GeckoTerminal', 'GMGN', 'OKX'] as const;
+export type MarketProvider = (typeof MARKET_PROVIDERS)[number];
+
+export interface TrendingListing {
+  source: MarketProvider;
+  timeframe: '1h';
+  rank: number;
+  scope: 'pool' | 'token';
+  fetchedAt: string;
+  sourceUrl: string;
+  poolAddress: string | null;
+  priceUsd: number | null;
+  liquidityUsd: number | null;
+  marketCapUsd: number | null;
+  volume1hUsd: number | null;
+  trades1h: number | null;
+  priceChange1hPercent: number | null;
+  sourceSnapshot: Record<string, unknown>;
+}
+
+export interface SourceReport {
+  source: MarketProvider;
+  timeframe: '1h';
+  state: 'pending' | 'ready' | 'failed' | 'not_configured';
+  candidateCount: number;
+  completedAt: string | null;
+  errorCode: string | null;
+}
+
 export interface ObservedToken {
   id: string;
   chain: 'solana';
   address: string;
   symbol: string;
-  poolAddress: string;
+  poolAddress: string | null;
   poolCreatedAt: string | null;
   fetchedAt: string;
-  source: 'GeckoTerminal';
+  source: MarketProvider;
   sourceUrl: string;
   priceUsd: number | null;
   liquidityUsd: number | null;
   volume24hUsd: number | null;
   marketCapUsd: number | null;
   trades24h: number | null;
+  volume1hUsd?: number | null;
+  trades1h?: number | null;
+  priceChange1hPercent?: number | null;
+  listings?: TrendingListing[];
   sourceSnapshot: Record<string, unknown>;
 }
 
@@ -65,6 +98,8 @@ export interface ObservationRun {
   candidates: CandidateObservation[];
   events: ObservationEvent[];
   sourceStatus: 'pending' | 'ready' | 'failed';
+  feed?: 'trending-1h';
+  sources?: SourceReport[];
   error: { code: string; message: string } | null;
   decision: { status: 'no_trade' | 'blocked'; reason: string };
 }

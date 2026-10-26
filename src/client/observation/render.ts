@@ -4,6 +4,7 @@ import { roles } from '../../shared/roles.ts';
 import { element, escapeHtml } from '../render/html.ts';
 import { renderOfficeRoles } from '../render/roles.ts';
 import { observationRoleState, selectObservedCandidate } from './view.ts';
+import { sourceCards, sourceLabels } from './sources.ts';
 
 const statusLabels = { running: '扫描中', completed: '扫描完成', partial: '部分完成', failed: '扫描失败', interrupted: '已中断' };
 const candidateLabels = { rejected: '拒绝', waiting: '等待复查', incomplete: '数据不足', awaiting_review: '等待审查' };
@@ -14,13 +15,20 @@ const rowMarkup = (rows: [string, string][]) => rows.map(([label, value]) => `<d
 function evidence(candidate: CandidateObservation): string {
   const { token } = candidate;
   const rows: [string, string][] = [
-    ['状态', candidateLabels[candidate.status]], ['原因', candidate.reason], ['链与合约', token.id], ['交易池', token.poolAddress],
-    ['采集时间', displayTime(token.fetchedAt)], ['来源', token.source], ['来源请求', token.sourceUrl],
+    ['状态', candidateLabels[candidate.status]], ['原因', candidate.reason], ['链与合约', token.id], ['交易池', token.poolAddress ?? '来源未提供'],
+    ['采集时间', displayTime(token.fetchedAt)], ['主指标来源', token.source], ['入榜来源', sourceLabels(token)], ['来源请求', token.sourceUrl],
     ['价格快照 USD', metric(token.priceUsd)], ['池创建时间', displayTime(token.poolCreatedAt)], ['代币发行时间', '未接入（池创建时间不能替代）'],
   ];
+  for (const listing of token.listings ?? []) {
+    const label = `${listing.source} 1h #${listing.rank}`;
+    rows.push([`${label} 数据范围`, listing.scope === 'pool' ? `交易池 ${listing.poolAddress}` : '代币汇总（非单池）'],
+      [`${label} 采集时间`, displayTime(listing.fetchedAt)], [`${label} 成交量 / 交易次数`, `${metric(listing.volume1hUsd)} USD / ${metric(listing.trades1h)} 笔`],
+      [`${label} 价格 / 流动性`, `${metric(listing.priceUsd)} / ${metric(listing.liquidityUsd)} USD`],
+      [`${label} 市值 / 涨跌幅`, `${metric(listing.marketCapUsd)} USD / ${metric(listing.priceChange1hPercent)}%`]);
+  }
   for (const check of candidate.checks) rows.push([check.label,
     `${metric(check.value)} ${check.unit} / 门槛 ${metric(check.minimum)}${check.maximum === null ? ' 以上' : `～${metric(check.maximum)}`} / ${check.status === 'passed' ? '通过' : check.status === 'unknown' ? '未知' : '未通过'}`]);
-  if (candidate.nextReviewAt) rows.push(['最早复查时间', displayTime(candidate.nextReviewAt)]);
+  if (candidate.nextReviewAt) rows.push(['原记录复查时间', displayTime(candidate.nextReviewAt)]);
   rows.push(['链上权限、持币分布与可卖出性', '尚未接入，未通过安全审查'], ['项目账号及社交正文', '尚未接入，未生成社交结论']);
   if (candidate.judgment) {
     const judgment = candidate.judgment;
@@ -29,7 +37,7 @@ function evidence(candidate: CandidateObservation): string {
       ['流动性适合观察金额概率 / 下限 0.60', String(judgment.answers.liquidity_fits_ticket)],
       ['市场判断结果', judgment.passed ? '数值通过，仍需安全与社交审查' : '未通过市场观察阈值']);
   } else rows.push(['Jev 市场判断', '尚无结果']);
-  return rowMarkup(rows) + `<details class="raw-evidence"><summary>查看已保存的来源字段${candidate.judgment ? '与模型输入' : ''}</summary><pre>${escapeHtml(JSON.stringify({ source: token.sourceSnapshot, ...(candidate.judgment ? { judgmentInput: candidate.judgment.input } : {}) }, null, 2))}</pre></details>`;
+  return rowMarkup(rows) + `<details class="raw-evidence"><summary>查看已保存的来源字段${candidate.judgment ? '与模型输入' : ''}</summary><pre>${escapeHtml(JSON.stringify({ primarySource: token.sourceSnapshot, ...(token.listings ? { rankings: token.listings } : {}), ...(candidate.judgment ? { judgmentInput: candidate.judgment.input } : {}) }, null, 2))}</pre></details>`;
 }
 
 export function renderObservation(snapshot: ObservationSnapshot, run: ObservationRun | null,
@@ -37,9 +45,10 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
   const candidates = run?.candidates ?? [];
   const selected = selectObservedCandidate(run, selection.candidate);
   const last = run?.events.at(-1);
+  element('sourceStatuses').innerHTML = sourceCards(run);
   element('clock').textContent = run ? new Date(run.startedAt).toLocaleTimeString('zh-CN', { hour12: false }) : '—';
   element('clock').title = displayTime(run?.startedAt ?? null);
-  element('deskStatus').textContent = selection.runId ? '历史扫描记录' : snapshot.running ? '后台扫描中 · SOLANA' : '后台等待下一轮 · SOLANA';
+  element('deskStatus').textContent = selection.runId ? '历史扫描记录' : snapshot.running ? '后台扫描中 · SOLANA 热门 1h' : '后台等待下一轮 · SOLANA 热门 1h';
   element('topEquity').textContent = String(candidates.length);
   element('topPnl').textContent = String(candidates.filter((candidate) => candidate.checks.every((check) => check.status === 'passed')).length);
   element('topProgress').textContent = snapshot.nextRunAt ? new Date(snapshot.nextRunAt).toLocaleTimeString('zh-CN', { hour12: false }) : snapshot.running ? '扫描中' : '等待调度';
@@ -48,13 +57,13 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
   element('screenSymbol').textContent = selected ? `${selected.token.symbol} / SOLANA` : '尚无代币快照';
   element('screenPrice').textContent = selected?.token.priceUsd != null ? `$${metric(selected.token.priceUsd)}` : '—';
   element('screenStatus').textContent = '采集快照 · 尚未采集 K 线';
-  element('marketChart').innerHTML = selected ? `<div class="market-snapshot">${[['LIQUIDITY', selected.token.liquidityUsd], ['VOLUME 24H', selected.token.volume24hUsd], ['MARKET CAP', selected.token.marketCapUsd]].map(([label, value]) => `<div><small>${label}</small><strong>${escapeHtml(metric(value as number | null))}</strong></div>`).join('')}<p>仅显示本次公开接口快照</p></div>` : '<div class="empty-copy">等待真实市场采集记录</div>';
+  element('marketChart').innerHTML = selected ? `<div class="market-snapshot">${[['LIQUIDITY', selected.token.liquidityUsd], [run?.feed === 'trending-1h' ? 'VOLUME 1H' : 'VOLUME 24H', run?.feed === 'trending-1h' ? selected.token.volume1hUsd ?? null : selected.token.volume24hUsd], ['MARKET CAP', selected.token.marketCapUsd]].map(([label, value]) => `<div><small>${label}</small><strong>${escapeHtml(metric(value as number | null))}</strong></div>`).join('')}<p>${escapeHtml(selected.token.source)} · 主指标快照，不混加多平台数值</p></div>` : '<div class="empty-copy">等待真实市场采集记录</div>';
   renderOfficeRoles((role) => observationRoleState(run, role), selection.role);
 
   const alert = element('observationAlert');
   alert.hidden = false;
   alert.textContent = run?.error ? `${run.error.code} · ${run.error.message}`
-    : `每 ${snapshot.intervalSeconds / 60} 分钟扫描；Jev 市场判断${snapshot.judgeConfigured ? '已配置' : '未接入'}。链上安全与社交证据尚未接入，当前只观察，不生成拟交易或成交。`;
+    : `每 ${snapshot.intervalSeconds / 60} 分钟读取 1h 热门榜；Jev 市场判断${snapshot.judgeConfigured ? '已配置' : '未接入'}。${run?.status === 'partial' ? '部分来源或判断未完成。' : ''}链上安全与社交证据尚未接入，当前只观察。`;
   alert.classList.toggle('error', Boolean(run?.error));
   element('observationMeta').textContent = run ? `${displayTime(run.startedAt)} · ${run.ruleVersion}` : '等待首次后台扫描';
   element('observationStats').innerHTML = [
@@ -63,7 +72,7 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
     ['数据不足 / 待审查', candidates.filter((candidate) => ['incomplete', 'awaiting_review'].includes(candidate.status)).length],
   ].map(([label, count]) => `<div><span>${escapeHtml(label)}</span><strong>${count}</strong></div>`).join('');
   element('candidateCount').textContent = `${candidates.length} 个候选`;
-  element('candidateList').innerHTML = candidates.length ? candidates.map((candidate) => `<button type="button" class="candidate-card" data-candidate="${escapeHtml(candidate.token.id)}" aria-pressed="${candidate.token.id === selected?.token.id}"><span><strong>${escapeHtml(candidate.token.symbol)}</strong><small>${escapeHtml(candidate.token.id)}</small></span><span class="tag ${candidate.status === 'rejected' ? 'rejected' : ''}">${candidateLabels[candidate.status]}</span></button>`).join('')
+  element('candidateList').innerHTML = candidates.length ? candidates.map((candidate) => `<button type="button" class="candidate-card" data-candidate="${escapeHtml(candidate.token.id)}" aria-pressed="${candidate.token.id === selected?.token.id}"><span><strong>${escapeHtml(candidate.token.symbol)}</strong><small>${escapeHtml(candidate.token.id)}</small><small class="candidate-sources">${escapeHtml(sourceLabels(candidate.token))}</small></span><span class="tag ${candidate.status === 'rejected' ? 'rejected' : ''}">${candidateLabels[candidate.status]}</span></button>`).join('')
     : `<div class="empty-copy">${run?.sourceStatus === 'failed' ? '数据来源不可用，本轮没有可核对的候选。' : run?.status === 'running' ? '后台正在采集…' : '本轮暂无候选记录。'}</div>`;
 
   if (selection.role) {

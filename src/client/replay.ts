@@ -13,6 +13,7 @@ let selectedRole: RoleId | null = null;
 let selectedCandidate: string | null = null;
 
 element('observationControls').hidden = true;
+element('sourceStatuses').hidden = true;
 element('observationSummary').hidden = true;
 element('accountPanel').hidden = false;
 element('playbackBar').hidden = false;

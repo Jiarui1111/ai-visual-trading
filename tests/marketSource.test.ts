@@ -8,27 +8,29 @@ function payload() {
   return { data: ['PoolA', 'PoolB'].map((pool) => ({ id: `solana_${pool}`, type: 'pool',
     attributes: { address: pool, name: 'SAME / SOL', pool_created_at: createdAt,
       base_token_price_usd: '0.5', reserve_in_usd: '20000', market_cap_usd: null, fdv_usd: '100000',
-      volume_usd: { h24: '45000' }, transactions: { h24: { buys: 100, sells: 100 } } },
+      volume_usd: { h1: '3000', h24: '45000' }, transactions: { h1: { buys: 10, sells: 20 }, h24: { buys: 100, sells: 100 } } },
     relationships: { base_token: { data: { id: `solana_${pool === 'PoolA' ? 'TokenA' : 'TokenB'}` } },
       quote_token: { data: { id: 'solana_So11111111111111111111111111111111111111112' } } } })),
     included: ['TokenA', 'TokenB'].map((address) => ({ id: `solana_${address}`, attributes: { address, symbol: 'SAME' } })) };
 }
 
 test('source keeps same-symbol tokens separate and never substitutes FDV for market cap', async () => {
-  const source = new GeckoTerminalSource({ fetcher: async () => Response.json(payload()), pause: async () => {} });
-  const batch = await source.collect([], new AbortController().signal);
-  assert.equal(batch.tokens.length, 2);
-  assert.notEqual(batch.tokens[0].id, batch.tokens[1].id);
-  assert.equal(batch.tokens[0].marketCapUsd, null);
-  assert.equal(batch.tokens[0].trades24h, 200);
-  assert.equal(batch.tokens[0].sourceSnapshot.pool_created_at, createdAt);
+  const source = new GeckoTerminalSource({ fetcher: async () => Response.json(payload()) });
+  const tokens = await source.collect(new AbortController().signal);
+  assert.equal(tokens.length, 2);
+  assert.notEqual(tokens[0].id, tokens[1].id);
+  assert.equal(tokens[0].marketCapUsd, null);
+  assert.equal(tokens[0].trades24h, 200);
+  assert.equal(tokens[0].trades1h, 30);
+  assert.equal(tokens[0].volume1hUsd, 3000);
+  assert.equal(tokens[0].sourceSnapshot.pool_created_at, createdAt);
 });
 
 test('provider errors and malformed data cannot be reported as an empty market', async () => {
   const limited = new GeckoTerminalSource({ fetcher: async () => new Response('', { status: 429 }) });
-  await assert.rejects(limited.collect([], new AbortController().signal), /rate_limited/);
+  await assert.rejects(limited.collect(new AbortController().signal), /rate_limited/);
   const malformed = new GeckoTerminalSource({ fetcher: async () => Response.json({ data: {} }) });
-  await assert.rejects(malformed.collect([], new AbortController().signal), /invalid_payload/);
+  await assert.rejects(malformed.collect(new AbortController().signal), /invalid_payload/);
 });
 
 test('external response size and duration are bounded', async () => {
@@ -42,10 +44,7 @@ test('external response size and duration are bounded', async () => {
   }), /timeout/);
 });
 
-test('an unavailable recheck remains a warning while valid new pools are retained', async () => {
-  const source = new GeckoTerminalSource({ fetcher: async (url) => String(url).includes('/pools/OldPool')
-    ? new Response('', { status: 503 }) : Response.json(payload()), pause: async () => {} });
-  const batch = await source.collect([{ poolAddress: 'OldPool' }], new AbortController().signal);
-  assert.equal(batch.tokens.length, 2);
-  assert.equal(batch.warnings.length, 1);
+test('valid empty rankings are returned without inventing candidates', async () => {
+  const source = new GeckoTerminalSource({ fetcher: async () => Response.json({ data: [] }) });
+  assert.deepEqual(await source.collect(new AbortController().signal), []);
 });
