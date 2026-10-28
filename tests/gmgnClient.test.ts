@@ -60,3 +60,12 @@ test('bodyless, oversized and unreadable auth/rate failures stop evidence reques
     }
   }
 });
+
+test('GMGN unwraps the nested business envelope returned by live market routes and checks inner failures', async () => {
+  for (const innerCode of [0, 401, 429]) {
+    const client = new GmgnClient('test', { fetcher: async () => Response.json({ code: 0, data: { code: innerCode, data: { rank: [] }, message: 'untrusted-upstream-text' } }) });
+    const promise = client.get('/v1/market/rank', {}, signal());
+    if (innerCode === 0) assert.deepEqual(await promise, { rank: [] });
+    else await assert.rejects(promise, innerCode === 401 ? /unauthorized/ : /rate_limited/);
+  }
+});

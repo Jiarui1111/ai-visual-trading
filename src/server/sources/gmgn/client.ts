@@ -47,18 +47,26 @@ export class GmgnClient {
         this.logger.log('info', 'gmgn.request.start', { source: 'GMGN', requestId, path });
         const query = new URLSearchParams(params);
         query.set('timestamp', String(Math.floor(this.now() / 1000))); query.set('client_id', randomUUID());
-        const payload = object(await readRemoteJson(`https://openapi.gmgn.ai${path}?${query}`, {
+        let payload = object(await readRemoteJson(`https://openapi.gmgn.ai${path}?${query}`, {
           fetcher: async (url, init) => { const response = await this.fetcher(url, init); httpStatus = response.status; return response; }, signal, headers: { 'X-APIKEY': this.key },
           onHttpError: (status, headers, data) => {
             if (status === 429) { this.cooldown(object(data), headers.get('X-RateLimit-Reset')); throw new UpstreamError('rate_limited'); }
             throw new UpstreamError(status === 401 || status === 403 ? 'unauthorized' : `upstream_http_${status}`);
           },
         }));
-        if (payload.code === 429 || payload.code === '429') this.cooldown(payload, null);
-        assertEnvelope(payload.code);
-        if (!('data' in payload) || payload.data === null) throw new UpstreamError('invalid_payload');
-        this.logger.log('info', 'gmgn.request.completed', { source: 'GMGN', requestId, path, httpStatus, durationMs: this.now() - startedAt });
-        return payload.data;
+        // Some live routes wrap their business envelope inside the gateway envelope.
+        for (let depth = 0; depth < 3; depth++) {
+          if (payload.code === 429 || payload.code === '429') this.cooldown(payload, null);
+          assertEnvelope(payload.code);
+          if (!('data' in payload) || payload.data === null) throw new UpstreamError('invalid_payload');
+          const nested = object(payload.data);
+          if (!Object.hasOwn(nested, 'code')) {
+            this.logger.log('info', 'gmgn.request.completed', { source: 'GMGN', requestId, path, httpStatus, durationMs: this.now() - startedAt });
+            return payload.data;
+          }
+          payload = nested;
+        }
+        throw new UpstreamError('invalid_payload');
       } catch (error) {
         const code = error instanceof UpstreamError ? error.code : 'request_failed';
         this.logger.log(code === 'cancelled' || code === 'not_configured' || code === 'rate_limited' ? 'warn' : 'error', 'gmgn.request.failed', {
