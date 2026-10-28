@@ -1,5 +1,6 @@
 export class UpstreamError extends Error {
   code: string;
+  networkCode?: string;
   constructor(code: string) {
     super(code);
     this.code = code;
@@ -51,7 +52,9 @@ export async function readRemoteJson(url: string, options: {
     return payload;
   } catch (error) {
     if (error instanceof UpstreamError) throw error;
-    throw new UpstreamError(options.signal?.aborted ? 'cancelled' : controller.signal.aborted ? 'timeout' : 'network_unavailable');
+    const failure = new UpstreamError(options.signal?.aborted ? 'cancelled' : controller.signal.aborted ? 'timeout' : 'network_unavailable');
+    failure.networkCode = networkCode(error);
+    throw failure;
   } finally {
     clearTimeout(timeout);
   }
@@ -75,4 +78,15 @@ async function readPayload(response: Response, maximumBytes: number): Promise<un
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown; }
   catch { throw new UpstreamError('invalid_payload'); }
+}
+
+// Only known runtime codes are retained. Error messages can include credential-bearing URLs.
+function networkCode(error: unknown, depth = 0): string | undefined {
+  if (depth > 4 || !error || typeof error !== 'object') return undefined;
+  const value = error as { code?: unknown; cause?: unknown; errors?: unknown[] };
+  const known = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH',
+    'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'CERT_HAS_EXPIRED', 'DEPTH_ZERO_SELF_SIGNED_CERT',
+    'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'SELF_SIGNED_CERT_IN_CHAIN', 'ERR_TLS_CERT_ALTNAME_INVALID'];
+  if (typeof value.code === 'string' && known.includes(value.code)) return value.code;
+  return networkCode(value.cause, depth + 1) ?? value.errors?.slice(0, 4).map((item) => networkCode(item, depth + 1)).find(Boolean);
 }

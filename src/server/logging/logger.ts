@@ -1,0 +1,36 @@
+export type LogLevel = 'info' | 'warn' | 'error';
+export interface LogFields {
+  runId?: string; requestId?: string; source?: string; path?: string;
+  role?: string; status?: string; code?: string; networkCode?: string;
+  durationMs?: number; candidateCount?: number; sent?: boolean;
+  httpStatus?: number; retryAt?: string; nextRunAt?: string; intervalSeconds?: number;
+  gmgnConfigured?: boolean; judgeConfigured?: boolean; port?: number;
+}
+export interface Logger { log(level: LogLevel, event: string, fields?: LogFields): void; }
+const messages: Record<string, string> = {
+  'server.started': '本地服务已启动', 'server.stopping': '正在停止服务',
+  'gmgn.request.start': '开始请求 GMGN', 'gmgn.request.completed': 'GMGN 请求成功',
+  'gmgn.request.failed': 'GMGN 请求失败或未发出',
+  'scan.started': '开始扫描', 'scan.finished': '扫描结束', 'scan.scheduled': '已安排下一轮扫描',
+  'source.completed': '来源采集完成', 'source.failed': '来源不可用',
+  'agent.event': '角色任务更新', 'judgment.failed': 'AI 判断失败',
+  'scan.persistence_failed': '观察记录保存失败',
+};
+const allowed = ['runId', 'requestId', 'source', 'path', 'role', 'status', 'code', 'networkCode', 'durationMs',
+  'candidateCount', 'sent', 'httpStatus', 'retryAt', 'nextRunAt', 'intervalSeconds', 'gmgnConfigured', 'judgeConfigured', 'port'] as const;
+
+/** One JSON line per event. Never serialize Error objects, request headers, bodies or config. */
+export function createLogger(write: (level: LogLevel, line: string) => void = (level, line) => {
+  if (level === 'error') console.error(line);
+  else if (level === 'warn') console.warn(line);
+  else console.log(line);
+}): Logger {
+  return { log(level, event, fields = {}) {
+    const safe = Object.fromEntries(allowed.filter((key) => fields[key] !== undefined)
+      .map((key) => [key, typeof fields[key] === 'string' ? fields[key].slice(0, 300) : fields[key]]));
+    // Log transport failures must not alter collection or account state.
+    try { write(level, JSON.stringify({ time: new Date().toISOString(), level, event, message: messages[event] ?? event, ...safe })); }
+    catch { /* The terminal may be closed while shutdown is in progress. */ }
+  } };
+}
+export const logger = createLogger();

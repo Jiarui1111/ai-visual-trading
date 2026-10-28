@@ -1,3 +1,4 @@
+import { logger as defaultLogger, type Logger } from '../logging/logger.ts';
 import { randomUUID } from 'node:crypto';
 import { ACTIVE_MARKET_PROVIDERS, type ObservationEvent, type ObservationRun, type ObservationSnapshot } from '../../shared/observation.ts';
 import type { MarketJudge } from '../judgments/jevMarketJudge.ts';
@@ -10,6 +11,7 @@ import { evaluateBasicCandidate, evaluateCandidate, RULE_VERSION } from './rules
 
 export class ObservationRunner {
   private store: ObservationStore;
+  private logger: Logger;
   private source: MarketSource;
   private evidence?: TokenEvidenceSource;
   private judge: MarketJudge;
@@ -22,7 +24,8 @@ export class ObservationRunner {
   private started = false;
   private nextRunAt: string | null = null;
 
-  constructor(options: { store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; now?: () => number; intervalMs?: number }) {
+  constructor(options: { logger?: Logger; store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; now?: () => number; intervalMs?: number }) {
+    this.logger = options.logger ?? defaultLogger;
     this.store = options.store;
     this.source = options.source;
     this.evidence = options.evidence;
@@ -45,9 +48,10 @@ export class ObservationRunner {
 
   private async loop(): Promise<void> {
     try { await this.runOnce(); }
-    catch { console.error('Observation persistence failed; retrying on next cycle.'); }
+    catch { this.logger.log('error', 'scan.persistence_failed', { code: 'persistence_failed' }); }
     if (this.stopped) return;
     this.nextRunAt = new Date(this.now() + this.intervalMs).toISOString();
+    this.logger.log('info', 'scan.scheduled', { nextRunAt: this.nextRunAt, intervalSeconds: this.intervalMs / 1000 });
     this.timer = setTimeout(() => { this.nextRunAt = null; void this.loop(); }, this.intervalMs);
   }
 
@@ -78,11 +82,16 @@ export class ObservationRunner {
     const event = (role: ObservationEvent['role'], status: ObservationEvent['status'], title: string, description: string, candidateId?: string) => {
       run.events.push({ id: randomUUID(), time: time(), role, status, title, description, ...(candidateId ? { candidateId } : {}) });
       this.store.save(run);
+      this.logger.log(status === 'error' ? 'error' : status === 'blocked' || status === 'waiting' ? 'warn' : 'info', 'agent.event', { runId: run.id, role, status });
     };
+    this.logger.log('info', 'scan.started', { runId: run.id, intervalSeconds: this.intervalMs / 1000 });
     try {
       event('CRAWLER', 'running', '正在读取 GMGN Solana 1h 热门榜', '读取 GMGN 热门榜，保存排名、时间与采集状态。');
       const batch = await this.source.collect(controller.signal);
       run.sources = batch.reports;
+      for (const report of batch.reports) this.logger.log(report.state === 'ready' ? 'info' : 'error', report.state === 'ready' ? 'source.completed' : 'source.failed', {
+        runId: run.id, source: report.source, status: report.state, candidateCount: report.candidateCount, code: report.errorCode ?? undefined,
+      });
       const available = batch.reports.filter((report) => report.state === 'ready');
       if (!available.length) throw new UpstreamError('all_sources_unavailable');
       run.sourceStatus = 'ready';
@@ -135,6 +144,7 @@ export class ObservationRunner {
               event('VET', 'blocked', `${candidate.token.symbol} · 市场判断已记录`, `${candidate.judgment.model}；完整链上 AI 审查仍未接入。`, candidate.token.id);
             } catch (error) {
               if (controller.signal.aborted) throw error;
+              this.logger.log('error', 'judgment.failed', { runId: run.id, code: error instanceof UpstreamError ? error.code : 'judgment_failed', networkCode: error instanceof UpstreamError ? error.networkCode : undefined });
               run.status = 'partial';
               run.error = { code: error instanceof UpstreamError ? error.code : 'judgment_failed', message: '模型调用失败；停止本轮模型判断，保留原始候选和初筛结果。' };
               event('VET', 'error', 'Jev 判断未完成', `${run.error.code} · ${run.error.message}`, candidate.token.id);
@@ -160,8 +170,11 @@ export class ObservationRunner {
       event('CRAWLER', 'error', '扫描未完成', `${run.error.code} · ${run.error.message}`);
     } finally {
       run.finishedAt = time();
-      this.store.save(run);
-      this.controller = null;
+      this.logger.log(run.status === 'failed' ? 'error' : run.status === 'partial' || run.status === 'interrupted' ? 'warn' : 'info', 'scan.finished', {
+        runId: run.id, status: run.status, candidateCount: run.candidates.length,
+        durationMs: this.now() - Date.parse(run.startedAt), code: run.error?.code,
+      });
+      try { this.store.save(run); } finally { this.controller = null; }
     }
     return true;
   }

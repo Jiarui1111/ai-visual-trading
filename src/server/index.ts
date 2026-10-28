@@ -1,3 +1,4 @@
+import { logger } from './logging/logger.ts';
 import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -76,6 +77,7 @@ if (executedDirectly) {
     const shutdown = async () => {
       if (stopping) return;
       stopping = true;
+      logger.log('info', 'server.stopping');
       try { await shutdownObservation(server, runner, store); }
       catch { console.error('服务已关闭，但观察记录保存失败。请检查数据目录。'); process.exitCode = 1; }
     };
@@ -87,6 +89,7 @@ if (executedDirectly) {
     process.once('SIGTERM', () => { void shutdown(); });
     server.listen(config.port, '127.0.0.1', () => {
       console.log(`AI 可视化交易已启动：http://127.0.0.1:${config.port} · 观察模式`);
+      logger.log('info', 'server.started', { port: config.port, intervalSeconds: config.intervalMs / 1000, gmgnConfigured: Boolean(config.gmgnKey.trim()), judgeConfigured: Boolean(config.typesafeKey.trim()) });
       runner.start();
     });
   } catch (error) {
