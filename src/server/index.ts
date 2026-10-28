@@ -11,6 +11,8 @@ import { GmgnClient } from './sources/gmgn/client.ts';
 import { GmgnEvidenceSource } from './sources/gmgn/evidence.ts';
 import { GmgnTrendingSource } from './sources/gmgn/trending.ts';
 import { TrendingMarketSource } from './sources/trendingMarket.ts';
+import { JevChainJudge } from './judgments/jevChainJudge.ts';
+import { JevCandidatePicker } from './judgments/jevCandidatePicker.ts';
 import { JevMarketJudge } from './judgments/jevMarketJudge.ts';
 import { ObservationRunner } from './observation/runner.ts';
 import { shutdownObservation } from './lifecycle.ts';
@@ -71,7 +73,8 @@ if (executedDirectly) {
     const gmgn = new GmgnClient(config.gmgnKey);
     const source = new TrendingMarketSource([new GmgnTrendingSource(gmgn)]);
     const runner = new ObservationRunner({ store, source, evidence: new GmgnEvidenceSource(gmgn),
-      judge: new JevMarketJudge(config.typesafeKey), intervalMs: config.intervalMs });
+      judge: new JevMarketJudge(config.typesafeKey), chainJudge: new JevChainJudge(config.typesafeKey),
+      picker: new JevCandidatePicker(config.typesafeKey), intervalMs: config.intervalMs });
     const server = createApplicationServer(publicDirectory, { snapshot: () => runner.snapshot(), getRun: (id) => store.get(id) });
     let stopping = false;
     const shutdown = async () => {

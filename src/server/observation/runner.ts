@@ -1,3 +1,6 @@
+import type { ChainJudge } from '../judgments/jevChainJudge.ts';
+import type { CandidatePicker } from '../judgments/jevCandidatePicker.ts';
+import { decideObservation } from './decisionWorkflow.ts';
 import { logger as defaultLogger, type Logger } from '../logging/logger.ts';
 import { randomUUID } from 'node:crypto';
 import { ACTIVE_MARKET_PROVIDERS, type ObservationEvent, type ObservationRun, type ObservationSnapshot } from '../../shared/observation.ts';
@@ -15,6 +18,8 @@ export class ObservationRunner {
   private source: MarketSource;
   private evidence?: TokenEvidenceSource;
   private judge: MarketJudge;
+  private chainJudge?: ChainJudge;
+  private picker?: CandidatePicker;
   private now: () => number;
   private intervalMs: number;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -24,12 +29,13 @@ export class ObservationRunner {
   private started = false;
   private nextRunAt: string | null = null;
 
-  constructor(options: { logger?: Logger; store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; now?: () => number; intervalMs?: number }) {
+  constructor(options: { logger?: Logger; store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; chainJudge?: ChainJudge; picker?: CandidatePicker; now?: () => number; intervalMs?: number }) {
     this.logger = options.logger ?? defaultLogger;
     this.store = options.store;
     this.source = options.source;
     this.evidence = options.evidence;
     this.judge = options.judge;
+    this.chainJudge = options.chainJudge; this.picker = options.picker;
     this.now = options.now ?? Date.now;
     this.intervalMs = options.intervalMs ?? 900000;
   }
@@ -125,40 +131,17 @@ export class ObservationRunner {
             run.error = { code: 'evidence_incomplete', message: '部分 GMGN 证据未完成；保留已采集记录，不将缺失解释为通过。' };
           }
           event('VET', candidate.status === 'awaiting_review' ? 'completed' : 'blocked', `${candidate.token.symbol} · ${candidate.reason}`,
-            '只完成数据与硬性检查；链上 AI 审查与最终选币尚未接入。', candidate.token.id);
+            '数据与硬性检查已记录；通过的候选将继续进入 AI 审查与选币。', candidate.token.id);
           if (evidenceStopsBatch(candidate.evidence)) break;
         }
       }
       event('SCAN', 'completed', '本轮数值初筛完成', `${run.candidates.filter((candidate) => candidate.status === 'awaiting_review').length} 个候选通过数值门槛；通过初筛不代表安全或值得交易。`);
-      const eligible = run.candidates.filter((candidate) => candidate.status === 'awaiting_review');
-      if (eligible.length) {
-        event('VET', 'blocked', '链上 AI 审查尚未接入', '已采集事实不代表完整安全审查；可卖出性、持币口径和链上 AI 问题仍需核验。');
-        event('SOCIAL', 'blocked', '项目社交证据尚未接入', '未读取项目账号正文与账号关联证据；不生成社交判断。');
-        if (!this.judge.configured) event('VET', 'blocked', 'Jev 市场判断未接入', '配置 TYPESAFE_API_KEY 后，可对少量通过初筛的候选进行结构化市场判断。');
-        else {
-          for (const candidate of eligible.slice(0, 3)) {
-            event('VET', 'running', `正在读取 ${candidate.token.symbol} 的 Jev 市场判断`, '仅判断已提供的市场指标；此结果不代替完整链上安全审查。', candidate.token.id);
-            try {
-              candidate.judgment = await this.judge.evaluate(candidate.token, controller.signal);
-              if (!candidate.judgment.passed) { candidate.status = 'rejected'; candidate.reason = 'Jev 市场数值未通过观察阈值'; }
-              event('VET', 'blocked', `${candidate.token.symbol} · 市场判断已记录`, `${candidate.judgment.model}；完整链上 AI 审查仍未接入。`, candidate.token.id);
-            } catch (error) {
-              if (controller.signal.aborted) throw error;
-              this.logger.log('error', 'judgment.failed', { runId: run.id, code: error instanceof UpstreamError ? error.code : 'judgment_failed', networkCode: error instanceof UpstreamError ? error.networkCode : undefined });
-              run.status = 'partial';
-              run.error = { code: error instanceof UpstreamError ? error.code : 'judgment_failed', message: '模型调用失败；停止本轮模型判断，保留原始候选和初筛结果。' };
-              event('VET', 'error', 'Jev 判断未完成', `${run.error.code} · ${run.error.message}`, candidate.token.id);
-              break;
-            }
-          }
-        }
-      }
       const allSourcesReady = batch.reports.every((report) => report.state === 'ready');
-      const allRejected = allSourcesReady && run.candidates.every((candidate) => candidate.status === 'rejected');
-      run.decision = !allSourcesReady ? { status: 'blocked', reason: '部分热门榜不可用；只保留已获取的候选，本轮来源不完整' }
-        : allRejected ? { status: 'no_trade', reason: run.candidates.length ? '已获取的热门候选均未通过当前观察检查' : 'GMGN 热门榜未返回可观察的候选' }
-        : { status: 'blocked', reason: '候选尚未完成必要证据与 AI 审查，本轮不选币、不生成拟交易计划' };
-      event('CHIEF', allRejected ? 'completed' : 'blocked', allRejected ? '本轮不交易' : '等待审查完成，暂停选币', run.decision.reason);
+      run.decision = await decideObservation(run, { judge: this.judge, chainJudge: this.chainJudge, picker: this.picker,
+        signal: controller.signal, now: this.now, event, logger: this.logger });
+      event('CHIEF', run.decision.status === 'blocked' ? 'blocked' : 'completed',
+        run.decision.status === 'proposed' ? '已形成拟交易意向（未下单）' : run.decision.status === 'no_trade' ? '本轮不交易' : '等待审查完成，暂停选币', run.decision.reason,
+        run.decision.status === 'proposed' ? run.decision.proposal.tokenId : undefined);
       if (run.status === 'running') run.status = allSourcesReady ? 'completed' : 'partial';
     } catch (error) {
       run.status = controller.signal.aborted ? 'interrupted' : 'failed';
