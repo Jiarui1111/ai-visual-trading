@@ -47,34 +47,63 @@
 
 ## Task 1: Policy, schemas and model adapters
 
-- [ ] 编写失败测试：链风险标准输入与阈值边界；Choice 完整验证；单币 worth；无 Key；上游失败；不泄密；过期/缺失/身份不匹配。
-- [ ] 运行新增测试观察失败。
-- [ ] 实现共享类型、策略模块、JevClient、输入构造、ChainJudge 与 CandidatePicker；保留原 MarketJudge 契约，复用客户端。
-- [ ] 运行针对性测试及类型检查。提交 `Add structured Solana risk and candidate selection adapters`。
+- [x] 编写失败测试：链风险标准输入与阈值边界；Choice 完整验证；单币 worth；无 Key；上游失败；不泄密；过期/缺失/身份不匹配。
+- [x] 运行新增测试观察失败。
+- [x] 实现共享类型、策略模块、JevClient、输入构造、ChainJudge 与 CandidatePicker；保留原 MarketJudge 契约，复用客户端。
+- [x] 运行针对性测试及类型检查。提交 `Add structured Solana risk and candidate selection adapters`。
 
 ## Task 2: Observation decision workflow
 
-- [ ] 编写失败测试：三币审查到单币 proposed；全部被拒与模型主动 no_trade；任一模型失败后停止；无配置 blocked；证据缺失不进入模型；取消/重启不执行订单。
-- [ ] 运行失败测试。
-- [ ] 拆出决策工作流，接入现有 runner 和启动配置；保存各次答案与事件。已有 GMGN 采集与规则检查不扩权。
-- [ ] 测试、类型检查通过；提交 `Connect AI review and CHIEF proposals to observation runs`。
+- [x] 编写失败测试：三币审查到单币 proposed；全部被拒与模型主动 no_trade；任一模型失败后停止；无配置 blocked；证据缺失不进入模型；取消/重启不执行订单。
+- [x] 运行失败测试。
+- [x] 拆出决策工作流，接入现有 runner 和启动配置；保存各次答案与事件。已有 GMGN 采集与规则检查不扩权。
+- [x] 测试、类型检查通过；提交 `Connect AI review and CHIEF proposals to observation runs`。
 
 ## Task 3: Validation, page and historical compatibility
 
-- [ ] 编写失败测试：旧记录通过；合法新记录通过；非法/错身份/未通过审查的 proposed 被拒；外部模型名安全转义。
-- [ ] 实现共享校验与页面详情，新增审查通过状态、风险与选币原始输入、阈值版本和未下单标签。
-- [ ] 更新文档，明确模型待配置、仅拟交易意向及社交缺口。
-- [ ] 类型、测试、构建通过，提交 `Display AI review evidence and proposed selections`。
+- [x] 编写失败测试：旧记录通过；合法新记录通过；非法/错身份/未通过审查的 proposed 被拒；外部模型名安全转义。
+- [x] 实现共享校验与页面详情，新增审查通过状态、风险与选币原始输入、阈值版本和未下单标签。
+- [x] 更新文档，明确模型待配置、仅拟交易意向及社交缺口。
+- [x] 类型、测试、构建通过，提交 `Display AI review evidence and proposed selections`。
 
 ## Task 4: Verification and delivery
 
-- [ ] `npm run check`、`git diff --check`，依赖审计；核对所有 Review Focus。
-- [ ] 浏览器夹具验证 proposed/no_trade/blocked、旧历史、移动端和回放。夹具只用于测试浏览器，不进入真实数据库。
-- [ ] 本机无模型凭证时用真实 GMGN 测试无配置阻断；不宣称模型实网成功。若 Key 后续可用再做真实模型联调。
-- [ ] 安全审查与独立最终代码审查，修复实际问题；英文提交并推送 main。
+- [x] `npm run check`、`git diff --check`，依赖审计；核对所有 Review Focus。
+- [x] 浏览器夹具验证 proposed/no_trade/blocked、旧历史、移动端和回放。夹具只用于测试浏览器，不进入真实数据库。
+- [x] 本机无模型凭证时用真实 GMGN 测试无配置阻断；不宣称模型实网成功。若 Key 后续可用再做真实模型联调。
+- [x] 安全审查与独立最终代码审查，修复实际问题；英文提交并推送 main。
 
 ## Execution record
 
 Scope and inline execution follow the user's confirmed next step. Progress is tracked in this plan and task commits; no unavailable helper scripts are required. Model credentials are not fabricated or requested through chat.
 
 Primary API schema verified on 2026-10-28: https://api.typesafe.ai/openapi.json ; question primitives and request shapes follow the official schema, not inferred SDK behavior.
+
+
+### Verification and review — 2026-10-28
+
+- Final `npm run check`: TypeScript check, 70 tests, and client/server build passed. `git diff --check` passed.
+- Browser checks passed: proposed/no_trade/blocked, prior history, 390px layout, escaped model labels, replay, and no browser exceptions. Proposal fixtures were intercepted only in the test browser, never stored as real observations.
+- Real GMGN smoke run returned 20 candidates and collected details for the bounded shortlist. With TYPESAFE_API_KEY absent, AI remains honestly blocked. No live model success or actual trading is claimed.
+- One independent whole-branch review returned two important findings. Regression tests reproduced both before fixes: evidence expiring during CHIEF could create an unreadable proposal, and saved proposal validation accepted missing activity signals or failing numeric market facts. Shared evidence validation now checks actual facts in both paths; CHIEF rechecks at the exact proposal timestamp. Both regression tests pass. A blocked decision can retain the successful CHIEF answer without retaining a proposal.
+- Historical evidence is evaluated at recorded timestamps, and proposed evidence at proposal creation time, so old records do not expire merely because they are viewed later.
+- Review scope remains observation only: strategy profitability, live model calibration, social content, independent on-chain auditing, order sizing, accounting, and execution are not verified or implemented by this change.
+
+### Security review
+
+Security-Sensitive: YES. Reviewed by the implementing agent using security-review; all 10 checklist categories considered.
+
+| Category | Result |
+| --- | --- |
+| Injection | No new SQL or shell execution; model input uses structured numeric fields. |
+| Authentication | API credential stays server-side; this local observation service adds no login or credential endpoint. |
+| Sensitive data | Fixed HTTPS model endpoint; no keys or upstream response bodies in runtime logs. Local .env ignored and untracked. |
+| XML external entities | Not applicable; JSON only. |
+| Access control | Existing local read-only API unchanged; proposals cannot authorize orders. |
+| Configuration | Missing model credentials block calls; timeouts, cancellation and bounded response size remain enforced. |
+| Cross-site scripting | All displayed model labels, decisions and raw JSON are escaped; malicious-label regression passes. |
+| Deserialization | Model probabilities, choices, versions, identities and required evidence are validated; review gaps fixed. |
+| Dependencies | No dependencies added; npm audit and npm audit --omit=dev report 0 vulnerabilities. |
+| Logging | Request IDs, versions, timing and safe error codes are logged; credentials are omitted. |
+
+Security Review Status: ISSUES_FIXED. No unresolved critical/high findings. Public multi-user deployment requires its own authentication and deployment review; this delivery remains local observation functionality.

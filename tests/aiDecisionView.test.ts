@@ -9,6 +9,8 @@ test('old observations and complete proposed decisions validate while unsafe sel
   const run = await proposedRun();
   assert.equal(isObservationRun(observationRun()), true); assert.equal(isObservationRun(run), true);
   const unsafe = [
+    { ...run, candidates: [{ ...run.candidates[0], evidence: { ...run.candidates[0].evidence, security: { ...run.candidates[0].evidence.security, raw: {} } } }] },
+    { ...run, candidates: [{ ...run.candidates[0], token: { ...run.candidates[0].token, liquidityUsd: 1 } }] },
     { ...run, candidates: [{ ...run.candidates[0], judgment: { ...run.candidates[0].judgment!, input: null } }] },
     { ...run, candidates: [{ ...run.candidates[0], token: { ...run.candidates[0].token, priceUsd: null } }] },
     { ...run, sources: run.sources.map((source) => ({ ...source, state: 'failed' })) },

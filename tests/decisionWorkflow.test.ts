@@ -102,3 +102,20 @@ test('shutdown during chain review preserves market evidence and cannot leave a 
     assert.equal('proposal' in run.decision, false);
   } finally { await runner.stop(); store.close(); }
 });
+
+test('evidence expiring while CHIEF awaits cannot publish an unreadable stale proposal', async () => {
+  const { proposedRun } = await import('./fixtures/ai.ts');
+  const { decideObservation } = await import('../src/server/observation/decisionWorkflow.ts');
+  const fixture = await proposedRun(); let clock = reviewNow + 1199000;
+  const run: import('../src/shared/observation.ts').ObservationRun = { ...fixture, status: 'running', finishedAt: null,
+    candidates: [{ ...fixture.candidates[0], status: 'awaiting_review' }], decision: { status: 'blocked', reason: '审查中' } };
+  run.decision = await decideObservation(run, { now: () => clock, signal: new AbortController().signal, logger: silent, event: () => {},
+    judge: { configured: true, evaluate: async () => fixture.candidates[0].judgment! },
+    chainJudge: { configured: true, evaluate: async () => fixture.candidates[0].chainJudgment },
+    picker: { configured: true, pick: async () => { clock += 2000; return fixture.decision.judgment; } },
+  });
+  run.status = 'completed'; run.finishedAt = new Date(clock).toISOString();
+  assert.equal(run.decision.status, 'blocked');
+  assert.equal('proposal' in run.decision, false);
+  assert.equal(isObservationRun(run), true);
+});

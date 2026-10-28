@@ -1,3 +1,4 @@
+import { mandatoryEvidence } from './aiEvidence.ts';
 import type { CandidateObservation } from './observation.ts';
 import type { ChainJudgment, PickJudgment } from './aiDecision.ts';
 import { AI_LIMITS, AI_POLICY_VERSION } from './aiPolicy.ts';
@@ -15,7 +16,9 @@ export function validChainJudgment(v: unknown, candidate: CandidateObservation):
 }
 export function hasValidReview(candidate: CandidateObservation): boolean {
   const m = candidate.judgment, e = candidate.evidence;
-  return candidate.status === 'review_passed' && !!m && modelId(m.model) && m.questionVersion === 'market-observation-v1'
+  // Historical records are checked at their recorded evidence time, never against the current wall clock.
+  const recordedAt = Math.max(...[candidate.token.fetchedAt, e?.info.fetchedAt, e?.security.fetchedAt, e?.pool.fetchedAt].map((time) => time ? Date.parse(time) : NaN));
+  return mandatoryEvidence(candidate, recordedAt) && candidate.status === 'review_passed' && !!m && modelId(m.model) && m.questionVersion === 'market-observation-v1'
     && isRecord(m.answers) && isRecord(m.input) && m.passed === true && probability(m.answers.momentum_already_spent) && m.answers.momentum_already_spent <= 0.6
     && probability(m.answers.liquidity_fits_ticket) && m.answers.liquidity_fits_ticket >= 0.6 && m.input.token_id === candidate.token.id
     && candidate.token.priceUsd !== null && Number.isFinite(candidate.token.priceUsd) && candidate.token.priceUsd > 0
@@ -39,13 +42,12 @@ export function validPickJudgment(v: unknown, candidates: CandidateObservation[]
 }
 export function validDecision(v: unknown, candidates: CandidateObservation[]): boolean {
   if (!isRecord(v) || typeof v.reason !== 'string') return false;
-  if (v.status === 'blocked' || v.status === 'no_trade') return v.judgment === undefined || validPickJudgment(v.judgment, candidates) && !v.judgment.passed;
+  if (v.status === 'blocked' || v.status === 'no_trade') return v.judgment === undefined || validPickJudgment(v.judgment, candidates) && (v.status === 'blocked' || !v.judgment.passed);
   if (v.status !== 'proposed' || !validPickJudgment(v.judgment, candidates) || !v.judgment.passed || !isRecord(v.proposal)) return false;
   const p = v.proposal, selected = candidates.find((c) => c.token.id === p.tokenId);
   if (!selected || !hasValidReview(selected) || p.tokenId !== v.judgment.selectedTokenId || !date(p.createdAt)) return false;
   const created = Date.parse(p.createdAt);
-  const times = [selected.token.fetchedAt, selected.evidence!.info.fetchedAt, selected.evidence!.security.fetchedAt, selected.evidence!.pool.fetchedAt];
-  return times.every((time) => date(time) && created >= Date.parse(time) && created - Date.parse(time) <= AI_LIMITS.evidenceAgeMs)
+  return mandatoryEvidence(selected, created)
     && typeof p.id === 'string' && p.id.length > 0 && p.id.length <= 100 && p.policyVersion === AI_POLICY_VERSION
     && p.socialStatus === 'unverified' && p.execution === 'disabled'
     && p.sizeFactor === AI_LIMITS.socialFactor * (selected.evidence!.normalized.devHolderRate === null ? AI_LIMITS.partialDataFactor : 1)

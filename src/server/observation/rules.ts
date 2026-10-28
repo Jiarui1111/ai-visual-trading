@@ -2,13 +2,8 @@ import type { CandidateObservation, ObservedToken, RuleCheck } from '../../share
 
 // Pool age is observable here. Token launch age is not provided by the pool feed.
 export const RULE_VERSION = 'solana-gmgn-evidence-v3';
-export const thresholds = {
-  poolAgeMinutes: { minimum: 15, maximum: 72 * 60 },
-  liquidityUsd: { minimum: 12000, maximum: null },
-  volume24hUsd: { minimum: 40000, maximum: null },
-  marketCapUsd: { minimum: 60000, maximum: 8000000 },
-  trades24h: { minimum: 150, maximum: null },
-} as const;
+export { thresholds } from '../../shared/observationPolicy.ts';
+import { thresholds } from '../../shared/observationPolicy.ts';
 
 function check(code: string, label: string, raw: number | null, minimum: number, maximum: number | null, unit: string): RuleCheck {
   const value = raw !== null && Number.isFinite(raw) && raw >= 0 ? raw : null;

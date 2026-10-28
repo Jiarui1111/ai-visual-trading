@@ -64,8 +64,10 @@ export async function decideObservation(run: ObservationRun, options: Options): 
     if (!judgment.passed) return { status: 'no_trade', reason: 'CHIEF 判断本轮优势不足或多候选选择信心不足', judgment };
     const selected = survivors.find((candidate) => candidate.token.id === judgment.selectedTokenId);
     if (!selected) throw new UpstreamError('invalid_judgment');
+    const decidedAt = now();
+    if (!eligibleForAi(selected, decidedAt)) return { status: 'blocked', reason: 'CHIEF 返回时必要证据已过期或失效；等待下一轮扫描', judgment };
     return { status: 'proposed', reason: '已形成拟交易意向；尚未计算订单金额，不执行买卖', judgment,
-      proposal: { id: randomUUID(), tokenId: selected.token.id, createdAt: new Date(now()).toISOString(), policyVersion: AI_POLICY_VERSION,
+      proposal: { id: randomUUID(), tokenId: selected.token.id, createdAt: new Date(decidedAt).toISOString(), policyVersion: AI_POLICY_VERSION,
         sizeFactor: proposalSizeFactor(selected), socialStatus: 'unverified', execution: 'disabled',
         limitations: ['社交正文与账号历史未核验', '持仓集中度为 GMGN 平台口径，未验证排除池地址',
           ...(selected.evidence!.normalized.devHolderRate === null ? ['开发者持仓数据缺失'] : []),
