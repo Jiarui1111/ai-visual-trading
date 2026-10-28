@@ -1,3 +1,4 @@
+import type { ChainJudgment, ObservationDecision } from './aiDecision.ts';
 import type { GmgnEvidence } from './gmgnEvidence.ts';
 import type { RoleId } from './types.ts';
 
@@ -75,11 +76,12 @@ export interface MarketJudgment {
 export interface CandidateObservation {
   token: ObservedToken;
   evidence?: GmgnEvidence;
-  status: 'rejected' | 'waiting' | 'incomplete' | 'awaiting_review';
+  status: 'rejected' | 'waiting' | 'incomplete' | 'awaiting_review' | 'review_passed';
   reason: string;
   checks: RuleCheck[];
   nextReviewAt: string | null;
   judgment: MarketJudgment | null;
+  chainJudgment?: ChainJudgment;
 }
 
 export interface ObservationEvent {
@@ -104,7 +106,7 @@ export interface ObservationRun {
   feed?: 'trending-1h';
   sources?: SourceReport[];
   error: { code: string; message: string } | null;
-  decision: { status: 'no_trade' | 'blocked'; reason: string };
+  decision: ObservationDecision;
 }
 
 export type RunSummary = Pick<ObservationRun, 'id' | 'startedAt' | 'finishedAt' | 'status'> & { candidateCount: number };

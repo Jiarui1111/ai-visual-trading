@@ -1,5 +1,6 @@
 import type { MarketJudgment, ObservedToken } from '../../shared/observation.ts';
-import { number, object, readRemoteJson, UpstreamError } from '../sources/http.ts';
+import { object, UpstreamError } from '../sources/http.ts';
+import { JevClient, noul, type JevOptions } from './jevClient.ts';
 
 export interface MarketJudge {
   readonly configured: boolean;
@@ -7,13 +8,11 @@ export interface MarketJudge {
 }
 
 export class JevMarketJudge implements MarketJudge {
-  private key: string;
-  private fetcher: typeof fetch;
+  private client: JevClient;
   readonly configured: boolean;
-  constructor(key: string, options: { fetcher?: typeof fetch } = {}) {
-    this.key = key.trim();
-    this.configured = this.key.length > 0;
-    this.fetcher = options.fetcher ?? fetch;
+  constructor(key: string, options: JevOptions = {}) {
+    this.client = new JevClient(key, options);
+    this.configured = this.client.configured;
   }
 
   async evaluate(token: ObservedToken, signal: AbortSignal): Promise<MarketJudgment> {
@@ -35,25 +34,13 @@ export class JevMarketJudge implements MarketJudge {
       price_change_h1_percent: token.priceChange1hPercent === undefined ? change(priceChanges.h1) : token.priceChange1hPercent, price_change_h6_percent: change(priceChanges.h6),
       evidence_limitations: 'Market metrics only; scope and time windows are explicit. Full token safety and social content are not verified. No trade authorization.',
     };
-    const payload = object(await readRemoteJson('https://api.typesafe.ai/v1/systemone', {
-      fetcher: this.fetcher, signal, maximumBytes: 65536, method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.key}` },
-      body: JSON.stringify({ model: 'jev-latest', state: input, questions: {
-        momentum_already_spent: { type: 'noul', instructions: 'Does the available price-change evidence support that the entry move has already been spent? Judge only provided evidence. Missing evidence is not proof of a fresh entry.' },
+    const result = await this.client.ask(input, {
+      momentum_already_spent: { type: 'noul', instructions: 'Does the available price-change evidence support that the entry move has already been spent? Judge only provided evidence. Missing evidence is not proof of a fresh entry.' },
         liquidity_fits_ticket: { type: 'noul', instructions: 'Does the provided liquidity evidence support the stated observation ticket without outsized pool impact? The ticket ratio is already computed. This is a market observation only, not token safety approval.' },
-      } }),
-    }));
-    const answers = object(payload.answers);
-    const momentum = object(answers.momentum_already_spent);
-    const liquidity = object(answers.liquidity_fits_ticket);
-    const valid = (answer: Record<string, unknown>) => answer.type === 'noul' && typeof answer.noul === 'number'
-      && Number.isFinite(answer.noul) && answer.noul >= 0 && answer.noul <= 1;
-    if (typeof payload.model !== 'string' || !payload.model || payload.model.length > 100 || !valid(momentum) || !valid(liquidity)) {
-      throw new UpstreamError('invalid_judgment');
-    }
-    const values = { momentum_already_spent: momentum.noul as number, liquidity_fits_ticket: liquidity.noul as number };
-    return { model: payload.model, questionVersion: 'market-observation-v1', answers: values,
+    }, 'market-observation-v1', signal);
+    const values = { momentum_already_spent: noul(result.answers, 'momentum_already_spent'), liquidity_fits_ticket: noul(result.answers, 'liquidity_fits_ticket') };
+    return { model: result.model, questionVersion: 'market-observation-v1', answers: values,
       passed: values.momentum_already_spent <= 0.6 && values.liquidity_fits_ticket >= 0.6,
-      input, inputTokens: number(object(payload.usage).input_tokens) };
+      input, inputTokens: result.inputTokens };
   }
 }

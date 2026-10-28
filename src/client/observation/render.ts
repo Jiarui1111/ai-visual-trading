@@ -8,7 +8,7 @@ import { gmgnEvidenceMarkup } from './evidence.ts';
 import { sourceCards, sourceLabels } from './sources.ts';
 
 const statusLabels = { running: '扫描中', completed: '扫描完成', partial: '部分完成', failed: '扫描失败', interrupted: '已中断' };
-const candidateLabels = { rejected: '拒绝', waiting: '等待复查', incomplete: '数据不足', awaiting_review: '等待审查' };
+const candidateLabels = { rejected: '拒绝', waiting: '等待复查', incomplete: '数据不足', awaiting_review: '等待审查', review_passed: 'AI 审查通过' };
 export const displayTime = (time: string | null): string => time ? new Date(time).toLocaleString('zh-CN', { hour12: false }) : '—';
 const metric = (value: number | null): string => value === null ? '未知' : value.toLocaleString('en-US', { maximumSignificantDigits: 7 });
 const rowMarkup = (rows: [string, string][]) => rows.map(([label, value]) => `<div class="evidence-row ${/未通过/.test(value) ? 'danger' : /未知|未验证|未接入|尚未|缺失/.test(value) ? 'warning' : ''}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('');
