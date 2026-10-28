@@ -46,6 +46,7 @@ test('scan logs start, individual source failures and final summary with a share
   try {
     await runner.runOnce();
     const records = lines.map((line) => JSON.parse(line));
+    assert.ok(records.some((r) => r.event === 'agent.event' && typeof r.title === 'string' && typeof r.description === 'string'));
     assert.ok(records.some((r) => r.event === 'scan.started'));
     assert.ok(records.some((r) => r.event === 'source.failed' && r.code === 'network_unavailable'));
     assert.ok(records.some((r) => r.event === 'scan.finished' && r.status === 'failed' && r.candidateCount === 0));

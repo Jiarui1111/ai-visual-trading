@@ -88,7 +88,7 @@ export class ObservationRunner {
     const event = (role: ObservationEvent['role'], status: ObservationEvent['status'], title: string, description: string, candidateId?: string) => {
       run.events.push({ id: randomUUID(), time: time(), role, status, title, description, ...(candidateId ? { candidateId } : {}) });
       this.store.save(run);
-      this.logger.log(status === 'error' ? 'error' : status === 'blocked' || status === 'waiting' ? 'warn' : 'info', 'agent.event', { runId: run.id, role, status });
+      this.logger.log(status === 'error' ? 'error' : status === 'blocked' || status === 'waiting' ? 'warn' : 'info', 'agent.event', { runId: run.id, role, status, title, description, candidateId });
     };
     this.logger.log('info', 'scan.started', { runId: run.id, intervalSeconds: this.intervalMs / 1000 });
     try {

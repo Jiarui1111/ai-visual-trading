@@ -1,13 +1,9 @@
+import { readActivitySignals } from './gmgnSignals.ts';
 import type { CandidateObservation } from './observation.ts';
 import { AI_LIMITS } from './aiPolicy.ts';
 import { thresholds } from './observationPolicy.ts';
 import { isGmgnEvidence } from './gmgnEvidenceValidation.ts';
 
-function number(value: unknown): number | null {
-  if (typeof value !== 'number' && typeof value !== 'string' || typeof value === 'string' && !value.trim()) return null;
-  const n = Number(value);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-}
 function passesMarketFacts(candidate: CandidateObservation, now: number): boolean {
   const t = candidate.token;
   const created = t.poolCreatedAt ? Date.parse(t.poolCreatedAt) : NaN;
@@ -20,21 +16,26 @@ function passesMarketFacts(candidate: CandidateObservation, now: number): boolea
 }
 
 export function activitySignals(candidate: CandidateObservation) {
-  const raw = candidate.evidence?.security.raw ?? {};
-  const ratio = (value: unknown) => { const n = number(value); return n !== null && n <= 1 ? n : null; };
-  return { wash_trading: typeof raw.is_wash_trading === 'boolean' ? raw.is_wash_trading : null,
-    rug_risk: ratio(raw.rug_ratio), insider_holder_rate: ratio(raw.suspected_insider_hold_rate) };
+  return readActivitySignals(candidate.evidence).values;
+}
+export function aiEvidenceIssues(candidate: CandidateObservation, now: number): string[] {
+  const e = candidate.evidence, t = candidate.token;
+  if (!e || !isGmgnEvidence(e, t.id) || e.source !== 'GMGN' || t.source !== 'GMGN'
+    || e.tokenId !== t.id || t.id !== `solana:${t.address}`) return ['evidence_identity_or_schema'];
+  if (!Number.isFinite(now)) return ['invalid_review_time'];
+  const issues: string[] = [];
+  if (e.normalized.mintRenounced !== true || e.normalized.freezeRenounced !== true) issues.push('authorities_not_renounced');
+  if (e.normalized.top10HolderRate === null || !Number.isFinite(e.normalized.top10HolderRate)
+    || e.normalized.top10HolderRate < 0 || e.normalized.top10HolderRate > 1) issues.push('holder_concentration_missing');
+  if (t.priceUsd === null || !Number.isFinite(t.priceUsd) || t.priceUsd <= 0) issues.push('price_missing');
+  if (!passesMarketFacts(candidate, now)) issues.push('market_thresholds_not_met');
+  if (t.priceChange1hPercent == null || !Number.isFinite(t.priceChange1hPercent)) issues.push('price_change_1h_missing');
+  if ([e.info, e.security, e.pool].some((p) => p.state !== 'ready')) issues.push('evidence_not_ready');
+  const times = [t.fetchedAt, e.info.fetchedAt, e.security.fetchedAt, e.pool.fetchedAt];
+  if (!times.every((time) => time !== null && Number.isFinite(Date.parse(time)) && Date.parse(time) <= now && now - Date.parse(time) <= AI_LIMITS.evidenceAgeMs)) issues.push('evidence_stale_or_future');
+  if (!Object.values(activitySignals(candidate)).some((value) => value !== null)) issues.push('activity_signals_missing');
+  return issues;
 }
 export function mandatoryEvidence(candidate: CandidateObservation, now: number): boolean {
-  const e = candidate.evidence, t = candidate.token;
-  if (!e || !isGmgnEvidence(e, t.id) || !Number.isFinite(now) || e.source !== 'GMGN' || t.source !== 'GMGN' || e.tokenId !== t.id || t.id !== `solana:${t.address}`
-    || e.normalized.mintRenounced !== true || e.normalized.freezeRenounced !== true
-    || e.normalized.top10HolderRate === null || !Number.isFinite(e.normalized.top10HolderRate)
-    || e.normalized.top10HolderRate < 0 || e.normalized.top10HolderRate > 1
-    || t.priceUsd === null || !Number.isFinite(t.priceUsd) || t.priceUsd <= 0
-    || !passesMarketFacts(candidate, now) || t.priceChange1hPercent == null || !Number.isFinite(t.priceChange1hPercent)) return false;
-  if ([e.info, e.security, e.pool].some((p) => p.state !== 'ready')) return false;
-  const times = [t.fetchedAt, e.info.fetchedAt, e.security.fetchedAt, e.pool.fetchedAt];
-  if (!times.every((time) => time !== null && Number.isFinite(Date.parse(time)) && Date.parse(time) <= now && now - Date.parse(time) <= AI_LIMITS.evidenceAgeMs)) return false;
-  return Object.values(activitySignals(candidate)).some((value) => value !== null);
+  return aiEvidenceIssues(candidate, now).length === 0;
 }

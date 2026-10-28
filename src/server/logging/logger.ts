@@ -3,6 +3,7 @@ export interface LogFields {
   runId?: string; requestId?: string; source?: string; path?: string;
   questionVersion?: string; model?: string; aiProvider?: string;
   inputTokens?: number; outputTokens?: number; totalTokens?: number;
+  title?: string; description?: string; candidateId?: string;
   role?: string; status?: string; code?: string; networkCode?: string;
   durationMs?: number; candidateCount?: number; sent?: boolean;
   httpStatus?: number; retryAt?: string; nextRunAt?: string; intervalSeconds?: number;
@@ -20,7 +21,7 @@ const messages: Record<string, string> = {
   'agent.event': '角色任务更新', 'judgment.failed': 'AI 判断失败',
   'scan.persistence_failed': '观察记录保存失败',
 };
-const allowed = ['model', 'aiProvider', 'inputTokens', 'outputTokens', 'totalTokens', 'questionVersion', 'runId', 'requestId', 'source', 'path', 'role', 'status', 'code', 'networkCode', 'durationMs',
+const allowed = ['title', 'description', 'candidateId', 'model', 'aiProvider', 'inputTokens', 'outputTokens', 'totalTokens', 'questionVersion', 'runId', 'requestId', 'source', 'path', 'role', 'status', 'code', 'networkCode', 'durationMs',
   'candidateCount', 'sent', 'httpStatus', 'retryAt', 'nextRunAt', 'intervalSeconds', 'gmgnConfigured', 'judgeConfigured', 'port'] as const;
 
 /** One JSON line per event. Never serialize Error objects, request headers, bodies or config. */

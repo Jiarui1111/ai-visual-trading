@@ -1,3 +1,4 @@
+import { aiEvidenceIssues } from '../../shared/aiEvidence.ts';
 import { randomUUID } from 'node:crypto';
 import type { ObservationDecision } from '../../shared/aiDecision.ts';
 import type { ObservationEvent, ObservationRun } from '../../shared/observation.ts';
@@ -16,6 +17,13 @@ interface Options {
 const blocked = (reason: string): ObservationDecision => ({ status: 'blocked', reason });
 const noTrade = (reason: string): ObservationDecision => ({ status: 'no_trade', reason });
 const checkAbort = (signal: AbortSignal) => { if (signal.aborted) throw new UpstreamError('cancelled'); };
+const evidenceIssueLabels: Record<string, string> = {
+  evidence_identity_or_schema: '取证身份或结构不匹配', invalid_review_time: '审查时间无效',
+  authorities_not_renounced: '铸币或冻结权限未确认放弃', holder_concentration_missing: '缺少有效前十持仓比例',
+  price_missing: '缺少有效价格', market_thresholds_not_met: '市场指标未达到门槛',
+  price_change_1h_missing: '缺少有效 1h 涨跌幅', evidence_not_ready: '取证请求未完成',
+  evidence_stale_or_future: '证据已过期或时间在未来', activity_signals_missing: '缺少可用活动风险指标',
+};
 
 export async function decideObservation(run: ObservationRun, options: Options): Promise<ObservationDecision> {
   const { judge, chainJudge, picker, signal, now, event, logger } = options;
@@ -32,9 +40,10 @@ export async function decideObservation(run: ObservationRun, options: Options): 
   try {
     for (const candidate of eligible) {
       checkAbort(signal);
-      if (!eligibleForAi(candidate, now())) {
-        candidate.status = 'incomplete'; candidate.reason = 'AI 所需证据缺失、过期或身份不匹配';
-        event('VET', 'blocked', `${candidate.token.symbol} · 无法完成 AI 审查`, candidate.reason, candidate.token.id);
+      const evidenceIssues = aiEvidenceIssues(candidate, now());
+      if (evidenceIssues.length) {
+        candidate.status = 'incomplete'; candidate.reason = `AI 证据检查未通过：${evidenceIssues.map((code) => evidenceIssueLabels[code] ?? code).join('；')}`;
+        event('VET', 'blocked', `${candidate.token.symbol} · 无法完成 AI 审查`, `${candidate.reason} · ${evidenceIssues.join(', ')}`, candidate.token.id);
         continue;
       }
       event('VET', 'running', `${candidate.token.symbol} · 正在进行市场判断`, '固定市场问题与阈值；不将模型概率当作收益率。', candidate.token.id);

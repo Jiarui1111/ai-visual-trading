@@ -1,7 +1,7 @@
 export { AI_POLICY_VERSION, AI_LIMITS } from '../../shared/aiPolicy.ts';
 export const solanaQuestions = {
   concentration_is_exit_risk: { type: 'noul', instructions: 'Do the supplied GMGN platform concentration metrics indicate material exit-liquidity risk for a new position? Pool exclusions are unverified: do not assume these are circulating-wallet shares. Judge only supplied evidence, not overall token safety.' },
-  manipulated_activity_risk: { type: 'noul', instructions: 'Do the supplied platform wash-trading, insider or rug-risk signals indicate materially manipulated activity? Missing signals are unknown, not clean. This is a platform-evidence judgment, not an independent chain audit.' },
+  manipulated_activity_risk: { type: 'noul', instructions: 'Do the supplied platform wash-trading, insider or rug-risk signals indicate materially manipulated activity? Missing signals are unknown, not clean. Rat/bundler volume shares and bot wallet shares have different denominators; bot activity alone does not prove wash trading. This is a platform-evidence judgment, not an independent chain audit.' },
 };
 export function pickQuestions(options: string[]) {
   return {

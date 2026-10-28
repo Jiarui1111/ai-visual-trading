@@ -1,3 +1,4 @@
+import { developerHoldingRate } from '../../../shared/gmgnSignals.ts';
 import type { GmgnEvidence, EvidencePart } from '../../../shared/gmgnEvidence.ts';
 import type { ObservedToken } from '../../../shared/observation.ts';
 import { number, object, UpstreamError } from '../http.ts';
@@ -52,7 +53,7 @@ export class GmgnEvidenceSource implements TokenEvidenceSource {
     evidence.normalized = { volume24hUsd: number(price.volume_24h), trades24h: number(price.swaps_24h),
       poolAddress: address(pool.address), poolCreatedAt: timestamp(pool.creation_timestamp),
       mintRenounced: boolean(security.renounced_mint), freezeRenounced: boolean(security.renounced_freeze_account),
-      top10HolderRate: ratio(security.top_10_holder_rate), devHolderRate: ratio(security.dev_team_hold_rate),
+      top10HolderRate: ratio(security.top_10_holder_rate), devHolderRate: developerHoldingRate(evidence),
       projectX: typeof projectX === 'string' && projectX.trim() ? projectX.slice(0, 1000) : null };
     return evidence;
   }
