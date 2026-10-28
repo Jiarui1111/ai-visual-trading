@@ -1,5 +1,6 @@
+import { hasValidReview, validChainJudgment, validDecision } from './aiDecisionValidation.ts';
 import { isGmgnEvidence } from './gmgnEvidenceValidation.ts';
-import { MARKET_PROVIDERS, type ObservationRun, type ObservationSnapshot } from './observation.ts';
+import { MARKET_PROVIDERS, type CandidateObservation, type ObservationRun, type ObservationSnapshot } from './observation.ts';
 import { roles } from './roles.ts';
 
 type RecordValue = Record<string, unknown>;
@@ -31,13 +32,13 @@ export function isObservationRun(value: unknown): value is ObservationRun {
   if (!record(value) || !text(value.id) || !date(value.startedAt) || !(value.finishedAt === null || date(value.finishedAt))
     || !member(value.status, ['running', 'completed', 'partial', 'failed', 'interrupted'])
     || !member(value.sourceStatus, ['pending', 'ready', 'failed']) || !text(value.ruleVersion)
-    || !record(value.decision) || !member(value.decision.status, ['no_trade', 'blocked']) || !text(value.decision.reason)
+    || !record(value.decision) || !member(value.decision.status, ['no_trade', 'blocked', 'proposed']) || !text(value.decision.reason)
     || !(value.error === null || record(value.error) && text(value.error.code) && text(value.error.message))) return false;
   if (value.feed !== undefined && value.feed !== 'trending-1h') return false;
   if (value.feed === 'trending-1h' && !isSourceReports(value.sources)) return false;
   if (value.sources !== undefined && !isSourceReports(value.sources)) return false;
   if (!Array.isArray(value.candidates) || value.candidates.length > 1000 || !value.candidates.every((candidate: unknown) => {
-    if (!record(candidate) || !record(candidate.token) || !member(candidate.status, ['rejected', 'waiting', 'incomplete', 'awaiting_review'])
+    if (!record(candidate) || !record(candidate.token) || !member(candidate.status, ['rejected', 'waiting', 'incomplete', 'awaiting_review', 'review_passed'])
       || !text(candidate.reason) || !(candidate.nextReviewAt === null || date(candidate.nextReviewAt))) return false;
     const token = candidate.token;
     if (token.chain !== 'solana' || !text(token.address) || token.id !== `solana:${token.address}` || !text(token.symbol)
@@ -51,6 +52,8 @@ export function isObservationRun(value: unknown): value is ObservationRun {
       && text(check.code) && text(check.label) && metric(check.value) && typeof check.minimum === 'number' && Number.isFinite(check.minimum)
       && metric(check.maximum) && text(check.unit) && member(check.status, ['passed', 'rejected', 'unknown']))) return false;
     if (candidate.evidence !== undefined && !isGmgnEvidence(candidate.evidence, token.id as string)) return false;
+    if (candidate.chainJudgment !== undefined && !validChainJudgment(candidate.chainJudgment, candidate as unknown as CandidateObservation)) return false;
+    if (candidate.status === 'review_passed' && !hasValidReview(candidate as unknown as CandidateObservation)) return false;
     const judgment = candidate.judgment;
     return judgment === null || record(judgment) && text(judgment.model) && text(judgment.questionVersion) && record(judgment.input)
       && record(judgment.answers) && ['momentum_already_spent', 'liquidity_fits_ticket'].every((key) => {
@@ -58,6 +61,8 @@ export function isObservationRun(value: unknown): value is ObservationRun {
         return typeof answer === 'number' && Number.isFinite(answer) && answer >= 0 && answer <= 1;
       }) && typeof judgment.passed === 'boolean' && metric(judgment.inputTokens);
   })) return false;
+  if (!validDecision(value.decision, value.candidates as CandidateObservation[])) return false;
+  if (value.decision.status === 'proposed' && (value.sourceStatus !== 'ready' || value.feed !== 'trending-1h' || !(value.sources as { state: string }[]).every((source) => source.state === 'ready') || member(value.status, ['failed', 'interrupted']))) return false;
   return Array.isArray(value.events) && value.events.length <= 5000 && value.events.every((event: unknown) => record(event)
     && text(event.id) && date(event.time) && roles.some((role) => role.id === event.role)
     && member(event.status, ['running', 'completed', 'blocked', 'error', 'waiting']) && text(event.title) && text(event.description)

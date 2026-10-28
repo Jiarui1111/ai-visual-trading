@@ -36,7 +36,7 @@ export class JevMarketJudge implements MarketJudge {
     };
     const result = await this.client.ask(input, {
       momentum_already_spent: { type: 'noul', instructions: 'Does the available price-change evidence support that the entry move has already been spent? Judge only provided evidence. Missing evidence is not proof of a fresh entry.' },
-        liquidity_fits_ticket: { type: 'noul', instructions: 'Does the provided liquidity evidence support the stated observation ticket without outsized pool impact? The ticket ratio is already computed. This is a market observation only, not token safety approval.' },
+      liquidity_fits_ticket: { type: 'noul', instructions: 'Does the provided liquidity evidence support the stated observation ticket without outsized pool impact? The ticket ratio is already computed. This is a market observation only, not token safety approval.' },
     }, 'market-observation-v1', signal);
     const values = { momentum_already_spent: noul(result.answers, 'momentum_already_spent'), liquidity_fits_ticket: noul(result.answers, 'liquidity_fits_ticket') };
     return { model: result.model, questionVersion: 'market-observation-v1', answers: values,

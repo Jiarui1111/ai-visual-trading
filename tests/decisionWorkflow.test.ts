@@ -6,6 +6,7 @@ import { JevMarketJudge } from '../src/server/judgments/jevMarketJudge.ts';
 import { JevChainJudge } from '../src/server/judgments/jevChainJudge.ts';
 import { JevCandidatePicker } from '../src/server/judgments/jevCandidatePicker.ts';
 import { UpstreamError } from '../src/server/sources/http.ts';
+import { isObservationRun } from '../src/shared/observationValidation.ts';
 import { createLogger } from '../src/server/logging/logger.ts';
 import { freshCandidate, modelResponse, chainAnswers, reviewNow } from './fixtures/ai.ts';
 import { readyBatch } from './fixtures/observation.ts';
@@ -19,7 +20,7 @@ async function setup(options: { marketFailsAt?: number; marketRejects?: boolean;
   const store = new ObservationStore(':memory:');
   const runner = new ObservationRunner({ store, logger: silent, now: () => reviewNow,
     source: { collect: async () => readyBatch(tokens) },
-    evidence: { collect: async (token) => ({ ...base.evidence, tokenId: token.id }) },
+    evidence: { collect: async (token) => ({ ...base.evidence, tokenId: token.id, info: { ...base.evidence.info, raw: { ...base.evidence.info.raw, address: token.address } }, pool: { ...base.evidence.pool, raw: { ...base.evidence.pool.raw, base_address: token.address } } }) },
     judge: new JevMarketJudge(key, { logger: silent, fetcher: async () => {
       calls.market++; if (calls.market === options.marketFailsAt) throw new UpstreamError('unauthorized');
       return modelResponse({ momentum_already_spent: { type: 'noul', noul: options.marketRejects ? 0.9 : 0.2 }, liquidity_fits_ticket: { type: 'noul', noul: 0.9 } });
@@ -41,6 +42,7 @@ test('market and platform-risk review lead to exactly one observation-only propo
     if (run.decision.status !== 'proposed') throw new Error('missing proposal');
     assert.equal(run.decision.proposal.tokenId, 'solana:TokenB');
     assert.equal(run.decision.proposal.execution, 'disabled');
+    assert.equal(isObservationRun(run), true);
     assert.equal(run.decision.proposal.socialStatus, 'unverified'); assert.equal(run.decision.proposal.sizeFactor, 0.6);
     assert.equal(run.candidates.filter((c) => c.status === 'review_passed').length, 2);
     assert.ok(run.events.some((e) => e.role === 'CHIEF' && e.status === 'completed'));

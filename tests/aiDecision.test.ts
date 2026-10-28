@@ -40,6 +40,8 @@ test('missing, stale, wrong-identity and open-authority evidence cannot be fille
   assert.equal(eligibleForAi(candidate, reviewNow), true);
   const variants = [
     { ...candidate, evidence: undefined },
+    { ...candidate, token: { ...candidate.token, priceUsd: null } },
+    { ...candidate, token: { ...candidate.token, priceUsd: 0 } },
     { ...candidate, evidence: { ...candidate.evidence, tokenId: 'solana:Other' } },
     { ...candidate, evidence: { ...candidate.evidence, normalized: { ...candidate.evidence.normalized, mintRenounced: false } } },
     { ...candidate, token: { ...candidate.token, fetchedAt: new Date(reviewNow - 1200001).toISOString() } },

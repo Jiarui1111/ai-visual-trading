@@ -6,7 +6,7 @@
 
 产品流程参照 [Jev picks the coin, the Grok Bots trade it](https://www.walidriachy.com/lab/jev-grok-memecoin-desk)。候选入口按当前需求使用热门榜；参考案例的新发行发现、多链、FOMO 交易通道不作为当前依赖。流程与观看体验对齐，收益和成交由本系统自己的记录产生。
 
-本文件记录完整目标，不代表全部能力已完成。当前代码已启用 GMGN 单来源观察与详情、安全、池取证；完整链上 AI 问题集、CHIEF 选币、自动模拟成交和 K 线仍待实施。2026-10-28 已用本机凭证完成一次 GMGN 热门榜及 3 个候选的详情、安全、池信息真实联调；模型调用仍未验证。
+本文件记录完整目标，不代表全部能力已完成。当前代码已启用 GMGN 单来源观察与详情、安全、池取证；市场、平台风险问题集和 CHIEF 拟交易意向流程代码已实现，模型实网调用待凭证验证；独立链上审计、自动模拟成交和 K 线仍未完成。2026-10-28 已用本机凭证完成一次 GMGN 热门榜及 3 个候选的详情、安全、池信息真实联调；模型调用仍未验证。
 
 ## 2. 采用的结合方式
 
@@ -126,3 +126,8 @@ GMGN 没有凭证时显示未连接；空榜、限流、认证失败、响应格
 - [GMGN 代币技能：详情、安全、池、持有人](https://github.com/GMGNAI/gmgn-skills/blob/main/skills/gmgn-token/SKILL.md)
 - [GMGN 官方请求客户端](https://github.com/GMGNAI/gmgn-skills/blob/main/src/client/OpenApiClient.ts)
 - [交易办公室参考：漏斗、结构化判断、选币与执行交接](https://www.walidriachy.com/lab/jev-grok-memecoin-desk)
+
+
+## 11. AI 观察决策的实施边界（2026-10-28）
+
+执行细则见 [AI 审查与选币实施计划](../plans/2026-10-28-ai-candidate-decisions.md)。当前只让 CHIEF 形成拟交易意向，不计算买卖金额或发单。Solana 风险问题针对 GMGN 的平台证据，不能声称已完成独立链上审计。SOCIAL 没有账号内容时始终未核验。新问题集、初始阈值、证据新鲜度和缺失字段处理均有版本与测试；尚无有效模型 Key 下的实网结论。

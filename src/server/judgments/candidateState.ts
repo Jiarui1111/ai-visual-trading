@@ -15,6 +15,7 @@ export function eligibleForAi(candidate: CandidateObservation, now: number): boo
     || e.normalized.mintRenounced !== true || e.normalized.freezeRenounced !== true
     || e.normalized.top10HolderRate === null || !Number.isFinite(e.normalized.top10HolderRate)
     || e.normalized.top10HolderRate < 0 || e.normalized.top10HolderRate > 1
+    || t.priceUsd === null || !Number.isFinite(t.priceUsd) || t.priceUsd <= 0
     || evaluateCandidate(t, now).status !== 'awaiting_review' || t.priceChange1hPercent == null || !Number.isFinite(t.priceChange1hPercent)) return false;
   if ([e.info, e.security, e.pool].some((p) => p.state !== 'ready')) return false;
   const times = [t.fetchedAt, e.info.fetchedAt, e.security.fetchedAt, e.pool.fetchedAt];
