@@ -5,7 +5,11 @@ export function readRuntimeConfig(environment: NodeJS.ProcessEnv, projectDirecto
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535');
   const seconds = Number(environment.SCAN_INTERVAL_SECONDS ?? 900);
   if (!Number.isInteger(seconds) || seconds < 60 || seconds > 86400) throw new Error('SCAN_INTERVAL_SECONDS must be between 60 and 86400');
-  return { port, intervalMs: seconds * 1000,
+  const aiProvider = environment.AI_PROVIDER?.trim() || (environment.DASHSCOPE_API_KEY?.trim() ? 'bailian' : 'jev');
+  if (aiProvider !== 'bailian' && aiProvider !== 'jev') throw new Error('AI_PROVIDER must be bailian or jev');
+  const bailianModel = environment.DASHSCOPE_MODEL?.trim() || 'qwen3.5-flash';
+  if (!['qwen3.5-flash', 'qwen3.5-flash-2026-02-23'].includes(bailianModel)) throw new Error('DASHSCOPE_MODEL must be a supported qwen3.5-flash version');
+  return { aiProvider: aiProvider as 'bailian' | 'jev', bailianModel, bailianKey: environment.DASHSCOPE_API_KEY ?? '', port, intervalMs: seconds * 1000,
     databasePath: resolve(projectDirectory, environment.DATA_DIRECTORY ?? 'data', 'office.sqlite'),
     typesafeKey: environment.TYPESAFE_API_KEY ?? '', gmgnKey: environment.GMGN_API_KEY ?? '' };
 }

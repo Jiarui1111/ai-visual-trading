@@ -1,10 +1,10 @@
-import type { ChainJudge } from '../judgments/jevChainJudge.ts';
-import type { CandidatePicker } from '../judgments/jevCandidatePicker.ts';
+import type { ChainJudge } from '../judgments/chainJudge.ts';
+import type { CandidatePicker } from '../judgments/candidatePicker.ts';
 import { decideObservation } from './decisionWorkflow.ts';
 import { logger as defaultLogger, type Logger } from '../logging/logger.ts';
 import { randomUUID } from 'node:crypto';
 import { ACTIVE_MARKET_PROVIDERS, type ObservationEvent, type ObservationRun, type ObservationSnapshot } from '../../shared/observation.ts';
-import type { MarketJudge } from '../judgments/jevMarketJudge.ts';
+import type { MarketJudge } from '../judgments/marketJudge.ts';
 import type { MarketSource } from '../sources/types.ts';
 import { UpstreamError } from '../sources/http.ts';
 import type { ObservationStore } from '../storage/observationStore.ts';

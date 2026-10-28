@@ -1,3 +1,4 @@
+import type { ModelAssessment } from './modelAssessment.ts';
 import type { ChainJudgment, ObservationDecision } from './aiDecision.ts';
 import type { GmgnEvidence } from './gmgnEvidence.ts';
 import type { RoleId } from './types.ts';
@@ -65,6 +66,7 @@ export interface RuleCheck {
 }
 
 export interface MarketJudgment {
+  assessment?: ModelAssessment;
   model: string;
   questionVersion: string;
   answers: { momentum_already_spent: number; liquidity_fits_ticket: number };

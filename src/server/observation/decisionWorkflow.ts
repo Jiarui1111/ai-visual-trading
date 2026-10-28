@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { ObservationDecision } from '../../shared/aiDecision.ts';
 import type { ObservationEvent, ObservationRun } from '../../shared/observation.ts';
-import type { MarketJudge } from '../judgments/jevMarketJudge.ts';
-import type { ChainJudge } from '../judgments/jevChainJudge.ts';
-import type { CandidatePicker } from '../judgments/jevCandidatePicker.ts';
+import type { MarketJudge } from '../judgments/marketJudge.ts';
+import type { ChainJudge } from '../judgments/chainJudge.ts';
+import type { CandidatePicker } from '../judgments/candidatePicker.ts';
 import { eligibleForAi, proposalSizeFactor } from '../judgments/candidateState.ts';
-import { AI_POLICY_VERSION } from '../judgments/policy.ts';
 import type { Logger } from '../logging/logger.ts';
 import { UpstreamError } from '../sources/http.ts';
 
@@ -27,7 +26,7 @@ export async function decideObservation(run: ObservationRun, options: Options): 
   if (!eligible.length) return blocked('本轮没有具备完整初筛资料的候选，等待后续扫描');
   event('SOCIAL', 'blocked', '社交内容未核验', '仅有项目链接，未读取帖子与账号历史；拟交易意向保留资料缺口并降低仓位系数。');
   if (!judge.configured || !chainJudge?.configured || !picker?.configured) {
-    event('VET', 'blocked', 'AI 审查尚未配置完整', '需要 TYPESAFE_API_KEY；市场、Solana 风险与 CHIEF 判断共用服务端模型凭证。');
+    event('VET', 'blocked', 'AI 审查尚未配置完整', '按 AI_PROVIDER 配置 DASHSCOPE_API_KEY 或 TYPESAFE_API_KEY；市场、平台风险与 CHIEF 共用所选模型。');
     return blocked('AI 审查或选币服务未配置；本轮不选币、不生成拟交易意向');
   }
   try {
@@ -42,7 +41,7 @@ export async function decideObservation(run: ObservationRun, options: Options): 
       candidate.judgment = await judge.evaluate(candidate.token, signal);
       checkAbort(signal);
       if (!candidate.judgment.passed) {
-        candidate.status = 'rejected'; candidate.reason = 'Jev 市场判断未通过观察阈值';
+        candidate.status = 'rejected'; candidate.reason = 'AI 市场判断未通过观察阈值';
         event('VET', 'blocked', `${candidate.token.symbol} · 市场审查未通过`, candidate.reason, candidate.token.id);
         continue;
       }
@@ -51,7 +50,7 @@ export async function decideObservation(run: ObservationRun, options: Options): 
       checkAbort(signal);
       candidate.status = candidate.chainJudgment.passed ? 'review_passed' : 'rejected';
       candidate.reason = candidate.chainJudgment.passed ? '市场与平台风险 AI 审查通过；社交内容未核验' : 'Solana 平台风险判断未通过观察阈值';
-      event('VET', candidate.chainJudgment.passed ? 'completed' : 'blocked', `${candidate.token.symbol} · ${candidate.reason}`, `策略 ${AI_POLICY_VERSION}，模型 ${candidate.chainJudgment.model}`, candidate.token.id);
+      event('VET', candidate.chainJudgment.passed ? 'completed' : 'blocked', `${candidate.token.symbol} · ${candidate.reason}`, `策略 ${candidate.chainJudgment.policyVersion}，模型 ${candidate.chainJudgment.model}`, candidate.token.id);
     }
     const survivors = eligible.filter((candidate) => candidate.status === 'review_passed');
     if (!survivors.length) return eligible.some((candidate) => candidate.status === 'incomplete')
@@ -67,9 +66,9 @@ export async function decideObservation(run: ObservationRun, options: Options): 
     const decidedAt = now();
     if (!eligibleForAi(selected, decidedAt)) return { status: 'blocked', reason: 'CHIEF 返回时必要证据已过期或失效；等待下一轮扫描', judgment };
     return { status: 'proposed', reason: '已形成拟交易意向；尚未计算订单金额，不执行买卖', judgment,
-      proposal: { id: randomUUID(), tokenId: selected.token.id, createdAt: new Date(decidedAt).toISOString(), policyVersion: AI_POLICY_VERSION,
+      proposal: { id: randomUUID(), tokenId: selected.token.id, createdAt: new Date(decidedAt).toISOString(), policyVersion: judgment.policyVersion,
         sizeFactor: proposalSizeFactor(selected), socialStatus: 'unverified', execution: 'disabled',
-        limitations: ['社交正文与账号历史未核验', '持仓集中度为 GMGN 平台口径，未验证排除池地址',
+        limitations: [...(judgment.assessment ? ['千问分数为模型估计，阈值仅用于观察实验，未经校准'] : []), '社交正文与账号历史未核验', '持仓集中度为 GMGN 平台口径，未验证排除池地址',
           ...(selected.evidence!.normalized.devHolderRate === null ? ['开发者持仓数据缺失'] : []),
           '尚未计算交易金额、费用及退出条件；不是订单授权'] } };
   } catch (error) {

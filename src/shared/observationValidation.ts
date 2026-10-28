@@ -1,3 +1,4 @@
+import { validAssessmentFor } from './modelAssessment.ts';
 import { hasValidReview, validChainJudgment, validDecision } from './aiDecisionValidation.ts';
 import { isGmgnEvidence } from './gmgnEvidenceValidation.ts';
 import { MARKET_PROVIDERS, type CandidateObservation, type ObservationRun, type ObservationSnapshot } from './observation.ts';
@@ -56,6 +57,7 @@ export function isObservationRun(value: unknown): value is ObservationRun {
     if (candidate.status === 'review_passed' && !hasValidReview(candidate as unknown as CandidateObservation)) return false;
     const judgment = candidate.judgment;
     return judgment === null || record(judgment) && text(judgment.model) && text(judgment.questionVersion) && record(judgment.input)
+      && validAssessmentFor(judgment.model, judgment.assessment, judgment.inputTokens)
       && record(judgment.answers) && ['momentum_already_spent', 'liquidity_fits_ticket'].every((key) => {
         const answer = (judgment.answers as RecordValue)[key];
         return typeof answer === 'number' && Number.isFinite(answer) && answer >= 0 && answer <= 1;

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { logger as defaultLogger, type Logger } from '../logging/logger.ts';
 import { number, object, readRemoteJson, UpstreamError } from '../sources/http.ts';
-import { modelId, probability } from '../../shared/judgmentValidation.ts';
+import { modelId } from '../../shared/judgmentValidation.ts';
 
 export interface JevOptions { fetcher?: typeof fetch; logger?: Logger; now?: () => number; }
 export class JevClient {
@@ -33,8 +33,4 @@ export class JevClient {
     }
   }
 }
-export function noul(answers: Record<string, unknown>, name: string): number {
-  const answer = object(answers[name]);
-  if (answer.type !== 'noul' || !probability(answer.noul)) throw new UpstreamError('invalid_judgment');
-  return answer.noul;
-}
+export { noul } from './client.ts';

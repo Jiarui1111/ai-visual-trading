@@ -1,4 +1,4 @@
-import { aiReviewMarkup, decisionMarkup } from './decision.ts';
+import { aiReviewMarkup, decisionMarkup, assessmentMarkup } from './decision.ts';
 import type { CandidateObservation, ObservationRun, ObservationSnapshot } from '../../shared/observation.ts';
 import type { RoleId } from '../../shared/types.ts';
 import { roles } from '../../shared/roles.ts';
@@ -34,12 +34,12 @@ function evidence(candidate: CandidateObservation): string {
   rows.push(['独立链上审计与可卖出性保证', '未完成；平台数据与 AI 判断不能代替'], ['项目账号及社交正文', '未核验，未生成社交结论']);
   if (candidate.judgment) {
     const judgment = candidate.judgment;
-    rows.push(['Jev 市场判断模型', judgment.model], ['问题版本', judgment.questionVersion],
-      ['动量已消耗概率 / 上限 0.60', String(judgment.answers.momentum_already_spent)],
-      ['流动性适合观察金额概率 / 下限 0.60', String(judgment.answers.liquidity_fits_ticket)],
+    rows.push(['AI 市场判断模型', judgment.model], ['问题版本', judgment.questionVersion],
+      [judgment.assessment ? '动量已消耗评分（模型估计） / 上限 0.60' : '动量已消耗概率 / 上限 0.60', String(judgment.answers.momentum_already_spent)],
+      [judgment.assessment ? '流动性适合观察金额评分（模型估计） / 下限 0.60' : '流动性适合观察金额概率 / 下限 0.60', String(judgment.answers.liquidity_fits_ticket)],
       ['市场判断结果', judgment.passed ? '市场阈值通过；不等于交易授权' : '未通过市场观察阈值']);
-  } else rows.push(['Jev 市场判断', '尚无结果']);
-  return rowMarkup(rows) + aiReviewMarkup(candidate) + (candidate.evidence ? gmgnEvidenceMarkup(candidate.evidence) : '') + `<details class="raw-evidence"><summary>查看已保存的来源字段${candidate.judgment ? '与模型输入' : ''}</summary><pre>${escapeHtml(JSON.stringify({ primarySource: token.sourceSnapshot, ...(candidate.evidence ? { gmgnEvidence: candidate.evidence } : {}), ...(token.listings ? { rankings: token.listings } : {}), ...(candidate.judgment ? { judgmentInput: candidate.judgment.input } : {}), ...(candidate.chainJudgment ? { chainJudgment: candidate.chainJudgment } : {}) }, null, 2))}</pre></details>`;
+  } else rows.push(['AI 市场判断', '尚无结果']);
+  return rowMarkup(rows) + assessmentMarkup(candidate.judgment?.assessment) + aiReviewMarkup(candidate) + (candidate.evidence ? gmgnEvidenceMarkup(candidate.evidence) : '') + `<details class="raw-evidence"><summary>查看已保存的来源字段${candidate.judgment ? '与模型输入' : ''}</summary><pre>${escapeHtml(JSON.stringify({ primarySource: token.sourceSnapshot, ...(candidate.evidence ? { gmgnEvidence: candidate.evidence } : {}), ...(token.listings ? { rankings: token.listings } : {}), ...(candidate.judgment ? { judgmentInput: candidate.judgment.input } : {}), ...(candidate.chainJudgment ? { chainJudgment: candidate.chainJudgment } : {}) }, null, 2))}</pre></details>`;
 }
 
 export function renderObservation(snapshot: ObservationSnapshot, run: ObservationRun | null,
@@ -65,7 +65,7 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
   const alert = element('observationAlert');
   alert.hidden = false;
   alert.textContent = run?.error ? `${run.error.code} · ${run.error.message}`
-    : `每 ${snapshot.intervalSeconds / 60} 分钟读取 1h 热门榜；Jev 模型凭证${snapshot.judgeConfigured ? '已配置' : '未配置'}。${run?.status === 'partial' ? '部分来源或判断未完成。' : ''}市场与平台风险 AI 审查后可生成拟交易意向；社交内容未核验，当前不执行订单。`;
+    : `每 ${snapshot.intervalSeconds / 60} 分钟读取 1h 热门榜；AI 模型凭证${snapshot.judgeConfigured ? '已配置' : '未配置'}。${run?.status === 'partial' ? '部分来源或判断未完成。' : ''}市场与平台风险 AI 审查后可生成拟交易意向；社交内容未核验，当前不执行订单。`;
   alert.classList.toggle('error', Boolean(run?.error));
   element('observationMeta').textContent = run ? `${displayTime(run.startedAt)} · ${run.ruleVersion}` : '等待首次后台扫描';
   element('observationStats').innerHTML = [

@@ -11,9 +11,7 @@ import { GmgnClient } from './sources/gmgn/client.ts';
 import { GmgnEvidenceSource } from './sources/gmgn/evidence.ts';
 import { GmgnTrendingSource } from './sources/gmgn/trending.ts';
 import { TrendingMarketSource } from './sources/trendingMarket.ts';
-import { JevChainJudge } from './judgments/jevChainJudge.ts';
-import { JevCandidatePicker } from './judgments/jevCandidatePicker.ts';
-import { JevMarketJudge } from './judgments/jevMarketJudge.ts';
+import { createJudges } from './judgments/factory.ts';
 import { ObservationRunner } from './observation/runner.ts';
 import { shutdownObservation } from './lifecycle.ts';
 
@@ -72,9 +70,9 @@ if (executedDirectly) {
     const store = new ObservationStore(config.databasePath);
     const gmgn = new GmgnClient(config.gmgnKey);
     const source = new TrendingMarketSource([new GmgnTrendingSource(gmgn)]);
+    const judges = createJudges(config);
     const runner = new ObservationRunner({ store, source, evidence: new GmgnEvidenceSource(gmgn),
-      judge: new JevMarketJudge(config.typesafeKey), chainJudge: new JevChainJudge(config.typesafeKey),
-      picker: new JevCandidatePicker(config.typesafeKey), intervalMs: config.intervalMs });
+      ...judges, intervalMs: config.intervalMs });
     const server = createApplicationServer(publicDirectory, { snapshot: () => runner.snapshot(), getRun: (id) => store.get(id) });
     let stopping = false;
     const shutdown = async () => {
@@ -92,13 +90,13 @@ if (executedDirectly) {
     process.once('SIGTERM', () => { void shutdown(); });
     server.listen(config.port, '127.0.0.1', () => {
       console.log(`AI 可视化交易已启动：http://127.0.0.1:${config.port} · 观察模式`);
-      logger.log('info', 'server.started', { port: config.port, intervalSeconds: config.intervalMs / 1000, gmgnConfigured: Boolean(config.gmgnKey.trim()), judgeConfigured: Boolean(config.typesafeKey.trim()) });
+      logger.log('info', 'server.started', { port: config.port, intervalSeconds: config.intervalMs / 1000, gmgnConfigured: Boolean(config.gmgnKey.trim()), judgeConfigured: judges.judge.configured, aiProvider: config.aiProvider });
       runner.start();
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     console.error(message === 'database_in_use' ? '观察数据目录正在被另一个服务使用。请停止已有服务后再启动。'
-      : message.startsWith('PORT must') || message.startsWith('SCAN_INTERVAL_SECONDS must') ? message : '无法初始化观察服务，请检查数据目录权限与配置。');
+      : message.startsWith('PORT must') || message.startsWith('SCAN_INTERVAL_SECONDS must') || message.startsWith('AI_PROVIDER must') || message.startsWith('DASHSCOPE_MODEL must') ? message : '无法初始化观察服务，请检查数据目录权限与配置。');
     process.exitCode = 1;
   }
 }

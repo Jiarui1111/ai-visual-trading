@@ -1,7 +1,9 @@
+import type { ModelAssessment, ObservationPolicyVersion } from './modelAssessment.ts';
 export interface ChainJudgment {
   model: string;
+  assessment?: ModelAssessment;
   questionVersion: 'solana-risk-v1';
-  policyVersion: 'observation-ai-v1';
+  policyVersion: ObservationPolicyVersion;
   answers: { concentration_is_exit_risk: number; manipulated_activity_risk: number };
   passed: boolean;
   input: Record<string, unknown>;
@@ -12,8 +14,9 @@ export interface ChoiceAnswer {
 }
 export interface PickJudgment {
   model: string;
+  assessment?: ModelAssessment;
   questionVersion: 'pick-v1';
-  policyVersion: 'observation-ai-v1';
+  policyVersion: ObservationPolicyVersion;
   candidateIds: string[];
   selectedTokenId: string;
   answers: { best_candidate: ChoiceAnswer; worth_trading_at_all: number };
@@ -23,7 +26,7 @@ export interface PickJudgment {
 }
 export interface SelectionProposal {
   id: string; tokenId: string; createdAt: string;
-  policyVersion: 'observation-ai-v1'; sizeFactor: number;
+  policyVersion: ObservationPolicyVersion; sizeFactor: number;
   socialStatus: 'unverified'; execution: 'disabled'; limitations: string[];
 }
 export type ObservationDecision =
