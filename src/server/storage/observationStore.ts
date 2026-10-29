@@ -1,3 +1,4 @@
+import { PaperAccountStore } from './paperAccountStore.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, chmodSync } from 'node:fs';
@@ -6,6 +7,7 @@ import type { ObservationRun, RunSummary } from '../../shared/observation.ts';
 
 export class ObservationStore {
   private db: DatabaseSync;
+  readonly paper: PaperAccountStore;
   private owner = randomUUID();
   private closed = false;
 
@@ -29,6 +31,7 @@ export class ObservationStore {
         this.db.prepare('INSERT OR REPLACE INTO runtime_lock(id,pid,owner) VALUES(1,?,?)').run(process.pid, this.owner);
         this.db.exec('COMMIT');
       } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+      this.paper = new PaperAccountStore(this.db);
       for (const row of this.db.prepare("SELECT payload FROM observation_runs WHERE status='running'").all()) {
         const run = JSON.parse(String(row.payload)) as ObservationRun;
         run.status = 'interrupted';
