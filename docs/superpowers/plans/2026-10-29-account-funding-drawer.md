@@ -28,25 +28,30 @@
 
 Files: shared/account.ts; identity/store.ts, application.ts, delivery.ts, config.ts; tests/accountIdentity.test.ts.
 Interfaces: IdentityStore.requestChallenge(email,requester,now) returns private delivery challenge; verify(challengeId,email,code,now) returns session+user or safe error; authenticate(cookieToken,now), logout; AccountApplication provides session/funding status, delivery and close.
-- [ ] RED then GREEN OTP expiry, attempts, resend/rates, single use, restart, hashed storage, session/logout and user isolation.
-- [ ] Resend timeout/body checks and safe failures; local sender restricted to loopback. Full check and commit.
+- [x] RED then GREEN OTP expiry, attempts, resend/rates, single use, restart, hashed storage, session/logout and user isolation.
+- [x] Resend timeout/body checks and safe failures; local sender restricted to loopback. Full check and commit.
 
 ## Task 2: HTTP integration
 
 Files: api/account.ts, server/index.ts, scripts/build.ts as needed, .env.example; tests/accountApi.test.ts.
 Interfaces: createApplicationServer(publicDirectory,observation?,account?) keeps existing signatures compatible; GET /api/account/session, POST /api/account/code, /login, /logout, authenticated GET /api/funding, /records, /deposit, blocked POST /api/funding/withdrawals.
-- [ ] RED then GREEN content limits, Origin/Host, cookies, unauthorized/ownership, unavailable funds, safe response fields, no secrets.
-- [ ] Separate accounts.sqlite and persisted secret outside ignored environment; shutdown closes both stores; full check.
+- [x] RED then GREEN content limits, Origin/Host, cookies, unauthorized/ownership, unavailable funds, safe response fields, no secrets.
+- [x] Separate accounts.sqlite and persisted secret outside ignored environment; shutdown closes both stores; full check.
 
 ## Task 3: Responsive account drawer
 
 Files: client/account/{main,view,api}.ts, account/styles.css, shared validators; index.html, client/main.ts, scripts/build.ts and server static whitelist; tests/accountView.test.ts.
-- [ ] RED then GREEN escaped markup, explicit local/real email delivery label, mode/zero/unavailable states, no real address or enabled withdrawal.
-- [ ] Desktop/mobile drawer, login/code/resend/loading/errors, tabs overview/deposit/withdraw/records/profile, actual session restoration/logout. Focus management and no background scroll. Office/replay unaffected.
-- [ ] Full check/build and isolated browser integration including real local API, OTP login, refresh/logout, desktop/mobile/keyboard. Never stop user service or modify paper data.
+- [x] RED then GREEN escaped markup, explicit local/real email delivery label, mode/zero/unavailable states, no real address or enabled withdrawal.
+- [x] Desktop/mobile drawer, login/code/resend/loading/errors, tabs overview/deposit/withdraw/records/profile, actual session restoration/logout. Focus management and no background scroll. Office/replay unaffected.
+- [x] Full check/build and isolated browser integration including real local API, OTP login, refresh/logout, desktop/mobile/keyboard. Never stop user service or modify paper data.
 
 ## Task 4: Review and delivery
 
-- [ ] One whole-branch review including security checklist/audit; RED→GREEN repair pass.
-- [ ] Update product design with drawer/navigation and first-phase boundaries, run guide and verification record.
-- [ ] English commits and authorized push. Real chain/wallet/ledger/TOTP remain explicitly pending rather than pretending completed money services.
+- [x] One whole-branch review including security checklist/audit; RED→GREEN repair pass.
+- [x] Update product design with drawer/navigation and first-phase boundaries, run guide and verification record.
+- [x] English commits and authorized push. Real chain/wallet/ledger/TOTP remain explicitly pending rather than pretending completed money services.
+
+
+## Execution record
+
+Implemented inline under existing authorization, with one whole-branch independent review and one repair pass. Identity/API/UI changes are committed as one coherent vertical because the new header, module initialization and API contracts are consumed together. RED→GREEN evidence recorded for each task. Independent Important stale-session response and Minor focus/expiry issues fixed; no deferred findings. Additional delivery failure and cross-connection/restart tests pass. Final `npm run check`: 123 tests, typecheck and build successful; browser live-local-API login/session/logout, desktop/mobile320/390 and old office/replay verified. Security/audit and exact deferred real-money scope: [verification record](../../verification/2026-10-29-account-funding-drawer.md).

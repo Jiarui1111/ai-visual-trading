@@ -1,3 +1,5 @@
+import {handleAccountRequest} from './api/account.ts';
+import {createAccountApplication,type AccountApplication} from './identity/application.ts';
 import {PaperRiskMonitor} from './trading/riskMonitor.ts';
 import { PaperEntryWorkflow } from './trading/entryWorkflow.ts';
 import { GmgnQuoteSource } from './sources/gmgn/quote.ts';
@@ -22,6 +24,7 @@ const staticFiles: Record<string, { file: string; contentType: string }> = {
   '/': { file: 'index.html', contentType: 'text/html; charset=utf-8' },
   '/index.html': { file: 'index.html', contentType: 'text/html; charset=utf-8' },
   '/app.js': { file: 'app.js', contentType: 'text/javascript; charset=utf-8' },
+  '/account.css': { file:'account.css',contentType:'text/css; charset=utf-8' },
   '/styles.css': { file: 'styles.css', contentType: 'text/css; charset=utf-8' },
 };
 
@@ -32,10 +35,15 @@ const securityHeaders = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
 };
 
-export function createApplicationServer(publicDirectory: string, observation?: ObservationView): Server {
+export function createApplicationServer(publicDirectory: string, observation?: ObservationView, account?:AccountApplication): Server {
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://localhost');
+      const accountResponse=await handleAccountRequest(request,url,account);
+      if(accountResponse){
+        response.writeHead(accountResponse.status,{...securityHeaders,...Object.fromEntries(accountResponse.headers)});
+        response.end(Buffer.from(await accountResponse.arrayBuffer()));return;
+      }
       const apiRequest = new Request(url, { method: request.method });
       const apiResponse = handleObservationRequest(apiRequest, observation) ?? handleApiRequest(apiRequest);
       if (apiResponse) {
@@ -71,6 +79,8 @@ if (executedDirectly) {
     const publicDirectory = join(dirname(fileURLToPath(import.meta.url)), 'public');
     const config = readRuntimeConfig(process.env, resolve(publicDirectory, '../..'));
     const store = new ObservationStore(config.databasePath);
+    let account:AccountApplication;
+    try{account=createAccountApplication(dirname(config.databasePath),process.env,config.port);}catch(error){store.close();throw error;}
     const gmgn = new GmgnClient(config.gmgnKey);
     const source = new TrendingMarketSource([new GmgnTrendingSource(gmgn)]);
     const judges = createJudges(config);
@@ -78,13 +88,13 @@ if (executedDirectly) {
     const riskMonitor=new PaperRiskMonitor({store:store.paper,quotes,autoExecution:config.paperAutoExecution});
     const runner = new ObservationRunner({ store, source, evidence: new GmgnEvidenceSource(gmgn),
       ...judges, riskMonitor, paperEntry: new PaperEntryWorkflow(store.paper, quotes), intervalMs: config.intervalMs });
-    const server = createApplicationServer(publicDirectory, { snapshot: () => runner.snapshot(), getRun: (id) => store.get(id) });
+    const server = createApplicationServer(publicDirectory, { snapshot: () => runner.snapshot(), getRun: (id) => store.get(id) },account);
     let stopping = false;
     const shutdown = async () => {
       if (stopping) return;
       stopping = true;
       logger.log('info', 'server.stopping');
-      try { await shutdownObservation(server, {stop:()=>stopWorkers([runner,riskMonitor])}, store); }
+      try { await shutdownObservation(server, {stop:()=>stopWorkers([runner,riskMonitor])}, {close:()=>{try{store.close();}finally{account.close();}}}); }
       catch { console.error('服务已关闭，但观察记录保存失败。请检查数据目录。'); process.exitCode = 1; }
     };
     server.once('error', (error: NodeJS.ErrnoException) => {

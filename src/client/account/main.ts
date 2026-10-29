@@ -1,0 +1,67 @@
+import {AccountSessionLoader} from './session.ts';
+import {accountView,emptyAccountState,type AccountView} from './view.ts';
+import {getAccountSession,sendAccountCode,verifyAccountCode,logoutAccount} from './api.ts';
+const dialog=document.getElementById('accountDialog') as HTMLDialogElement;
+const trigger=document.getElementById('accountOpen') as HTMLButtonElement;
+const content=document.getElementById('accountContent')!;
+const title=document.getElementById('accountTitle')!;
+const back=document.getElementById('accountBack') as HTMLButtonElement;
+const state=emptyAccountState();
+const sessionLoader=new AccountSessionLoader(getAccountSession);
+const titles:Record<AccountView,string>={overview:'我的资产',deposit:'充值',withdraw:'提现',records:'资金记录',profile:'我的账户'};
+let countdown:ReturnType<typeof setInterval>|null=null;
+function updateCountdown(){const expiry=document.getElementById('codeExpiry');if(expiry&&state.codeExpiresAt&&Date.now()>=Date.parse(state.codeExpiresAt))expiry.textContent='验证码已过期，请重新发送。';const button=document.getElementById('resendCode') as HTMLButtonElement|null;if(!button)return;const seconds=Math.max(0,Math.ceil((state.resendAt-Date.now())/1000));button.disabled=state.busy||seconds>0;button.textContent=seconds?`${seconds} 秒后重新发送`:'重新发送验证码';}
+function render(focusId?:string){
+ const active=document.activeElement as HTMLElement|null;
+ const oldId=active&&content.contains(active)?active.id:'';
+ const start=active instanceof HTMLInputElement?active.selectionStart:null;
+ const end=active instanceof HTMLInputElement?active.selectionEnd:null;
+ content.innerHTML=accountView(state);content.setAttribute('aria-busy',String(state.busy||state.loading));
+ title.textContent=state.session?.authenticated?titles[state.view]:'登录账户';
+ back.hidden=!state.session?.authenticated||state.view==='overview';back.disabled=state.busy;
+ if(state.busy)content.querySelectorAll('button').forEach(button=>{button.disabled=true;});
+ const email=state.session?.user?.email;trigger.textContent=email?'我的资产':'邮箱登录';trigger.title=email??'登录并查看资产';updateCountdown();
+ if(dialog.open&&!state.loading){
+  const element=document.getElementById(focusId||oldId);
+  const canFocus=element instanceof HTMLInputElement||element instanceof HTMLButtonElement;
+  if(canFocus&&!element.disabled){element.focus({preventScroll:true});if(element instanceof HTMLInputElement&&element.type!=='email'&&start!==null&&end!==null&&element.id===oldId)element.setSelectionRange(start,end);}
+  else if(active!==document.getElementById('accountClose')&&active!==back)title.focus({preventScroll:true});
+ }
+}
+async function refresh(){
+ if(state.busy)return;
+ state.loading=true;render();
+ try{const session=await sessionLoader.read();if(!session)return;state.session=session;state.error='';state.loading=false;render(!session.authenticated?(state.challengeId?'accountCode':'accountEmail'):undefined);}
+ catch(error){state.error=error instanceof Error?error.message:'账户服务暂不可用。';state.loading=false;render();}
+}
+async function action(work:()=>Promise<void>){
+ if(state.busy)return;
+ sessionLoader.invalidate();state.loading=false;state.busy=true;state.error='';state.notice='';render();
+ try{await work();}catch(error){state.error=error instanceof Error?error.message:'操作未完成，请重试。';}
+ finally{sessionLoader.invalidate();state.busy=false;render(!state.session?.authenticated?(state.challengeId?'accountCode':'accountEmail'):undefined);}
+}
+async function sendCode(){
+ const result=await sendAccountCode(state.email);state.challengeId=result.challengeId;state.codeExpiresAt=result.expiresAt;state.code='';state.resendAt=Date.now()+60000;
+ state.notice=result.delivery==='local'?'验证码已输出到服务终端，未发送邮件。':'验证码已发送，请检查邮箱。';
+}
+trigger.addEventListener('click',()=>{dialog.showModal();trigger.setAttribute('aria-expanded','true');document.body.classList.add('account-dialog-open');countdown=setInterval(updateCountdown,1000);void refresh();});
+function close(){dialog.close();}
+document.getElementById('accountClose')!.addEventListener('click',close);
+dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}});
+dialog.addEventListener('close',()=>{trigger.setAttribute('aria-expanded','false');document.body.classList.remove('account-dialog-open');if(countdown)clearInterval(countdown);countdown=null;trigger.focus();});
+back.addEventListener('click',()=>{if(state.busy)return;state.view='overview';state.error='';state.notice='';render();});
+content.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.name==='email')state.email=input.value;if(input.name==='code')state.code=input.value;});
+content.addEventListener('submit',event=>{
+ event.preventDefault();const form=event.target as HTMLFormElement;
+ if(form.dataset.form==='email')void action(sendCode);
+ if(form.dataset.form==='verify')void action(async()=>{await verifyAccountCode(state.challengeId,state.email,state.code);state.session=await getAccountSession();state.code='';state.challengeId='';state.codeExpiresAt='';state.view='overview';});
+});
+content.addEventListener('click',event=>{
+ const button=(event.target as Element).closest<HTMLButtonElement>('button');if(!button||button.disabled||state.busy)return;
+ const view=button.dataset.view;if(view&&Object.hasOwn(titles,view)){state.view=view as AccountView;state.notice='';state.error='';render();}
+ const filter=button.dataset.filter;if(filter==='all'||filter==='deposit'||filter==='withdraw'){state.filter=filter;render();}
+ if(button.dataset.action==='change-email'){state.challengeId='';state.codeExpiresAt='';state.code='';state.notice='';state.error='';render();}
+ if(button.dataset.action==='resend')void action(sendCode);
+ if(button.dataset.action==='logout')void action(async()=>{await logoutAccount();state.session=await getAccountSession();state.challengeId='';state.code='';state.notice='已退出登录。';});
+});
+void refresh();

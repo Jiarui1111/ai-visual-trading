@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#090a13" />
   <title>AI 可视化交易 · 交易办公室</title>
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./account.css" />
 </head>
 <body>
   <div class="page-glow" aria-hidden="true"></div>
@@ -19,6 +20,7 @@
         </div>
       </div>
       <div class="header-right">
+        <button id="accountOpen" class="account-trigger" type="button" aria-haspopup="dialog" aria-controls="accountDialog" aria-expanded="false">邮箱登录</button>
         <div class="mode-pill"><span class="dot"></span> <span id="modeLabel">观察模式</span></div>
         <div class="clock-box"><small id="clockLabel">LAST SCAN</small><strong id="clock">—</strong></div>
       </div>
@@ -112,5 +114,9 @@
     <footer class="footer"><span>AI 可视化交易 / TRADING OFFICE</span><span id="modeDescription">观察模式 · 读取公开市场数据，尚未执行模拟或真实交易</span></footer>
   </main>
   <script type="module" src="./app.js"></script>
+  <dialog id="accountDialog" class="account-drawer" aria-labelledby="accountTitle">
+    <header class="account-drawer-header"><button id="accountBack" class="account-back" type="button" aria-label="返回资产总览" hidden>‹</button><h2 id="accountTitle" tabindex="-1">登录账户</h2><button id="accountClose" class="account-close" type="button" aria-label="关闭账户面板">×</button></header>
+    <div id="accountContent" class="account-drawer-content"></div>
+  </dialog>
 </body>
 </html>

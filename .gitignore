@@ -9,3 +9,6 @@ data/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+
+# Identity signing secret, including custom data directories.
+identity.secret
