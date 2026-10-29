@@ -53,3 +53,15 @@ test('automation configuration is strict and defaults to off',async()=>{
  assert.equal(readRuntimeConfig({PAPER_AUTO_EXECUTION:'true'},'/project').paperAutoExecution,true);
  assert.throws(()=>readRuntimeConfig({PAPER_AUTO_EXECUTION:'1'},'/project'),/PAPER_AUTO_EXECUTION/);
 });
+
+
+test('restart resumes an open position directly without requiring it on a new trending list',async()=>{
+ const {mkdtemp,rm}=await import('node:fs/promises');const {join}=await import('node:path');const {tmpdir}=await import('node:os');
+ const directory=await mkdtemp(join(tmpdir(),'risk-resume-'));let store:ObservationStore|undefined;
+ try {
+  const path=join(directory,'office.sqlite'),{run,quote}=await paperEntryFixture();store=new ObservationStore(path);
+  store.paper.fill(store.paper.savePreview(run,quote,reviewNow).id,reviewNow);store.close();store=new ObservationStore(path);
+  const monitor=new PaperRiskMonitor({store:store.paper,quotes:{collect:async()=>({...quote,pricePicoUsd:'3000000000000'})},autoExecution:true,now:()=>reviewNow,logger});
+  try{monitor.start();await new Promise(r=>setImmediate(r));assert.equal(store.paper.snapshot().sales?.length,1);assert.equal(store.paper.snapshot().position,null);}finally{await monitor.stop();}
+ }finally{store?.close();await rm(directory,{recursive:true,force:true});}
+});

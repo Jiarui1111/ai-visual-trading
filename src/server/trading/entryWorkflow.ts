@@ -23,7 +23,7 @@ export class PaperEntryWorkflow {
       const quote=prior?.quote ?? await this.quotes.collect(candidate.token,signal);
       if(signal.aborted) throw new PaperTradingError('cancelled');
       const plan=this.store.savePreview(run,quote,this.now());
-      return {status:'preview',reason:'仓位与费用已计算，尚未成交；退出监控完成前自动买入保持关闭',plan};
+      return {status:'preview',reason:'仓位与费用已计算，尚未成交；等待扫描完成及后台执行条件复核',plan};
     }catch(error){
       if(signal.aborted) throw new PaperTradingError('cancelled');
       const code=error instanceof PaperTradingError || error instanceof UpstreamError ? error.code : 'paper_preview_failed';

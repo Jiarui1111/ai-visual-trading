@@ -20,7 +20,7 @@ test('proposed candidates produce fresh SIZE previews and runtime never debits c
   chainJudge:{configured:true,evaluate:async()=>c.chainJudgment!},picker:{configured:true,pick:async()=>run.decision.judgment},paperEntry:entry});
  try{
   await runner.runOnce();const s=runner.snapshot(),saved=s.latestRun!;
-  assert.equal(calls,1);assert.equal(saved.paperEntry?.status,'preview');assert.equal(s.paperAccount?.cashMicros,1000000000);
+  assert.equal(calls,1);assert.equal(saved.paperEntry?.status,'preview');assert.doesNotMatch(saved.paperEntry!.reason,/退出监控完成前/);assert.equal(s.paperAccount?.cashMicros,1000000000);
   assert.equal(s.paperAccount?.fills.length,0);assert.equal(s.paperAccount?.position,null);
   assert.ok(saved.events.some(e=>e.role==='SIZE'&&e.status==='completed'));
   assert.ok(saved.events.some(e=>e.role==='FILLS'&&e.status==='blocked'));

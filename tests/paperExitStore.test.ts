@@ -52,15 +52,19 @@ test('hold checks persist real valuation, reject stale quotes and never sell wit
   assert.throws(()=>store.paper.exits.assess(quote,reviewNow+60001),/paper_quote_stale/);
   store.paper.exits.fail('timeout',reviewNow+60001);
   assert.equal(store.paper.snapshot().risk?.status,'error');assert.equal(store.paper.snapshot().cashMicros,970000000);
+  assert.deepEqual(store.paper.snapshot().risk?.assessment,a);
  }finally{store.close();}
 });
 
 test('migrating a legacy entry-only ledger preserves initial cash and permits sell cashflows',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'paper-migration-')),path=join(dir,'office.sqlite');
  try{
-  const db=new DatabaseSync(path);db.exec("CREATE TABLE paper_ledger(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('deposit','buy')),delta_micros INTEGER NOT NULL,fee_micros INTEGER NOT NULL,balance_after_micros INTEGER NOT NULL,order_id TEXT UNIQUE);");db.close();
-  const store=new ObservationStore(path);try{
-   const {run,quote}=await paperEntryFixture();const fill=store.paper.fill(store.paper.savePreview(run,quote,reviewNow).id,reviewNow);
+  const {run,quote}=await paperEntryFixture();let store=new ObservationStore(path);
+  const fill=store.paper.fill(store.paper.savePreview(run,quote,reviewNow).id,reviewNow);
+  const before=store.paper.snapshot();store.close();
+  const db=new DatabaseSync(path);db.exec("ALTER TABLE paper_ledger RENAME TO paper_ledger_backup; CREATE TABLE paper_ledger(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('deposit','buy')),delta_micros INTEGER NOT NULL,fee_micros INTEGER NOT NULL,balance_after_micros INTEGER NOT NULL,order_id TEXT UNIQUE); INSERT INTO paper_ledger SELECT * FROM paper_ledger_backup; DROP TABLE paper_ledger_backup;");db.close();
+  store=new ObservationStore(path);try{
+   assert.deepEqual(store.paper.snapshot(),before);
    store.paper.exits.sell(fill.id,{...quote,pricePicoUsd:'3000000000000'},reviewNow);
    const check=new DatabaseSync(path,{readOnly:true});try{assert.equal(check.prepare("SELECT COUNT(*) AS n FROM paper_ledger WHERE kind='deposit'").get()!.n,1);assert.equal(check.prepare("SELECT COUNT(*) AS n FROM paper_ledger WHERE kind='sell'").get()!.n,1);}finally{check.close();}
   }finally{store.close();}

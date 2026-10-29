@@ -45,7 +45,11 @@ export class PaperExitStore {
  setRisk(state:PaperRiskState):void {
   this.db.prepare('INSERT INTO paper_risk(id,payload) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').run(JSON.stringify(state));
  }
- fail(code:string,now:number):void {this.setRisk({status:'error',checkedAt:new Date(now).toISOString(),code});}
+ fail(code:string,now:number):void {
+  const context=this.context(),prior=this.snapshot().risk?.assessment;
+  const assessment=prior&&context?.position.id===prior.positionId?prior:undefined;
+  this.setRisk({status:'error',checkedAt:new Date(now).toISOString(),code,...(assessment?{assessment}:{})});
+ }
  assess(quote:PaperQuote,now:number):PaperExitAssessment {
   return this.transaction(()=>{
    const ctx=this.context();if(!ctx)throw new PaperTradingError('paper_position_missing');

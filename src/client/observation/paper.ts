@@ -19,15 +19,23 @@ export function paperAccountMarkup(account: PaperAccountSnapshot, historical: bo
     ['当前可用现金', dollars(account.cashMicros)], ['持仓成本（含买入费用）', dollars(account.position?.costMicros ?? 0)],
     ['当前持仓', account.position ? `${account.position.symbol} · ${quantity(account.position.quantityAtoms)}` : '空仓'],
     ['最近模拟买入 / 卖出', `${account.fills.length} / ${account.sales?.length??0} 笔`],
-    ['自动模拟成交', account.autoExecution?'已开启（仅模拟资金）':'关闭 · PAPER_AUTO_EXECUTION=false'],
+    ['自动模拟成交', account.autoExecution?'已开启（仅模拟资金）':'关闭（仅观察与仓位预览）'],
     ['已实现净盈亏（累计）', dollars(account.realizedPnlMicros??0)],
     ['退出规则', '净亏损 10% 止损 / 净盈利 20% 止盈 / 持仓 60 分钟退出'],
-    ['RISK 状态', risk ? `${riskLabel(risk.status)}${assessment?` · ${exitLabel(assessment.reason)}`:''}${risk.code?` · ${risk.code}`:''}`:'等待首次持仓检查'],
+    ['RISK 状态', risk ? `${riskLabel(risk.status)}${assessment&&risk.status!=='error'?` · ${exitLabel(assessment.reason)}`:''}${risk.code?` · ${risk.code}`:''}`:'等待首次持仓检查'],
     ['最近检查时间', risk?.checkedAt??'—'],
     ...(fresh?[
       ['预计净退出价值',dollars(assessment!.creditMicros)], ['未实现净盈亏（含双边费用与滑点）',dollars(assessment!.pnlMicros)],
       ['估值报价时间',assessment!.quote.fetchedAt],
-    ] as [string,string][] : [['持仓估值',account.position?'估值不可用：等待有效报价；过期或失败记录不代表当前价格':'空仓，无未实现盈亏']] as [string,string][]),
+    ] as [string,string][] : [
+      ['持仓估值',account.position?'估值不可用：等待有效报价；过期或失败记录不代表当前价格':'空仓，无未实现盈亏'],
+      ...(account.position && assessment?.positionId===account.position.id ? [
+        ['上次报价时间（历史）',assessment.quote.fetchedAt],
+        ['上次参考价格（历史）',`$${(Number(assessment.quote.pricePicoUsd)/1e12).toLocaleString('en-US',{maximumSignificantDigits:12})}`],
+        ['上次净退出估值（历史）',dollars(assessment.creditMicros)],
+        ['历史记录说明','仅供核对，不代表当前可卖出价值或实时盈亏'],
+      ] : []),
+    ] as [string,string][]),
   ]);
 }
 
@@ -58,7 +66,7 @@ export function paperOrdersMarkup(account:PaperAccountSnapshot|undefined,histori
 }
 export function paperRiskRoleState(account:PaperAccountSnapshot|undefined) {
  if(!account?.risk)return null;
- const risk=account.risk,label=riskLabel(risk.status),title=`${label}${risk.assessment?` · ${exitLabel(risk.assessment.reason)}`:''}`;
+ const risk=account.risk,label=riskLabel(risk.status),title=`${label}${risk.assessment&&risk.status!=='error'?` · ${exitLabel(risk.assessment.reason)}`:''}`;
  const event:ObservationEvent={id:'current-paper-risk',time:risk.checkedAt,role:'RISK',status:risk.status==='error'?'error':risk.status==='blocked'||risk.status==='signal'?'blocked':'completed',title,description:`${risk.code??'持仓检查已保存'} · 每 30 秒检查；行情不可用时不制造成交。`};
  return {label,active:false,title,event};
 }

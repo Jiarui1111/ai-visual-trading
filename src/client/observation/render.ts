@@ -45,6 +45,7 @@ function evidence(candidate: CandidateObservation): string {
 
 export function renderObservation(snapshot: ObservationSnapshot, run: ObservationRun | null,
   selection: { role: RoleId | null; candidate: string | null; runId: string }): void {
+  element('modeLabel').textContent = snapshot.paperAccount?.autoExecution?'自动模拟交易':'观察模式';
   element('paperAccountPanel').hidden = !snapshot.paperAccount;
   element('paperAccountContent').innerHTML = snapshot.paperAccount ? paperAccountMarkup(snapshot.paperAccount, Boolean(selection.runId)) : '';
   const candidates = run?.candidates ?? [];

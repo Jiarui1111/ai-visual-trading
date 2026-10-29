@@ -31,7 +31,8 @@ export function aiReviewMarkup(candidate: CandidateObservation): string {
 export function decisionMarkup(run: ObservationRun | null): string {
   if (!run) return '';
   const d = run.decision;
-  let html = '<h4>CHIEF 决策</h4>' + row('结果', { blocked: '等待必要审查', no_trade: '本轮不交易', proposed: '拟交易意向已生成（未下单）' }[d.status]) + row('原因', d.reason) + runUsageMarkup(run);
+  const filled=run.paperEntry?.status==='filled', preview=run.paperEntry?.status==='preview';
+  let html = '<h4>CHIEF 决策</h4>' + row('结果', { blocked: '等待必要审查', no_trade: '本轮不交易', proposed: filled?'拟交易意向已生成；FILLS 已模拟成交':'拟交易意向已生成（未下单）' }[d.status]) + row(filled?'原始意向说明':'原因', d.reason) + runUsageMarkup(run);
   if (d.judgment) {
     const j = d.judgment;
     html += assessmentMarkup(j.assessment) + row('模型 / 问题版本', `${j.model} / ${j.questionVersion}`) + row('策略版本', j.policyVersion)
@@ -39,7 +40,7 @@ export function decisionMarkup(run: ObservationRun | null): string {
       + row('相对选择 / 模型信心（非胜率）', `${j.selectedTokenId} / ${j.answers.best_candidate.confidence}`);
   }
   if (d.status === 'proposed') html += row('拟交易候选', d.proposal.tokenId) + row('仓位缩减系数（非金额）', d.proposal.sizeFactor)
-    + row('资料限制', d.proposal.limitations.join('；')) + row('执行状态', '未计算金额、未提交订单、未产生收益');
+    + row(filled?'原始意向限制':'资料限制', d.proposal.limitations.join('；')) + row('执行状态', filled?'已模拟买入；后续持仓与退出见当前账户及成交记录':preview?'已计算仓位，尚未成交':'未计算金额、未提交订单、未产生收益');
   if (d.judgment) html += `<details class="raw-evidence"><summary>查看 CHIEF 判断输入与答案</summary><pre>${escapeHtml(JSON.stringify(d, null, 2))}</pre></details>`;
   return html;
 }
