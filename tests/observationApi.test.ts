@@ -27,6 +27,11 @@ test('observation API serves saved runs, rejects writes and validates run identi
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.mode, 'observation');
+    assert.equal(body.paperAccount.cashMicros, 1000000000);
+    assert.equal(body.paperAccount.autoExecution, false);
+    assert.deepEqual(body.paperAccount.fills, []);
+    assert.equal((await fetch(`${origin}/api/paper/fill`, { method: 'POST' })).status, 404);
+    assert.equal((await fetch(`${origin}/api/observation/paper/fill`, { method: 'POST' })).status, 405);
     assert.equal(body.latestRun.candidates[0].token.id, 'solana:TokenA');
     assert.equal(body.judgeConfigured, false);
     assert.equal(Object.hasOwn(body, 'typesafeKey'), false);

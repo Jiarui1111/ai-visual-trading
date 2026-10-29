@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { paperAccountMarkup,paperEntryMarkup } from '../src/client/observation/paper.ts';
+import { buildBuyPlan } from '../src/server/trading/amounts.ts';
+import { paperAccount,paperEntryFixture } from './fixtures/paper.ts';
+import { reviewNow } from './fixtures/ai.ts';
+import { isObservationRun,isObservationSnapshot } from '../src/shared/observationValidation.ts';
+
+test('paper display separates current cash and saved preview from execution and historical balances',async()=>{
+ const {run,quote}=await paperEntryFixture();const plan=buildBuyPlan(run,quote,paperAccount,reviewNow);plan.symbol='<script>bad()</script>';
+ const markup=paperEntryMarkup({status:'preview',reason:'calculated',plan});
+ assert.match(markup,/30/);assert.match(markup,/0.3%/);assert.match(markup,/0.5%/);assert.match(markup,/未成交/);
+ assert.match(markup,/&lt;script&gt;/);assert.doesNotMatch(markup,/<script>/);
+ assert.match(paperAccountMarkup(paperAccount,false),/1,000/);
+ assert.match(paperAccountMarkup(paperAccount,true),/历史/);assert.doesNotMatch(paperAccountMarkup(paperAccount,true),/1,000/);
+ assert.equal(paperEntryMarkup(undefined),'');
+});
+test('nested paper responses reject forged cost, quantity, pool identity and execution flags',async()=>{
+ const {run,quote}=await paperEntryFixture();const plan=buildBuyPlan(run,quote,paperAccount,reviewNow);
+ const saved={...run,paperEntry:{status:'preview' as const,reason:'calculated',plan}};
+ assert.equal(isObservationRun(saved),true);
+ for (const decision of [null, {}, {status:'proposed'}, {status:'proposed',proposal:null}]) {
+  assert.equal(isObservationRun({...saved,decision}),false);
+ }
+ for(const patch of [{debitMicros:1},{quantityAtoms:'999999999999999999999999999'},{feeMicros:-1},{quote:{...quote,tokenId:'solana:Other'}},{accountVersion:NaN}]) {
+  assert.equal(isObservationRun({...saved,paperEntry:{...saved.paperEntry,plan:{...plan,...patch}}}),false);
+ }
+ const snapshot={mode:'observation',chain:'solana',intervalSeconds:900,nextRunAt:null,running:false,judgeConfigured:true,latestRun:saved,runs:[],paperAccount};
+ assert.equal(isObservationSnapshot(snapshot),true);
+ assert.equal(isObservationSnapshot({...snapshot,paperAccount:{...paperAccount,autoExecution:true}}),false);
+ assert.equal(isObservationSnapshot({...snapshot,paperAccount:{...paperAccount,cashMicros:-1}}),false);
+ assert.equal(isObservationSnapshot({...snapshot,paperAccount:{...paperAccount,position:{tokenId:'solana:Other'}}}),false);
+});

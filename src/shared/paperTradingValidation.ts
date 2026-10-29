@@ -1,0 +1,71 @@
+import type { ObservationRun } from './observation.ts';
+import type { PaperAccountSnapshot, PaperBuyPlan, PaperEntryResult, PaperFill, PaperPosition, PaperQuote } from './paperTrading.ts';
+import { isRecord } from './judgmentValidation.ts';
+import { PAPER_ENTRY_POLICY as policy } from './paperPolicy.ts';
+const text = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
+const date = (v: unknown): v is string => text(v,100) && Number.isFinite(Date.parse(v));
+const money = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const positiveInteger = (v: unknown, maxDigits: number): v is string => typeof v === 'string' && new RegExp(`^[1-9]\\d{0,${maxDigits-1}}$`).test(v);
+const price = (v: unknown): v is string => positiveInteger(v,25) && BigInt(v) <= 10n**24n;
+const token = (v: unknown): v is string => text(v) && /^solana:[a-zA-Z0-9]+$/.test(v);
+const ceil = (a: bigint,b: bigint) => (a+b-1n)/b;
+export function isPaperQuote(v: unknown): v is PaperQuote {
+  return isRecord(v) && v.source==='GMGN' && token(v.tokenId) && text(v.poolAddress,100)
+    && /^[a-zA-Z0-9]+$/.test(v.poolAddress) && date(v.fetchedAt) && price(v.pricePicoUsd)
+    && money(v.liquidityMicros) && v.liquidityMicros>=policy.minimumLiquidityMicros;
+}
+export function isPaperBuyPlan(v: unknown): v is PaperBuyPlan {
+  if (!isRecord(v) || !text(v.proposalId,100) || v.id!==`paper-plan:${v.proposalId}` || !text(v.runId) || !token(v.tokenId)
+    || !text(v.symbol,1000) || v.policyVersion!==policy.version || !date(v.createdAt) || !date(v.proposalCreatedAt)
+    || !money(v.accountVersion) || !money(v.cashBeforeMicros) || v.cashBeforeMicros>policy.initialCashMicros
+    || v.sizeFactor!==.6 && v.sizeFactor!==.24 || !isPaperQuote(v.quote) || v.quote.tokenId!==v.tokenId
+    || v.feeBps!==policy.feeBps || v.slippageBps!==policy.slippageBps || !price(v.executionPricePicoUsd) || !positiveInteger(v.quantityAtoms,80)
+    || !money(v.budgetMicros) || !money(v.notionalMicros) || !money(v.feeMicros) || !money(v.debitMicros)) return false;
+  const time=Date.parse(v.createdAt),proposal=Date.parse(v.proposalCreatedAt),quote=Date.parse(v.quote.fetchedAt);
+  if (time<proposal || time-proposal>policy.proposalAgeMs || quote<proposal || time<quote || time-quote>policy.quoteAgeMs) return false;
+  const cashLimit=BigInt(v.cashBeforeMicros)*BigInt(policy.cashBudgetBps)*(v.sizeFactor===.6?6000n:2400n)/100000000n;
+  const liquidityLimit=BigInt(v.quote.liquidityMicros)*BigInt(policy.liquidityBudgetBps)/10000n;
+  const budget=cashLimit<liquidityLimit?cashLimit:liquidityLimit;
+  const execution=ceil(BigInt(v.quote.pricePicoUsd)*BigInt(10000+policy.slippageBps),10000n);
+  const quantity=(budget*10000n/BigInt(10000+policy.feeBps))*10n**24n/execution;
+  const notional=ceil(quantity*execution,10n**24n),fee=ceil(notional*BigInt(policy.feeBps),10000n);
+  return budget>=BigInt(policy.minimumBudgetMicros) && BigInt(v.budgetMicros)===budget && quantity>0n
+    && BigInt(v.executionPricePicoUsd)===execution && BigInt(v.quantityAtoms)===quantity
+    && BigInt(v.notionalMicros)===notional && BigInt(v.feeMicros)===fee && BigInt(v.debitMicros)===notional+fee
+    && v.debitMicros<=v.budgetMicros && v.debitMicros<=v.cashBeforeMicros;
+}
+function isFill(v: unknown): v is PaperFill {
+  if(!isRecord(v) || !text(v.proposalId,100) || v.id!==`paper-buy:${v.proposalId}` || v.planId!==`paper-plan:${v.proposalId}`
+    || !text(v.runId) || !token(v.tokenId) || !text(v.symbol,1000) || v.policyVersion!==policy.version || !date(v.createdAt)
+    || !positiveInteger(v.quantityAtoms,80) || !price(v.executionPricePicoUsd)
+    || !money(v.notionalMicros) || !money(v.feeMicros) || !money(v.debitMicros) || !money(v.cashAfterMicros)) return false;
+  const n=ceil(BigInt(v.quantityAtoms)*BigInt(v.executionPricePicoUsd),10n**24n);
+  return n===BigInt(v.notionalMicros) && BigInt(v.feeMicros)===ceil(n*BigInt(policy.feeBps),10000n)
+    && v.debitMicros===v.notionalMicros+v.feeMicros && v.cashAfterMicros+v.debitMicros<=policy.initialCashMicros;
+}
+function isPosition(v: unknown): v is PaperPosition {
+  return isRecord(v) && text(v.id) && token(v.tokenId) && text(v.symbol,1000) && date(v.openedAt)
+    && positiveInteger(v.quantityAtoms,80) && price(v.executionPricePicoUsd) && money(v.costMicros) && v.costMicros>0;
+}
+export function isPaperAccount(v: unknown): v is PaperAccountSnapshot {
+  if(!isRecord(v) || v.mode!=='paper' || v.policyVersion!==policy.version || v.autoExecution!==false
+    || v.executionBlockedReason!=='exit_monitoring_unavailable' || v.initialCashMicros!==policy.initialCashMicros
+    || !money(v.cashMicros) || v.cashMicros>policy.initialCashMicros || !money(v.version)
+    || !Array.isArray(v.fills) || v.fills.length>20 || !v.fills.every(isFill)
+    || new Set(v.fills.map(f=>f.id)).size!==v.fills.length || v.version<v.fills.length) return false;
+  if(v.position===null) return v.fills.length===0 && v.cashMicros===v.initialCashMicros;
+  if(!isPosition(v.position)) return false;
+  const p=v.position;
+  return v.fills.some(f=>f.id===p.id && f.tokenId===p.tokenId && f.quantityAtoms===p.quantityAtoms
+    && f.executionPricePicoUsd===p.executionPricePicoUsd && f.debitMicros===p.costMicros && f.createdAt===p.openedAt)
+    && v.fills[0].cashAfterMicros===v.cashMicros;
+}
+export function isPaperEntry(v: unknown,run: ObservationRun): v is PaperEntryResult {
+  if(!isRecord(v) || !text(v.reason,2000)) return false;
+  if(v.status==='blocked') return text(v.code,100) && v.plan===undefined;
+  if(v.status!=='preview' || !isPaperBuyPlan(v.plan) || run.decision.status!=='proposed') return false;
+  const plan = v.plan;
+  return plan.runId===run.id && plan.proposalId===run.decision.proposal.id && plan.tokenId===run.decision.proposal.tokenId
+    && plan.sizeFactor===run.decision.proposal.sizeFactor && plan.proposalCreatedAt===run.decision.proposal.createdAt
+    && run.candidates.some(c=>c.token.id===plan.tokenId && c.token.poolAddress===plan.quote.poolAddress);
+}

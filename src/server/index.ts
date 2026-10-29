@@ -1,3 +1,5 @@
+import { PaperEntryWorkflow } from './trading/entryWorkflow.ts';
+import { GmgnQuoteSource } from './sources/gmgn/quote.ts';
 import { logger } from './logging/logger.ts';
 import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -72,7 +74,7 @@ if (executedDirectly) {
     const source = new TrendingMarketSource([new GmgnTrendingSource(gmgn)]);
     const judges = createJudges(config);
     const runner = new ObservationRunner({ store, source, evidence: new GmgnEvidenceSource(gmgn),
-      ...judges, intervalMs: config.intervalMs });
+      ...judges, paperEntry: new PaperEntryWorkflow(store.paper, new GmgnQuoteSource(gmgn)), intervalMs: config.intervalMs });
     const server = createApplicationServer(publicDirectory, { snapshot: () => runner.snapshot(), getRun: (id) => store.get(id) });
     let stopping = false;
     const shutdown = async () => {

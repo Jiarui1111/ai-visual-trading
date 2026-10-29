@@ -1,3 +1,4 @@
+import type { PaperEntryWorkflow } from '../trading/entryWorkflow.ts';
 import type { ChainJudge } from '../judgments/chainJudge.ts';
 import type { CandidatePicker } from '../judgments/candidatePicker.ts';
 import { decideObservation } from './decisionWorkflow.ts';
@@ -14,6 +15,7 @@ import { evaluateBasicCandidate, evaluateCandidate, RULE_VERSION } from './rules
 
 export class ObservationRunner {
   private store: ObservationStore;
+  private paperEntry?: PaperEntryWorkflow;
   private logger: Logger;
   private source: MarketSource;
   private evidence?: TokenEvidenceSource;
@@ -29,9 +31,10 @@ export class ObservationRunner {
   private started = false;
   private nextRunAt: string | null = null;
 
-  constructor(options: { logger?: Logger; store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; chainJudge?: ChainJudge; picker?: CandidatePicker; now?: () => number; intervalMs?: number }) {
+  constructor(options: { paperEntry?: PaperEntryWorkflow; logger?: Logger; store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; chainJudge?: ChainJudge; picker?: CandidatePicker; now?: () => number; intervalMs?: number }) {
     this.logger = options.logger ?? defaultLogger;
     this.store = options.store;
+    this.paperEntry = options.paperEntry;
     this.source = options.source;
     this.evidence = options.evidence;
     this.judge = options.judge;
@@ -41,7 +44,7 @@ export class ObservationRunner {
   }
 
   snapshot(): ObservationSnapshot {
-    return { mode: 'observation', chain: 'solana', intervalSeconds: this.intervalMs / 1000,
+    return { paperAccount: this.store.paper.snapshot(), mode: 'observation', chain: 'solana', intervalSeconds: this.intervalMs / 1000,
       nextRunAt: this.nextRunAt, running: this.active !== null, judgeConfigured: this.judge.configured,
       latestRun: this.store.latest(), runs: this.store.list() };
   }
@@ -142,6 +145,12 @@ export class ObservationRunner {
       event('CHIEF', run.decision.status === 'blocked' ? 'blocked' : 'completed',
         run.decision.status === 'proposed' ? '已形成拟交易意向（未下单）' : run.decision.status === 'no_trade' ? '本轮不交易' : '等待审查完成，暂停选币', run.decision.reason,
         run.decision.status === 'proposed' ? run.decision.proposal.tokenId : undefined);
+      if (run.decision.status === 'proposed' && this.paperEntry) {
+        event('SIZE','running','正在计算模拟仓位','重新读取 GMGN 主池报价，检查现金预算、流动性、费用与滑点。',run.decision.proposal.tokenId);
+        run.paperEntry = await this.paperEntry.prepare(run,controller.signal);
+        event('SIZE',run.paperEntry.status === 'preview' ? 'completed' : 'blocked',run.paperEntry.status === 'preview' ? '模拟仓位预览已保存' : '模拟仓位计算未完成',run.paperEntry.reason,run.decision.proposal.tokenId);
+        event('FILLS','blocked','自动模拟成交未开启','退出监控尚未完成；当前只保存仓位预览，不扣款、不创建持仓。',run.decision.proposal.tokenId);
+      }
       if (run.status === 'running') run.status = allSourcesReady ? 'completed' : 'partial';
     } catch (error) {
       run.status = controller.signal.aborted ? 'interrupted' : 'failed';
@@ -149,6 +158,7 @@ export class ObservationRunner {
       run.error = { code: controller.signal.aborted ? 'cancelled' : error instanceof UpstreamError ? error.code : 'scan_failed',
         message: controller.signal.aborted ? '服务正在停止，本轮扫描中断。' : '本轮扫描失败；没有用示例数据替代，后台会在下一周期重试。' };
       run.decision = { status: 'blocked', reason: run.error.message };
+      if (run.paperEntry) run.paperEntry = { status:'blocked', code:run.error.code, reason:'本轮中断，模拟仓位预览不再有效' };
       run.sources = run.sources?.map((report) => report.state === 'pending' ? { ...report, state: 'failed', completedAt: time(), errorCode: run.error!.code } : report);
       event('CRAWLER', 'error', '扫描未完成', `${run.error.code} · ${run.error.message}`);
     } finally {

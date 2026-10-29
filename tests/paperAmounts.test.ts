@@ -22,7 +22,7 @@ test('paper budget respects missing-data reduction, liquidity and minimum order 
 });
 test('paper entry rejects stale or future quotes, expired proposals and conflicting identities',async()=>{
  const {run,quote}=await entryFixture();
- for(const [patch,code] of [[{fetchedAt:new Date(reviewNow-60001).toISOString()},'paper_quote_stale'],[{fetchedAt:new Date(reviewNow+1).toISOString()},'paper_quote_stale'],[{tokenId:'solana:Other'},'paper_token_mismatch'],[{poolAddress:'OtherPool'},'paper_pool_mismatch'],[{pricePicoUsd:'0'},'paper_invalid_quote'],[{liquidityMicros:NaN},'paper_invalid_quote']] as const){
+ for(const [patch,code] of [[{fetchedAt:new Date(reviewNow-60001).toISOString()},'paper_quote_stale'],[{fetchedAt:new Date(reviewNow+1).toISOString()},'paper_quote_stale'],[{tokenId:'solana:Other'},'paper_token_mismatch'],[{poolAddress:'OtherPool'},'paper_pool_mismatch'],[{pricePicoUsd:'0'},'paper_invalid_quote'],[{pricePicoUsd:'9999999999999999999999999'},'paper_invalid_quote'],[{liquidityMicros:NaN},'paper_invalid_quote']] as const){
   assert.throws(()=>buildBuyPlan(run,{...quote,...patch},account,reviewNow),new RegExp(code));
  }
  assert.throws(()=>buildBuyPlan(run,{...quote,fetchedAt:new Date(reviewNow+1200001).toISOString()},account,reviewNow+1200001),/paper_proposal_expired/);

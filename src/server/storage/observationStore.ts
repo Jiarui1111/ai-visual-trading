@@ -38,6 +38,7 @@ export class ObservationStore {
         run.finishedAt = new Date().toISOString();
         run.error = { code: 'service_restarted', message: '上次服务中断；该轮记录保留，等待下一轮扫描。' };
         run.decision = { status: 'blocked', reason: '服务中断，本轮未完成' };
+        if (run.paperEntry) run.paperEntry = {status:'blocked',code:'service_restarted',reason:'服务中断，原仓位预览不再有效'};
         run.events.push({ id: randomUUID(), time: run.finishedAt, role: 'CRAWLER', status: 'error',
           title: '上次扫描中断', description: run.error.message });
         this.save(run);

@@ -1,3 +1,4 @@
+import type { PaperAccountSnapshot, PaperEntryResult } from './paperTrading.ts';
 import type { ModelAssessment } from './modelAssessment.ts';
 import type { ChainJudgment, ObservationDecision } from './aiDecision.ts';
 import type { GmgnEvidence } from './gmgnEvidence.ts';
@@ -97,6 +98,7 @@ export interface ObservationEvent {
 }
 
 export interface ObservationRun {
+  paperEntry?: PaperEntryResult;
   id: string;
   startedAt: string;
   finishedAt: string | null;
@@ -114,6 +116,7 @@ export interface ObservationRun {
 export type RunSummary = Pick<ObservationRun, 'id' | 'startedAt' | 'finishedAt' | 'status'> & { candidateCount: number };
 
 export interface ObservationSnapshot {
+  paperAccount?: PaperAccountSnapshot;
   mode: 'observation';
   chain: 'solana';
   intervalSeconds: number;

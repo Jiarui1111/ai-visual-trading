@@ -6,6 +6,7 @@ import { element, escapeHtml } from '../render/html.ts';
 import { renderOfficeRoles } from '../render/roles.ts';
 import { observationRoleState, selectObservedCandidate } from './view.ts';
 import { gmgnEvidenceMarkup } from './evidence.ts';
+import { paperAccountMarkup, paperEntryMarkup } from './paper.ts';
 import { sourceCards, sourceLabels } from './sources.ts';
 
 const statusLabels = { running: '扫描中', completed: '扫描完成', partial: '部分完成', failed: '扫描失败', interrupted: '已中断' };
@@ -44,6 +45,8 @@ function evidence(candidate: CandidateObservation): string {
 
 export function renderObservation(snapshot: ObservationSnapshot, run: ObservationRun | null,
   selection: { role: RoleId | null; candidate: string | null; runId: string }): void {
+  element('paperAccountPanel').hidden = !snapshot.paperAccount;
+  element('paperAccountContent').innerHTML = snapshot.paperAccount ? paperAccountMarkup(snapshot.paperAccount, Boolean(selection.runId)) : '';
   const candidates = run?.candidates ?? [];
   const selected = selectObservedCandidate(run, selection.candidate);
   const last = run?.events.at(-1);
@@ -89,14 +92,15 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
     element('selectedRoleName').textContent = selected ? `${selected.token.symbol} · 候选详情` : '点击工位或候选查看记录';
     element('evidenceList').innerHTML = selected ? evidence(selected) : '<div class="empty-copy">没有候选证据。可以点击工位查看真实任务状态。</div>';
   }
-  element('evidenceList').innerHTML = decisionMarkup(run) + element('evidenceList').innerHTML;
+  element('evidenceList').innerHTML = decisionMarkup(run) + paperEntryMarkup(run?.paperEntry) + element('evidenceList').innerHTML;
   element('eventCount').textContent = `${run?.events.length ?? 0} 条事件`;
   element('activeRoleTag').textContent = last?.role ?? 'SYSTEM';
   element('eventTitle').textContent = last?.title ?? '等待后台记录';
   element('eventDescription').textContent = run?.decision.reason ?? '服务启动后会自动扫描，页面每 5 秒读取一次状态。';
   element('activityList').innerHTML = run?.events.slice().reverse().map((event) => `<div class="activity-row"><time title="${escapeHtml(displayTime(event.time))}">${escapeHtml(new Date(event.time).toLocaleTimeString('zh-CN', { hour12: false }))}</time><b>${event.role}</b><span title="${escapeHtml(event.description)}">${escapeHtml(event.title)}</span></div>`).join('') ?? '';
-  element('orderCount').textContent = '0 笔';
-  element('orderList').innerHTML = '<div class="order-empty">观察模式：未执行订单，未产生收益。</div>';
+  const fills = selection.runId ? [] : snapshot.paperAccount?.fills ?? [];
+  element('orderCount').textContent = `${fills.length} 笔`;
+  element('orderList').innerHTML = fills.length ? fills.map(fill => `<div class="order-row"><span>${escapeHtml(fill.createdAt)} · 模拟买入 ${escapeHtml(fill.symbol)}</span><strong>支出 $${(fill.debitMicros / 1e6).toFixed(6)} · 费用 $${(fill.feeMicros / 1e6).toFixed(6)}</strong></div>`).join('') : `<div class="order-empty">${selection.runId ? '历史扫描不展示当前账户成交。' : '尚无模拟成交；自动成交关闭，等待退出监控完成。'}</div>`;
 
   const options = '<option value="">最新扫描（自动更新）</option>' + snapshot.runs.map((summary) => `<option value="${escapeHtml(summary.id)}">${escapeHtml(displayTime(summary.startedAt))} · ${statusLabels[summary.status]} · ${summary.candidateCount} 个候选</option>`).join('');
   const select = element('runSelect') as HTMLSelectElement;

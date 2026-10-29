@@ -74,9 +74,10 @@ test('file restart preserves original deposit, balance, position and idempotent 
 test('interrupted source scans cannot fill saved previews after restart',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'paper-interrupted-')),path=join(dir,'office.sqlite');
  try{
-  let store=new ObservationStore(path);const {run,quote}=await paperEntryFixture();run.status='running';run.finishedAt=null;store.save(run);
-  const plan=store.paper.savePreview(run,quote,reviewNow);store.close();
+  let store=new ObservationStore(path);const fixture=await paperEntryFixture();const quote=fixture.quote;const run={...fixture.run,status:'running' as const,finishedAt:null};store.save(run);
+  const plan=store.paper.savePreview(run,quote,reviewNow);store.save({...run,paperEntry:{status:'preview',reason:'calculated',plan}});store.close();
   store=new ObservationStore(path);try{
+   assert.equal(store.get(run.id)?.paperEntry?.status,'blocked');
    assert.equal(store.get(run.id)?.status,'interrupted');
    assert.throws(()=>store.paper.fill(plan.id,reviewNow+1000),/paper_invalid_proposal/);
    assert.equal(store.paper.snapshot().cashMicros,1000000000);assert.equal(store.paper.snapshot().fills.length,0);

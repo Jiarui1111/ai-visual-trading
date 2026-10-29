@@ -1,3 +1,4 @@
+import { isPaperAccount, isPaperEntry } from './paperTradingValidation.ts';
 import { validAssessmentFor } from './modelAssessment.ts';
 import { hasValidReview, validChainJudgment, validDecision } from './aiDecisionValidation.ts';
 import { isGmgnEvidence } from './gmgnEvidenceValidation.ts';
@@ -63,6 +64,7 @@ export function isObservationRun(value: unknown): value is ObservationRun {
         return typeof answer === 'number' && Number.isFinite(answer) && answer >= 0 && answer <= 1;
       }) && typeof judgment.passed === 'boolean' && metric(judgment.inputTokens);
   })) return false;
+  if (value.paperEntry !== undefined && !isPaperEntry(value.paperEntry, value as unknown as ObservationRun)) return false;
   if (!validDecision(value.decision, value.candidates as CandidateObservation[])) return false;
   if (value.decision.status === 'proposed' && (value.sourceStatus !== 'ready' || value.feed !== 'trending-1h' || !(value.sources as { state: string }[]).every((source) => source.state === 'ready') || member(value.status, ['failed', 'interrupted']))) return false;
   return Array.isArray(value.events) && value.events.length <= 5000 && value.events.every((event: unknown) => record(event)
@@ -72,7 +74,7 @@ export function isObservationRun(value: unknown): value is ObservationRun {
 }
 
 export function isObservationSnapshot(value: unknown): value is ObservationSnapshot {
-  return record(value) && value.mode === 'observation' && value.chain === 'solana' && typeof value.running === 'boolean'
+  return record(value) && (value.paperAccount === undefined || isPaperAccount(value.paperAccount)) && value.mode === 'observation' && value.chain === 'solana' && typeof value.running === 'boolean'
     && typeof value.judgeConfigured === 'boolean' && typeof value.intervalSeconds === 'number' && Number.isFinite(value.intervalSeconds)
     && value.intervalSeconds > 0 && (value.nextRunAt === null || date(value.nextRunAt))
     && (value.latestRun === null || isObservationRun(value.latestRun)) && Array.isArray(value.runs) && value.runs.length <= 20
