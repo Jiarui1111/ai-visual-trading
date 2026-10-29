@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildBuyPlan } from '../src/server/trading/amounts.ts';
+import { proposedRun, reviewNow } from './fixtures/ai.ts';
+import type { PaperAccountSnapshot, PaperQuote } from '../src/shared/paperTrading.ts';
+
+export const account: PaperAccountSnapshot = { mode:'paper',policyVersion:'paper-entry-v1',autoExecution:false,executionBlockedReason:'exit_monitoring_unavailable',initialCashMicros:1000000000,cashMicros:1000000000,version:0,position:null,fills:[] };
+export async function entryFixture() {
+ const run = await proposedRun();
+ const quote: PaperQuote = {source:'GMGN',tokenId:run.candidates[0].token.id,poolAddress:run.candidates[0].token.poolAddress!,fetchedAt:new Date(reviewNow).toISOString(),pricePicoUsd:'2000000000000',liquidityMicros:100000000000};
+ return {run,quote};
+}
+test('paper sizing includes fees within the $30 reduced budget and rounds against the buyer', async()=>{
+ const {run,quote}=await entryFixture();const p=buildBuyPlan(run,quote,account,reviewNow);
+ assert.equal(p.budgetMicros,30000000);assert.equal(p.notionalMicros,29910269);assert.equal(p.feeMicros,89731);
+ assert.equal(p.debitMicros,30000000);assert.equal(p.executionPricePicoUsd,'2010000000000');
+ assert.ok(BigInt(p.quantityAtoms)>0n);
+ assert.ok(BigInt(p.quantityAtoms)*BigInt(p.executionPricePicoUsd)<=BigInt(p.notionalMicros)*10n**24n);
+ assert.equal(p.policyVersion,'paper-entry-v1');assert.equal(p.accountVersion,0);
+});
+test('paper budget respects missing-data reduction, liquidity and minimum order limits',async()=>{
+ const {run,quote}=await entryFixture();run.candidates[0].evidence!.normalized.devHolderRate=null;run.decision.proposal.sizeFactor=.24;
+ assert.equal(buildBuyPlan(run,quote,account,reviewNow).budgetMicros,12000000);
+ quote.liquidityMicros=12000000000;
+ assert.equal(buildBuyPlan(run,quote,account,reviewNow).budgetMicros,12000000);
+ assert.throws(()=>buildBuyPlan(run,{...quote,liquidityMicros:1000000},account,reviewNow),/paper_liquidity_insufficient/);
+ assert.throws(()=>buildBuyPlan(run,quote,{...account,cashMicros:1000000},reviewNow),/paper_budget_too_small/);
+});
+test('paper entry rejects stale or future quotes, expired proposals and conflicting identities',async()=>{
+ const {run,quote}=await entryFixture();
+ for(const [patch,code] of [[{fetchedAt:new Date(reviewNow-60001).toISOString()},'paper_quote_stale'],[{fetchedAt:new Date(reviewNow+1).toISOString()},'paper_quote_stale'],[{tokenId:'solana:Other'},'paper_token_mismatch'],[{poolAddress:'OtherPool'},'paper_pool_mismatch'],[{pricePicoUsd:'0'},'paper_invalid_quote'],[{liquidityMicros:NaN},'paper_invalid_quote']] as const){
+  assert.throws(()=>buildBuyPlan(run,{...quote,...patch},account,reviewNow),new RegExp(code));
+ }
+ assert.throws(()=>buildBuyPlan(run,{...quote,fetchedAt:new Date(reviewNow+1200001).toISOString()},account,reviewNow+1200001),/paper_proposal_expired/);
+ const noTrade={...run,decision:{status:'no_trade' as const,reason:'not selected'}};
+ assert.throws(()=>buildBuyPlan(noTrade,quote,account,reviewNow),/paper_no_proposal/);
+ const invalid=structuredClone(run);invalid.candidates[0].judgment!.passed=false;
+ assert.throws(()=>buildBuyPlan(invalid,quote,account,reviewNow),/paper_invalid_proposal/);
+});
