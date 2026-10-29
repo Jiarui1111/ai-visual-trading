@@ -19,7 +19,7 @@ test('nested paper responses reject forged cost, quantity, pool identity and exe
  const {run,quote}=await paperEntryFixture();const plan=buildBuyPlan(run,quote,paperAccount,reviewNow);
  const saved={...run,paperEntry:{status:'preview' as const,reason:'calculated',plan}};
  assert.equal(isObservationRun(saved),true);
- for (const decision of [null, {}, {status:'proposed'}, {status:'proposed',proposal:null}]) {
+ for (const decision of [null, {}, {status:'proposed'}, {status:'proposed',reason:'reason',proposal:null}, {status:'proposed',reason:'reason'}]) {
   assert.equal(isObservationRun({...saved,decision}),false);
  }
  for(const patch of [{debitMicros:1},{quantityAtoms:'999999999999999999999999999'},{feeMicros:-1},{quote:{...quote,tokenId:'solana:Other'}},{accountVersion:NaN}]) {

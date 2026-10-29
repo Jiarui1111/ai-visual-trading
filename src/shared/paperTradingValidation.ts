@@ -7,6 +7,7 @@ const date = (v: unknown): v is string => text(v,100) && Number.isFinite(Date.pa
 const money = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 const positiveInteger = (v: unknown, maxDigits: number): v is string => typeof v === 'string' && new RegExp(`^[1-9]\\d{0,${maxDigits-1}}$`).test(v);
 const price = (v: unknown): v is string => positiveInteger(v,25) && BigInt(v) <= 10n**24n;
+const executionPrice = (v: unknown): v is string => positiveInteger(v,25) && BigInt(v) <= 10n**24n * BigInt(10000+policy.slippageBps) / 10000n;
 const token = (v: unknown): v is string => text(v) && /^solana:[a-zA-Z0-9]+$/.test(v);
 const ceil = (a: bigint,b: bigint) => (a+b-1n)/b;
 export function isPaperQuote(v: unknown): v is PaperQuote {
@@ -19,7 +20,7 @@ export function isPaperBuyPlan(v: unknown): v is PaperBuyPlan {
     || !text(v.symbol,1000) || v.policyVersion!==policy.version || !date(v.createdAt) || !date(v.proposalCreatedAt)
     || !money(v.accountVersion) || !money(v.cashBeforeMicros) || v.cashBeforeMicros>policy.initialCashMicros
     || v.sizeFactor!==.6 && v.sizeFactor!==.24 || !isPaperQuote(v.quote) || v.quote.tokenId!==v.tokenId
-    || v.feeBps!==policy.feeBps || v.slippageBps!==policy.slippageBps || !price(v.executionPricePicoUsd) || !positiveInteger(v.quantityAtoms,80)
+    || v.feeBps!==policy.feeBps || v.slippageBps!==policy.slippageBps || !executionPrice(v.executionPricePicoUsd) || !positiveInteger(v.quantityAtoms,80)
     || !money(v.budgetMicros) || !money(v.notionalMicros) || !money(v.feeMicros) || !money(v.debitMicros)) return false;
   const time=Date.parse(v.createdAt),proposal=Date.parse(v.proposalCreatedAt),quote=Date.parse(v.quote.fetchedAt);
   if (time<proposal || time-proposal>policy.proposalAgeMs || quote<proposal || time<quote || time-quote>policy.quoteAgeMs) return false;
@@ -37,7 +38,7 @@ export function isPaperBuyPlan(v: unknown): v is PaperBuyPlan {
 function isFill(v: unknown): v is PaperFill {
   if(!isRecord(v) || !text(v.proposalId,100) || v.id!==`paper-buy:${v.proposalId}` || v.planId!==`paper-plan:${v.proposalId}`
     || !text(v.runId) || !token(v.tokenId) || !text(v.symbol,1000) || v.policyVersion!==policy.version || !date(v.createdAt)
-    || !positiveInteger(v.quantityAtoms,80) || !price(v.executionPricePicoUsd)
+    || !positiveInteger(v.quantityAtoms,80) || !executionPrice(v.executionPricePicoUsd)
     || !money(v.notionalMicros) || !money(v.feeMicros) || !money(v.debitMicros) || !money(v.cashAfterMicros)) return false;
   const n=ceil(BigInt(v.quantityAtoms)*BigInt(v.executionPricePicoUsd),10n**24n);
   return n===BigInt(v.notionalMicros) && BigInt(v.feeMicros)===ceil(n*BigInt(policy.feeBps),10000n)
@@ -45,7 +46,7 @@ function isFill(v: unknown): v is PaperFill {
 }
 function isPosition(v: unknown): v is PaperPosition {
   return isRecord(v) && text(v.id) && token(v.tokenId) && text(v.symbol,1000) && date(v.openedAt)
-    && positiveInteger(v.quantityAtoms,80) && price(v.executionPricePicoUsd) && money(v.costMicros) && v.costMicros>0;
+    && positiveInteger(v.quantityAtoms,80) && executionPrice(v.executionPricePicoUsd) && money(v.costMicros) && v.costMicros>0;
 }
 export function isPaperAccount(v: unknown): v is PaperAccountSnapshot {
   if(!isRecord(v) || v.mode!=='paper' || v.policyVersion!==policy.version || v.autoExecution!==false

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {isPaperBuyPlan} from '../src/shared/paperTradingValidation.ts';
 import { buildBuyPlan } from '../src/server/trading/amounts.ts';
 import { reviewNow } from './fixtures/ai.ts';
 import { paperAccount as account, paperEntryFixture as entryFixture } from './fixtures/paper.ts';
@@ -30,4 +31,10 @@ test('paper entry rejects stale or future quotes, expired proposals and conflict
  assert.throws(()=>buildBuyPlan(noTrade,quote,account,reviewNow),/paper_no_proposal/);
  const invalid=structuredClone(run);invalid.candidates[0].judgment!.passed=false;
  assert.throws(()=>buildBuyPlan(invalid,quote,account,reviewNow),/paper_invalid_proposal/);
+});
+
+test('largest accepted quote remains valid after adverse slippage',async()=>{
+ const {run,quote}=await entryFixture();quote.pricePicoUsd=String(10n**24n);
+ const plan=buildBuyPlan(run,quote,account,reviewNow);
+ assert.equal(isPaperBuyPlan(plan),true);
 });

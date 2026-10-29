@@ -64,8 +64,8 @@ export function isObservationRun(value: unknown): value is ObservationRun {
         return typeof answer === 'number' && Number.isFinite(answer) && answer >= 0 && answer <= 1;
       }) && typeof judgment.passed === 'boolean' && metric(judgment.inputTokens);
   })) return false;
-  if (value.paperEntry !== undefined && !isPaperEntry(value.paperEntry, value as unknown as ObservationRun)) return false;
   if (!validDecision(value.decision, value.candidates as CandidateObservation[])) return false;
+  if (value.paperEntry !== undefined && !isPaperEntry(value.paperEntry, value as unknown as ObservationRun)) return false;
   if (value.decision.status === 'proposed' && (value.sourceStatus !== 'ready' || value.feed !== 'trending-1h' || !(value.sources as { state: string }[]).every((source) => source.state === 'ready') || member(value.status, ['failed', 'interrupted']))) return false;
   return Array.isArray(value.events) && value.events.length <= 5000 && value.events.every((event: unknown) => record(event)
     && text(event.id) && date(event.time) && roles.some((role) => role.id === event.role)
