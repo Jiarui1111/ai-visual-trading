@@ -35,10 +35,13 @@ export async function handleAccountRequest(request:IncomingMessage,url:URL,app?:
   if(method!=='POST')return json({error:'method_not_allowed'},405,{Allow:'GET, POST'});
   if(request.headers.origin!==app.config.origin)throw new AccountError('invalid_origin',403);
   const body=await readBody(request);
-  if(path==='/api/account/code')return json(await app.requestCode(body.email,request.socket.remoteAddress??'unknown'));
-  if(path==='/api/account/login'){
+  if(path==='/api/account/code'){
+   if(body.purpose!=='login'&&body.purpose!=='register')throw new AccountError('invalid_request');
+   return json(await app.requestCode(body.email,request.socket.remoteAddress??'unknown',body.purpose));
+  }
+  if(path==='/api/account/login'||path==='/api/account/register'){
    if(typeof body.challengeId!=='string'||body.challengeId.length>100||typeof body.code!=='string'||!/^[0-9]{6}$/.test(body.code))throw new AccountError('invalid_code',401);
-   const login=app.login(body.challengeId,body.email,body.code);
+   const login=path==='/api/account/register'?app.register(body.challengeId,body.email,body.code):app.login(body.challengeId,body.email,body.code);
    const cookie=`${name}=${login.token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800${app.config.secure?'; Secure':''}`;
    return json({user:login.user},200,{'Set-Cookie':cookie});
   }

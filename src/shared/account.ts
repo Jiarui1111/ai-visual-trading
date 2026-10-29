@@ -1,3 +1,4 @@
+export type AuthenticationPurpose='login'|'register';
 export interface AccountUser { id:string;email:string;createdAt:string; }
 export interface FundingAvailability {
   enabled:false;reason:'network_not_configured';asset:null;network:null;

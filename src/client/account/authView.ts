@@ -1,0 +1,15 @@
+import type {AccountState} from './view.ts';
+import {escapeHtml as e} from '../render/html.ts';
+const googleMark=`<svg class="account-google-mark" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-1.9 4.7-4.1 6.1v5h6.6c3.9-3.6 6.1-8.6 6.1-14.8Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5c-1.8 1.2-4.1 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.2C9.2 39.5 16.1 44 24 44Z"/><path fill="#FBBC05" d="M12.6 27.6A12 12 0 0 1 12 24c0-1.3.2-2.5.6-3.6v-5.2H5.8A20 20 0 0 0 4 24c0 3.2.7 6.2 1.8 8.8l6.8-5.2Z"/><path fill="#EA4335" d="M24 12c3 0 5.6 1 7.7 3l5.8-5.8C34.1 6 29.5 4 24 4 16.1 4 9.2 8.5 5.8 15.2l6.8 5.2C14.2 15.6 18.7 12 24 12Z"/></svg>`;
+export function authenticationView(state:AccountState):string {
+ const register=state.authMode==='register',label=register?'注册':'登录',other=register?'login':'register';
+ const switching=`<p class="account-auth-switch">${register?'已有账号？':'还没有账号？'} <button type="button" data-auth-mode="${other}" ${state.busy?'disabled':''}>${register?'立即登录':'立即注册'}</button></p>`;
+ const heading=`<div class="account-auth-heading"><h3 id="accountAuthTitle" tabindex="-1">${state.challengeId?`验证邮箱并${label}`:label}</h3>${switching}</div>`;
+ const provider=`<button class="account-google" type="button" data-action="google" ${state.busy?'disabled':''}>${googleMark}<span>使用 Google 账号${label}</span></button><div class="account-auth-divider"><span>或者</span></div>`;
+ const form=state.challengeId?`<div class="account-email-sent"><span>${e(state.email)}</span><button class="account-text-button" type="button" data-action="change-email" ${state.busy?'disabled':''}>更换邮箱</button></div>
+ <form data-form="verify"><label for="accountCode">${label}验证码</label><input id="accountCode" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="输入 6 位验证码" value="${e(state.code)}" required ${state.busy?'disabled':''}/><button class="account-auth-submit" type="submit" ${state.busy?'disabled':''}>${state.busy?'正在验证…':label}</button></form>
+ <p class="account-footnote" id="codeExpiry">验证码 5 分钟内有效${state.codeExpiresAt?`，有效至 ${e(new Date(state.codeExpiresAt).toLocaleTimeString('zh-CN',{hour12:false}))}`:''}。过期后请重新发送。</p><button class="account-text-button" id="resendCode" type="button" data-action="resend" ${state.busy?'disabled':''}>重新发送验证码</button>`:
+ `${provider}<form class="account-auth-form" data-form="email"><label class="account-sr-only" for="accountEmail">邮箱地址</label><input id="accountEmail" name="email" type="email" maxlength="254" autocomplete="email" placeholder="输入邮箱" value="${e(state.email)}" required ${state.busy?'disabled':''}/><button class="account-auth-submit" id="accountEmailSubmit" type="submit" ${state.busy?'disabled':''}>${state.busy?'正在发送…':label}</button></form>`;
+ const local=state.session?.delivery==='local'?'<p class="account-auth-local">本地联调：验证码显示在服务终端，未发送邮件，也不验证邮箱归属。</p>':'';
+ return `${heading}${form}${local}<p class="account-footnote">${register?'注册成功后创建独立账户，真实资金账户从 0 开始。':'已有账号可使用邮箱验证码登录；新用户请先注册。'}</p>`;
+}

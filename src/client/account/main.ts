@@ -1,8 +1,11 @@
+import type {AuthenticationPurpose} from '../../shared/account.ts';
 import {AccountSessionLoader} from './session.ts';
 import {accountView,emptyAccountState,type AccountView} from './view.ts';
 import {getAccountSession,sendAccountCode,verifyAccountCode,logoutAccount} from './api.ts';
 const dialog=document.getElementById('accountDialog') as HTMLDialogElement;
 const trigger=document.getElementById('accountOpen') as HTMLButtonElement;
+const registerTrigger=document.getElementById('accountRegister') as HTMLButtonElement;
+let activeTrigger:HTMLButtonElement=trigger;
 const content=document.getElementById('accountContent')!;
 const title=document.getElementById('accountTitle')!;
 const back=document.getElementById('accountBack') as HTMLButtonElement;
@@ -17,15 +20,17 @@ function render(focusId?:string){
  const start=active instanceof HTMLInputElement?active.selectionStart:null;
  const end=active instanceof HTMLInputElement?active.selectionEnd:null;
  content.innerHTML=accountView(state);content.setAttribute('aria-busy',String(state.busy||state.loading));
- title.textContent=state.session?.authenticated?titles[state.view]:'登录账户';
+ title.textContent=state.session?.authenticated?titles[state.view]:state.authMode==='register'?'注册':'登录';
+ dialog.dataset.mode=state.session?.authenticated?'assets':'auth';
  back.hidden=!state.session?.authenticated||state.view==='overview';back.disabled=state.busy;
  if(state.busy)content.querySelectorAll('button').forEach(button=>{button.disabled=true;});
- const email=state.session?.user?.email;trigger.textContent=email?'我的资产':'邮箱登录';trigger.title=email??'登录并查看资产';updateCountdown();
+ const email=state.session?.user?.email;trigger.textContent=email?'我的资产':'登录';registerTrigger.hidden=Boolean(email);registerTrigger.disabled=state.busy;trigger.disabled=state.busy;trigger.title=email??'登录并查看资产';updateCountdown();
+ const emailInput=document.getElementById('accountEmail') as HTMLInputElement|null;const emailSubmit=document.getElementById('accountEmailSubmit') as HTMLButtonElement|null;if(emailInput&&emailSubmit)emailSubmit.disabled=state.busy||!emailInput.validity.valid;
  if(dialog.open&&!state.loading){
   const element=document.getElementById(focusId||oldId);
   const canFocus=element instanceof HTMLInputElement||element instanceof HTMLButtonElement;
   if(canFocus&&!element.disabled){element.focus({preventScroll:true});if(element instanceof HTMLInputElement&&element.type!=='email'&&start!==null&&end!==null&&element.id===oldId)element.setSelectionRange(start,end);}
-  else if(active!==document.getElementById('accountClose')&&active!==back)title.focus({preventScroll:true});
+  else if(active!==document.getElementById('accountClose')&&active!==back)(state.session?.authenticated?title:document.getElementById('accountAuthTitle')??title).focus({preventScroll:true});
  }
 }
 async function refresh(){
@@ -41,27 +46,35 @@ async function action(work:()=>Promise<void>){
  finally{sessionLoader.invalidate();state.busy=false;render(!state.session?.authenticated?(state.challengeId?'accountCode':'accountEmail'):undefined);}
 }
 async function sendCode(){
- const result=await sendAccountCode(state.email);state.challengeId=result.challengeId;state.codeExpiresAt=result.expiresAt;state.code='';state.resendAt=Date.now()+60000;
+ const result=await sendAccountCode(state.email,state.authMode);state.challengeId=result.challengeId;state.codeExpiresAt=result.expiresAt;state.code='';state.resendAt=Date.now()+60000;
  state.notice=result.delivery==='local'?'验证码已输出到服务终端，未发送邮件。':'验证码已发送，请检查邮箱。';
 }
-trigger.addEventListener('click',()=>{dialog.showModal();trigger.setAttribute('aria-expanded','true');document.body.classList.add('account-dialog-open');countdown=setInterval(updateCountdown,1000);void refresh();});
+function setAuthMode(mode:AuthenticationPurpose){state.authMode=mode;state.challengeId='';state.code='';state.codeExpiresAt='';state.notice='';state.error='';}
+function open(mode:AuthenticationPurpose,button:HTMLButtonElement){
+ if(state.busy||dialog.open)return;
+ if(state.authMode!==mode)setAuthMode(mode);
+ activeTrigger=button;dialog.showModal();button.setAttribute('aria-expanded','true');document.body.classList.add('account-dialog-open');countdown=setInterval(updateCountdown,1000);void refresh();
+}
+trigger.addEventListener('click',()=>open('login',trigger));registerTrigger.addEventListener('click',()=>open('register',registerTrigger));
 function close(){dialog.close();}
 document.getElementById('accountClose')!.addEventListener('click',close);
 dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}});
-dialog.addEventListener('close',()=>{trigger.setAttribute('aria-expanded','false');document.body.classList.remove('account-dialog-open');if(countdown)clearInterval(countdown);countdown=null;trigger.focus();});
+dialog.addEventListener('close',()=>{trigger.setAttribute('aria-expanded','false');registerTrigger.setAttribute('aria-expanded','false');document.body.classList.remove('account-dialog-open');if(countdown)clearInterval(countdown);countdown=null;(activeTrigger.hidden?trigger:activeTrigger).focus();});
 back.addEventListener('click',()=>{if(state.busy)return;state.view='overview';state.error='';state.notice='';render();});
-content.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.name==='email')state.email=input.value;if(input.name==='code')state.code=input.value;});
+content.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.name==='email'){state.email=input.value;const submit=document.getElementById('accountEmailSubmit') as HTMLButtonElement|null;if(submit)submit.disabled=state.busy||!input.validity.valid;}if(input.name==='code')state.code=input.value;});
 content.addEventListener('submit',event=>{
  event.preventDefault();const form=event.target as HTMLFormElement;
  if(form.dataset.form==='email')void action(sendCode);
- if(form.dataset.form==='verify')void action(async()=>{await verifyAccountCode(state.challengeId,state.email,state.code);state.session=await getAccountSession();state.code='';state.challengeId='';state.codeExpiresAt='';state.view='overview';});
+ if(form.dataset.form==='verify')void action(async()=>{await verifyAccountCode(state.challengeId,state.email,state.code,state.authMode);state.session=await getAccountSession();state.code='';state.challengeId='';state.codeExpiresAt='';state.view='overview';});
 });
 content.addEventListener('click',event=>{
  const button=(event.target as Element).closest<HTMLButtonElement>('button');if(!button||button.disabled||state.busy)return;
+ const mode=button.dataset.authMode;if(mode==='login'||mode==='register'){setAuthMode(mode);render('accountEmail');return;}
+ if(button.dataset.action==='google'){state.error='';state.notice='Google 登录暂未开通，请先使用邮箱方式。';render();return;}
  const view=button.dataset.view;if(view&&Object.hasOwn(titles,view)){state.view=view as AccountView;state.notice='';state.error='';render();}
  const filter=button.dataset.filter;if(filter==='all'||filter==='deposit'||filter==='withdraw'){state.filter=filter;render();}
  if(button.dataset.action==='change-email'){state.challengeId='';state.codeExpiresAt='';state.code='';state.notice='';state.error='';render();}
  if(button.dataset.action==='resend')void action(sendCode);
- if(button.dataset.action==='logout')void action(async()=>{await logoutAccount();state.session=await getAccountSession();state.challengeId='';state.code='';state.notice='已退出登录。';});
+ if(button.dataset.action==='logout')void action(async()=>{await logoutAccount();state.session=await getAccountSession();state.challengeId='';state.code='';state.codeExpiresAt='';state.authMode='login';state.notice='已退出登录。';});
 });
 void refresh();
