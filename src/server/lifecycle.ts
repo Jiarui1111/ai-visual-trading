@@ -11,3 +11,9 @@ export async function shutdownObservation(server: Server, runner: { stop(): Prom
     }
   }
 }
+
+export async function stopWorkers(workers:{stop():Promise<void>}[]):Promise<void> {
+ const results=await Promise.allSettled(workers.map(worker=>Promise.resolve().then(()=>worker.stop())));
+ const failure=results.find(result=>result.status==='rejected');
+ if(failure?.status==='rejected')throw failure.reason;
+}

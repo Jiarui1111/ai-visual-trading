@@ -1,3 +1,4 @@
+import {PaperExitStore} from './paperExitStore.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { ObservationRun } from '../../shared/observation.ts';
 import type { PaperAccountSnapshot, PaperBuyPlan, PaperFill, PaperPosition, PaperQuote } from '../../shared/paperTrading.ts';
@@ -7,6 +8,7 @@ import { PAPER_POLICY, PaperTradingError } from '../trading/policy.ts';
 interface SavedPreview { plan: PaperBuyPlan; run: ObservationRun; quote: PaperQuote; }
 export class PaperAccountStore {
   private db: DatabaseSync;
+  readonly exits:PaperExitStore;
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(`CREATE TABLE IF NOT EXISTS paper_accounts (
@@ -26,6 +28,7 @@ export class PaperAccountStore {
         db.prepare("INSERT INTO paper_ledger(id,kind,delta_micros,fee_micros,balance_after_micros,order_id) VALUES('initial-deposit','deposit',?,0,?,NULL)").run(cash,cash);
       }
     });
+    this.exits=new PaperExitStore(db);
   }
   private transaction<T>(work: () => T): T {
     this.db.exec('BEGIN IMMEDIATE');
@@ -39,7 +42,7 @@ export class PaperAccountStore {
     if (![cash,initial,version].every((n) => Number.isSafeInteger(n) && n >= 0) || cash !== ledger) throw new PaperTradingError('paper_ledger_inconsistent');
     const position = this.db.prepare("SELECT payload FROM paper_positions WHERE state='open'").get();
     const fills = this.db.prepare('SELECT payload FROM paper_fills ORDER BY rowid DESC LIMIT 20').all();
-    return { mode:'paper', policyVersion:PAPER_POLICY.version, autoExecution:false, executionBlockedReason:'exit_monitoring_unavailable',
+    return { ...this.exits.snapshot(), mode:'paper', policyVersion:PAPER_POLICY.version, autoExecution:false, executionBlockedReason:'exit_monitoring_unavailable',
       initialCashMicros:initial, cashMicros:cash, version, position:position ? JSON.parse(String(position.payload)) as PaperPosition : null,
       fills:fills.map((r) => JSON.parse(String(r.payload)) as PaperFill) };
   }
@@ -89,6 +92,11 @@ export class PaperAccountStore {
       const update = this.db.prepare('UPDATE paper_accounts SET cash_micros=?,version=version+1 WHERE id=1 AND version=? AND cash_micros=?').run(cashAfter,account.version,account.cashMicros);
       if (Number(update.changes) !== 1) throw new PaperTradingError('paper_account_changed');
       this.db.prepare("INSERT INTO paper_ledger(id,kind,delta_micros,fee_micros,balance_after_micros,order_id) VALUES(?,'buy',?,?,?,?)").run(fill.id,-fill.debitMicros,fill.feeMicros,cashAfter,fill.id);
+      if(current) {
+        run.paperEntry={status:'filled',reason:'已模拟成交，持仓交由 RISK 监控',plan:saved.plan,fill};
+        this.db.prepare('UPDATE observation_runs SET payload=? WHERE id=?').run(JSON.stringify(run),run.id);
+      }
+      this.exits.setRisk({status:'blocked',checkedAt:fill.createdAt,code:'awaiting_first_quote'});
       return fill;
     });
   }

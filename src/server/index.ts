@@ -1,3 +1,4 @@
+import {PaperRiskMonitor} from './trading/riskMonitor.ts';
 import { PaperEntryWorkflow } from './trading/entryWorkflow.ts';
 import { GmgnQuoteSource } from './sources/gmgn/quote.ts';
 import { logger } from './logging/logger.ts';
@@ -15,7 +16,7 @@ import { GmgnTrendingSource } from './sources/gmgn/trending.ts';
 import { TrendingMarketSource } from './sources/trendingMarket.ts';
 import { createJudges } from './judgments/factory.ts';
 import { ObservationRunner } from './observation/runner.ts';
-import { shutdownObservation } from './lifecycle.ts';
+import { shutdownObservation, stopWorkers } from './lifecycle.ts';
 
 const staticFiles: Record<string, { file: string; contentType: string }> = {
   '/': { file: 'index.html', contentType: 'text/html; charset=utf-8' },
@@ -73,15 +74,17 @@ if (executedDirectly) {
     const gmgn = new GmgnClient(config.gmgnKey);
     const source = new TrendingMarketSource([new GmgnTrendingSource(gmgn)]);
     const judges = createJudges(config);
+    const quotes=new GmgnQuoteSource(gmgn);
+    const riskMonitor=new PaperRiskMonitor({store:store.paper,quotes,autoExecution:config.paperAutoExecution});
     const runner = new ObservationRunner({ store, source, evidence: new GmgnEvidenceSource(gmgn),
-      ...judges, paperEntry: new PaperEntryWorkflow(store.paper, new GmgnQuoteSource(gmgn)), intervalMs: config.intervalMs });
+      ...judges, riskMonitor, paperEntry: new PaperEntryWorkflow(store.paper, quotes), intervalMs: config.intervalMs });
     const server = createApplicationServer(publicDirectory, { snapshot: () => runner.snapshot(), getRun: (id) => store.get(id) });
     let stopping = false;
     const shutdown = async () => {
       if (stopping) return;
       stopping = true;
       logger.log('info', 'server.stopping');
-      try { await shutdownObservation(server, runner, store); }
+      try { await shutdownObservation(server, {stop:()=>stopWorkers([runner,riskMonitor])}, store); }
       catch { console.error('服务已关闭，但观察记录保存失败。请检查数据目录。'); process.exitCode = 1; }
     };
     server.once('error', (error: NodeJS.ErrnoException) => {
@@ -93,12 +96,13 @@ if (executedDirectly) {
     server.listen(config.port, '127.0.0.1', () => {
       console.log(`AI 可视化交易已启动：http://127.0.0.1:${config.port} · 观察模式`);
       logger.log('info', 'server.started', { port: config.port, intervalSeconds: config.intervalMs / 1000, gmgnConfigured: Boolean(config.gmgnKey.trim()), judgeConfigured: judges.judge.configured, aiProvider: config.aiProvider });
+      riskMonitor.start();
       runner.start();
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     console.error(message === 'database_in_use' ? '观察数据目录正在被另一个服务使用。请停止已有服务后再启动。'
-      : message.startsWith('PORT must') || message.startsWith('SCAN_INTERVAL_SECONDS must') || message.startsWith('AI_PROVIDER must') || message.startsWith('DASHSCOPE_MODEL must') ? message : '无法初始化观察服务，请检查数据目录权限与配置。');
+      : message.startsWith('PAPER_AUTO_EXECUTION must') || message.startsWith('PORT must') || message.startsWith('SCAN_INTERVAL_SECONDS must') || message.startsWith('AI_PROVIDER must') || message.startsWith('DASHSCOPE_MODEL must') ? message : '无法初始化观察服务，请检查数据目录权限与配置。');
     process.exitCode = 1;
   }
 }

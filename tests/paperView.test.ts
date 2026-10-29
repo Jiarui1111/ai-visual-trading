@@ -31,3 +31,19 @@ test('nested paper responses reject forged cost, quantity, pool identity and exe
  assert.equal(isObservationSnapshot({...snapshot,paperAccount:{...paperAccount,cashMicros:-1}}),false);
  assert.equal(isObservationSnapshot({...snapshot,paperAccount:{...paperAccount,position:{tokenId:'solana:Other'}}}),false);
 });
+
+test('paper account displays net valuation, realized profit and filled intent without stale profit claims',async()=>{
+ const {ObservationStore}=await import('../src/server/storage/observationStore.ts');
+ const store=new ObservationStore(':memory:');try{
+  const {run,quote}=await paperEntryFixture();const plan=store.paper.savePreview(run,quote,reviewNow),fill=store.paper.fill(plan.id,reviewNow);
+  store.paper.exits.assess(quote,reviewNow);
+  const current=paperAccountMarkup(store.paper.snapshot(),false,reviewNow);
+  assert.match(current,/未实现净盈亏/);assert.match(current,/预计净退出价值/);assert.doesNotMatch(current,/估值不可用/);
+  const stale=paperAccountMarkup(store.paper.snapshot(),false,reviewNow+60001);assert.match(stale,/估值不可用/);assert.doesNotMatch(stale,/预计净退出价值/);
+  const filled=paperEntryMarkup({status:'filled',reason:'已模拟成交',plan,fill});assert.match(filled,/已模拟成交/);assert.doesNotMatch(filled,/未成交/);
+  store.paper.exits.sell(fill.id,{...quote,pricePicoUsd:'3000000000000'},reviewNow);
+  const sold=paperAccountMarkup(store.paper.snapshot(),false,reviewNow);assert.match(sold,/已实现净盈亏/);assert.match(sold,/止盈/);
+  const {paperOrdersMarkup}=await import('../src/client/observation/paper.ts');assert.match(paperOrdersMarkup(store.paper.snapshot(),false),/模拟卖出/);assert.match(paperOrdersMarkup(store.paper.snapshot(),false),/止盈/);
+  assert.doesNotMatch(paperOrdersMarkup(store.paper.snapshot(),true),/模拟卖出/);
+ }finally{store.close();}
+});

@@ -1,0 +1,24 @@
+import type { PaperExitAssessment, PaperPosition, PaperQuote } from '../../shared/paperTrading.ts';
+import { PAPER_ENTRY_POLICY as entry, PAPER_EXIT_POLICY as policy } from '../../shared/paperPolicy.ts';
+import { isPaperQuote } from '../../shared/paperTradingValidation.ts';
+import { PaperTradingError } from './policy.ts';
+import { ceilDivide, safeInteger } from './decimal.ts';
+
+export function evaluateExit(position: PaperPosition, quote: PaperQuote, poolAddress: string, now: number): PaperExitAssessment {
+  if (!isPaperQuote(quote)) throw new PaperTradingError('paper_invalid_quote');
+  if (quote.tokenId !== position.tokenId || quote.poolAddress !== poolAddress) throw new PaperTradingError('paper_quote_identity');
+  const fetched=Date.parse(quote.fetchedAt),opened=Date.parse(position.openedAt);
+  if (!Number.isFinite(now) || !Number.isFinite(opened) || opened>now || fetched<opened || fetched>now || now-fetched>entry.quoteAgeMs) throw new PaperTradingError('paper_quote_stale');
+  if (!/^[1-9]\d{0,79}$/.test(position.quantityAtoms) || !Number.isSafeInteger(position.costMicros) || position.costMicros<=0) throw new PaperTradingError('paper_invalid_position');
+  const execution=BigInt(quote.pricePicoUsd)*BigInt(10000-entry.slippageBps)/10000n;
+  const gross=BigInt(position.quantityAtoms)*execution/10n**24n;
+  if (execution<=0n || gross<=0n) throw new PaperTradingError('paper_exit_too_small');
+  const fee=ceilDivide(gross*BigInt(entry.feeBps),10000n),credit=gross-fee,cost=BigInt(position.costMicros);
+  if (credit<=0n) throw new PaperTradingError('paper_exit_too_small');
+  if (gross*10000n>BigInt(quote.liquidityMicros)*BigInt(entry.liquidityBudgetBps)) throw new PaperTradingError('paper_exit_liquidity');
+  const reason=credit*10000n<=cost*BigInt(10000-policy.stopLossBps) ? 'stop_loss'
+    : credit*10000n>=cost*BigInt(10000+policy.takeProfitBps) ? 'take_profit'
+    : now-opened>=policy.maximumHoldMs ? 'max_hold' : 'hold';
+  return {policyVersion:policy.version,positionId:position.id,tokenId:position.tokenId,checkedAt:new Date(now).toISOString(),quote:structuredClone(quote),
+    quantityAtoms:position.quantityAtoms,executionPricePicoUsd:String(execution),notionalMicros:safeInteger(gross),feeMicros:safeInteger(fee),creditMicros:safeInteger(credit),costMicros:position.costMicros,pnlMicros:safeInteger(credit)-position.costMicros,reason};
+}

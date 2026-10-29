@@ -6,7 +6,7 @@ import { element, escapeHtml } from '../render/html.ts';
 import { renderOfficeRoles } from '../render/roles.ts';
 import { observationRoleState, selectObservedCandidate } from './view.ts';
 import { gmgnEvidenceMarkup } from './evidence.ts';
-import { paperAccountMarkup, paperEntryMarkup } from './paper.ts';
+import { paperAccountMarkup, paperEntryMarkup, paperOrdersMarkup, paperRiskRoleState } from './paper.ts';
 import { sourceCards, sourceLabels } from './sources.ts';
 
 const statusLabels = { running: '扫描中', completed: '扫描完成', partial: '部分完成', failed: '扫描失败', interrupted: '已中断' };
@@ -63,12 +63,13 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
   element('screenPrice').textContent = selected?.token.priceUsd != null ? `$${metric(selected.token.priceUsd)}` : '—';
   element('screenStatus').textContent = '采集快照 · 尚未采集 K 线';
   element('marketChart').innerHTML = selected ? `<div class="market-snapshot">${[['LIQUIDITY', selected.token.liquidityUsd], [run?.feed === 'trending-1h' ? 'VOLUME 1H' : 'VOLUME 24H', run?.feed === 'trending-1h' ? selected.token.volume1hUsd ?? null : selected.token.volume24hUsd], ['MARKET CAP', selected.token.marketCapUsd]].map(([label, value]) => `<div><small>${label}</small><strong>${escapeHtml(metric(value as number | null))}</strong></div>`).join('')}<p>${escapeHtml(selected.token.source)} · 榜单指标快照，取证记录见候选详情</p></div>` : '<div class="empty-copy">等待真实市场采集记录</div>';
-  renderOfficeRoles((role) => observationRoleState(run, role), selection.role);
+  const roleState=(role:RoleId)=>role==='RISK'&&!selection.runId ? paperRiskRoleState(snapshot.paperAccount)??observationRoleState(run,role) : observationRoleState(run,role);
+  renderOfficeRoles(roleState, selection.role);
 
   const alert = element('observationAlert');
   alert.hidden = false;
   alert.textContent = run?.error ? `${run.error.code} · ${run.error.message}`
-    : `每 ${snapshot.intervalSeconds / 60} 分钟读取 1h 热门榜；AI 模型凭证${snapshot.judgeConfigured ? '已配置' : '未配置'}。${run?.status === 'partial' ? '部分来源或判断未完成。' : ''}市场与平台风险 AI 审查后可生成拟交易意向；社交内容未核验，当前不执行订单。`;
+    : `每 ${snapshot.intervalSeconds / 60} 分钟读取 1h 热门榜；AI 模型凭证${snapshot.judgeConfigured ? '已配置' : '未配置'}。${run?.status === 'partial' ? '部分来源或判断未完成。' : ''}市场与平台风险 AI 审查后可生成拟交易意向；社交内容未核验。${snapshot.paperAccount?.autoExecution?'自动模拟成交已开启，使用虚拟资金。':'自动模拟成交关闭，仅生成仓位计划。'}`;
   alert.classList.toggle('error', Boolean(run?.error));
   element('observationMeta').textContent = run ? `${displayTime(run.startedAt)} · ${run.ruleVersion}` : '等待首次后台扫描';
   element('observationStats').innerHTML = [
@@ -82,7 +83,7 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
 
   if (selection.role) {
     const role = roles.find((role) => role.id === selection.role)!;
-    const state = observationRoleState(run, role.id);
+    const state = roleState(role.id);
     element('selectedRoleName').textContent = `${role.id} · ${role.name}`;
     const rows: [string, string][] = [['职责', role.description], ['状态', state.label], ['最近动作', state.title]];
     if (state.event) rows.push(['时间', displayTime(state.event.time)], ['记录', state.event.description]);
@@ -98,9 +99,9 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
   element('eventTitle').textContent = last?.title ?? '等待后台记录';
   element('eventDescription').textContent = run?.decision.reason ?? '服务启动后会自动扫描，页面每 5 秒读取一次状态。';
   element('activityList').innerHTML = run?.events.slice().reverse().map((event) => `<div class="activity-row"><time title="${escapeHtml(displayTime(event.time))}">${escapeHtml(new Date(event.time).toLocaleTimeString('zh-CN', { hour12: false }))}</time><b>${event.role}</b><span title="${escapeHtml(event.description)}">${escapeHtml(event.title)}</span></div>`).join('') ?? '';
-  const fills = selection.runId ? [] : snapshot.paperAccount?.fills ?? [];
-  element('orderCount').textContent = `${fills.length} 笔`;
-  element('orderList').innerHTML = fills.length ? fills.map(fill => `<div class="order-row"><span>${escapeHtml(fill.createdAt)} · 模拟买入 ${escapeHtml(fill.symbol)}</span><strong>支出 $${(fill.debitMicros / 1e6).toFixed(6)} · 费用 $${(fill.feeMicros / 1e6).toFixed(6)}</strong></div>`).join('') : `<div class="order-empty">${selection.runId ? '历史扫描不展示当前账户成交。' : '尚无模拟成交；自动成交关闭，等待退出监控完成。'}</div>`;
+  const count=selection.runId?0:(snapshot.paperAccount?.fills.length??0)+(snapshot.paperAccount?.sales?.length??0);
+  element('orderCount').textContent = `最近 ${count} 笔`;
+  element('orderList').innerHTML = paperOrdersMarkup(snapshot.paperAccount,Boolean(selection.runId));
 
   const options = '<option value="">最新扫描（自动更新）</option>' + snapshot.runs.map((summary) => `<option value="${escapeHtml(summary.id)}">${escapeHtml(displayTime(summary.startedAt))} · ${statusLabels[summary.status]} · ${summary.candidateCount} 个候选</option>`).join('');
   const select = element('runSelect') as HTMLSelectElement;

@@ -14,3 +14,10 @@ test('shutdown closes the HTTP listener and store even if the last persisted sca
     assert.equal(closed, true);
   } finally { if (server.listening) server.close(); }
 });
+
+test('all workers settle before store closes even when one stop fails',async()=>{
+ const {stopWorkers}=await import('../src/server/lifecycle.ts');let release:()=>void=()=>{};let done=false;
+ const waiting=new Promise<void>(r=>{release=()=>{done=true;r();};});let closed=false;
+ const server=createServer();const shutdown=shutdownObservation(server,{stop:()=>stopWorkers([{stop:async()=>{throw Error('scan_save_failed');}},{stop:()=>waiting}])},{close:()=>{assert.equal(done,true);closed=true;}});
+ await new Promise(r=>setImmediate(r));assert.equal(closed,false);release();await assert.rejects(shutdown,/scan_save_failed/);assert.equal(closed,true);
+});

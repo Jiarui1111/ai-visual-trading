@@ -19,10 +19,27 @@ export interface PaperPosition {
   quantityAtoms: string; executionPricePicoUsd: string; costMicros: number;
 }
 export interface PaperAccountSnapshot {
-  mode: 'paper'; policyVersion: 'paper-entry-v1'; autoExecution: false;
-  executionBlockedReason: 'exit_monitoring_unavailable';
+  mode: 'paper'; policyVersion: 'paper-entry-v1'; autoExecution: boolean;
+  executionBlockedReason: 'exit_monitoring_unavailable' | 'auto_execution_disabled' | 'monitor_not_running' | null;
+  sales?: PaperSale[]; realizedPnlMicros?: number; risk?: PaperRiskState;
   initialCashMicros: number; cashMicros: number; version: number;
   position: PaperPosition | null; fills: PaperFill[];
 }
 export type PaperEntryResult = { status: 'preview'; reason: string; plan: PaperBuyPlan }
+  | { status: 'filled'; reason: string; plan: PaperBuyPlan; fill: PaperFill }
   | { status: 'blocked'; reason: string; code: string };
+
+export type PaperExitReason = 'stop_loss' | 'take_profit' | 'max_hold';
+export interface PaperExitAssessment {
+  policyVersion: 'paper-exit-v1'; positionId: string; tokenId: string; checkedAt: string;
+  quote: PaperQuote; quantityAtoms: string; executionPricePicoUsd: string;
+  notionalMicros: number; feeMicros: number; creditMicros: number; costMicros: number; pnlMicros: number;
+  reason: PaperExitReason | 'hold';
+}
+export interface PaperSale extends Omit<PaperExitAssessment,'reason'> {
+  id: string; symbol: string; reason: PaperExitReason; createdAt: string; cashAfterMicros: number;
+}
+export interface PaperRiskState {
+  status: 'flat' | 'holding' | 'signal' | 'sold' | 'blocked' | 'error';
+  checkedAt: string; code: string | null; assessment?: PaperExitAssessment;
+}

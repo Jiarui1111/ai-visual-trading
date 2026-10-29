@@ -1,3 +1,4 @@
+import type {PaperRiskMonitor} from '../trading/riskMonitor.ts';
 import type { PaperEntryWorkflow } from '../trading/entryWorkflow.ts';
 import type { ChainJudge } from '../judgments/chainJudge.ts';
 import type { CandidatePicker } from '../judgments/candidatePicker.ts';
@@ -16,6 +17,7 @@ import { evaluateBasicCandidate, evaluateCandidate, RULE_VERSION } from './rules
 export class ObservationRunner {
   private store: ObservationStore;
   private paperEntry?: PaperEntryWorkflow;
+  private riskMonitor?:PaperRiskMonitor;
   private logger: Logger;
   private source: MarketSource;
   private evidence?: TokenEvidenceSource;
@@ -31,10 +33,11 @@ export class ObservationRunner {
   private started = false;
   private nextRunAt: string | null = null;
 
-  constructor(options: { paperEntry?: PaperEntryWorkflow; logger?: Logger; store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; chainJudge?: ChainJudge; picker?: CandidatePicker; now?: () => number; intervalMs?: number }) {
+  constructor(options: { riskMonitor?:PaperRiskMonitor; paperEntry?: PaperEntryWorkflow; logger?: Logger; store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; chainJudge?: ChainJudge; picker?: CandidatePicker; now?: () => number; intervalMs?: number }) {
     this.logger = options.logger ?? defaultLogger;
     this.store = options.store;
     this.paperEntry = options.paperEntry;
+    this.riskMonitor=options.riskMonitor;
     this.source = options.source;
     this.evidence = options.evidence;
     this.judge = options.judge;
@@ -44,7 +47,7 @@ export class ObservationRunner {
   }
 
   snapshot(): ObservationSnapshot {
-    return { paperAccount: this.store.paper.snapshot(), mode: 'observation', chain: 'solana', intervalSeconds: this.intervalMs / 1000,
+    return { paperAccount: this.riskMonitor?.accountSnapshot()??this.store.paper.snapshot(), mode: 'observation', chain: 'solana', intervalSeconds: this.intervalMs / 1000,
       nextRunAt: this.nextRunAt, running: this.active !== null, judgeConfigured: this.judge.configured,
       latestRun: this.store.latest(), runs: this.store.list() };
   }
@@ -149,7 +152,7 @@ export class ObservationRunner {
         event('SIZE','running','正在计算模拟仓位','重新读取 GMGN 主池报价，检查现金预算、流动性、费用与滑点。',run.decision.proposal.tokenId);
         run.paperEntry = await this.paperEntry.prepare(run,controller.signal);
         event('SIZE',run.paperEntry.status === 'preview' ? 'completed' : 'blocked',run.paperEntry.status === 'preview' ? '模拟仓位预览已保存' : '模拟仓位计算未完成',run.paperEntry.reason,run.decision.proposal.tokenId);
-        event('FILLS','blocked','自动模拟成交未开启','退出监控尚未完成；当前只保存仓位预览，不扣款、不创建持仓。',run.decision.proposal.tokenId);
+        event('FILLS','blocked','模拟成交尚未执行',this.riskMonitor?.accountSnapshot().autoExecution?'等待本轮扫描完整保存后复核成交条件。':'自动模拟成交关闭；当前只保存仓位预览。',run.decision.proposal.tokenId);
       }
       if (run.status === 'running') run.status = allSourcesReady ? 'completed' : 'partial';
     } catch (error) {
@@ -168,6 +171,19 @@ export class ObservationRunner {
         durationMs: this.now() - Date.parse(run.startedAt), code: run.error?.code,
       });
       try { this.store.save(run); } finally { this.controller = null; }
+    }
+    if(run.status==='completed'&&run.paperEntry?.status==='preview'&&this.riskMonitor) {
+      try {
+        const fill=this.riskMonitor.enter(run,controller.signal);
+        if(fill) {
+          // fill() saved this result in the same transaction as cash and position.
+          run.paperEntry={status:'filled',reason:'已模拟成交，持仓交由 RISK 监控',plan:run.paperEntry.plan,fill};
+          event('FILLS','completed','模拟买入已成交','现金、费用和持仓已在同一事务记录；等待独立 RISK 检查。',fill.tokenId);
+        }
+      }catch(error) {
+        // Never overwrite an already committed fill with a failed/no-trade scan.
+        this.logger.log('error','agent.event',{runId:run.id,role:'FILLS',status:'error',title:'模拟成交或事件保存未完成',description:error instanceof UpstreamError ? error.code : 'paper_fill_failed'});
+      }
     }
     return true;
   }
