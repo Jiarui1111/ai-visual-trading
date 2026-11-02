@@ -1,0 +1,87 @@
+/** Isolated browser regression suite. No .env, user databases or live market requests. */
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtempSync,readFileSync,writeFileSync,existsSync,rmSync,mkdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+import {createApplicationServer} from '../../src/server/index.ts';
+import {AccountApplication} from '../../src/server/identity/application.ts';
+import {IdentityStore} from '../../src/server/identity/store.ts';
+import {readIdentityConfig} from '../../src/server/identity/config.ts';
+import {StrategyStore} from '../../src/server/strategy/store.ts';
+import {StrategyService} from '../../src/server/strategy/service.ts';
+import {createStrategyRuntimeFactory} from '../../src/server/strategy/runtime.ts';
+import {GoogleProvider} from '../../src/server/identity/googleProvider.ts';
+const directory=mkdtempSync(join(tmpdir(),'workspace-browser-suite-'));
+const artifacts=resolve(process.env.WORKSPACE_ARTIFACT_DIRECTORY??join(tmpdir(),'ai-workspace-verification'));mkdirSync(artifacts,{recursive:true});
+let scans=0;let code='';
+const config=readIdentityConfig({GOOGLE_CLIENT_ID:'test.apps.googleusercontent.com',GOOGLE_CLIENT_SECRET:'test-only'},18000);
+const provider=new GoogleProvider(config.google!);
+const account=new AccountApplication(new IdentityStore(':memory:','a'.repeat(64)),config,async c=>{code=c.code;},Date.now,{authorizationUrl:(...args)=>provider.authorizationUrl(...args),exchange:async()=>({subject:'browser-google-identity',email:'google-browser@gmail.com'})});
+const store=new StrategyStore(join(directory,'strategies.sqlite'));
+const strategies=new StrategyService(store,createStrategyRuntimeFactory(directory,{source:{collect:async()=>{scans++;return {tokens:[],reports:[{source:'GMGN',timeframe:'1h',state:'ready',candidateCount:0,completedAt:new Date().toISOString(),errorCode:null}]};}},judge:{configured:false,evaluate:async()=>{throw Error('unused');}},quotes:{collect:async()=>{throw Error('unused');}},intervalMs:60000}));
+const server=createApplicationServer(resolve('dist/public'),undefined,account,strategies);
+const chromePath=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+if(!existsSync(chromePath))throw Error('Set CHROME_PATH to a Chrome/Chromium executable.');
+await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const address=server.address();assert.ok(address&&typeof address!=='string');const origin=`http://127.0.0.1:${address.port}`;config.origin=origin;strategies.run();
+const profile=join(directory,'chrome');const chrome=spawn(chromePath,['--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+let ws:WebSocket|undefined;
+try{
+ for(let i=0;i<100&&!existsSync(join(profile,'DevToolsActivePort'));i++)await delay(100);
+ const port=readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0];
+ const target=await(await fetch(`http://127.0.0.1:${port}/json/new?about:blank`,{method:'PUT'})).json();
+ ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise<void>(r=>ws!.addEventListener('open',()=>r(),{once:true}));
+ let next=0,reads=0,held:string|null=null,failStart=false;const startKeys:string[]=[],pending=new Map<number,{resolve:(v:any)=>void;reject:(e:unknown)=>void}>(),errors:unknown[]=[];
+ const send=(method:string,params:Record<string,unknown>={})=>new Promise<any>((resolve,reject)=>{const id=++next;pending.set(id,{resolve,reject});ws!.send(JSON.stringify({id,method,params}));});
+ ws.addEventListener('message',event=>{
+  const m=JSON.parse(String(event.data));if(m.id){const p=pending.get(m.id);pending.delete(m.id);if(m.error)p?.reject(m.error);else p?.resolve(m.result);}
+  else if(m.method==='Runtime.exceptionThrown')errors.push(m.params);
+  else if(m.method==='Fetch.requestPaused'){
+   const request=m.params.request,id=m.params.requestId,url=new URL(request.url);
+   if(url.pathname==='/api/account/session'&&++reads===2){held=id;return;}
+   if(url.pathname==='/api/strategy/tasks'&&request.method==='POST'){
+    startKeys.push(JSON.parse(request.postData).idempotencyKey);
+    if(failStart){failStart=false;void send('Fetch.fulfillRequest',{requestId:id,responseCode:503,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify({error:'strategy_unavailable'})).toString('base64')});return;}
+   }
+   if(url.origin==='https://accounts.google.com'){
+    void send('Fetch.fulfillRequest',{requestId:id,responseCode:302,responseHeaders:[{name:'Location',value:origin+'/api/account/google/callback?state='+url.searchParams.get('state')+'&code=isolated-code'}]});return;
+   }
+   void send('Fetch.continueRequest',{requestId:id});
+  }
+ });
+ async function evaluate(expression:string){const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;}
+ async function wait(expression:string){for(let i=0;i<120;i++){try{if(await evaluate(expression))return;}catch{}await delay(75);}throw Error('Timeout: '+expression);}
+ async function shot(name:string){await delay(250);const r=await send('Page.captureScreenshot',{format:'png'});writeFileSync(join(artifacts,name+'.png'),Buffer.from(r.data,'base64'));}
+ async function viewport(width:number){await send('Emulation.setDeviceMetricsOverride',{width,height:width<500?844:1100,deviceScaleFactor:1,mobile:width<500});}
+ await send('Runtime.enable');await send('Page.enable');await viewport(1440);
+ await send('Fetch.enable',{patterns:[{urlPattern:origin+'/api/account/session'},{urlPattern:origin+'/api/strategy/tasks'},{urlPattern:'https://accounts.google.com/*'}]});
+ await send('Page.navigate',{url:origin+'/'});for(let i=0;i<100&&!held;i++)await delay(50);assert.ok(held);
+ // Register while the workspace's original anonymous session response remains in flight.
+ await evaluate('document.getElementById("accountRegister").click()');await wait('document.getElementById("accountEmail") && !document.getElementById("accountEmail").disabled');
+ await evaluate(`document.getElementById('accountEmail').value='browser@example.com';document.getElementById('accountEmail').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-form=email]').requestSubmit()`);
+ await wait('document.getElementById("accountCode") && !document.getElementById("accountCode").disabled');assert.ok(code);
+ await evaluate(`document.getElementById('accountCode').value=${JSON.stringify(code)};document.getElementById('accountCode').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-form=verify]').requestSubmit()`);
+ await wait('location.pathname==="/workspace" && document.getElementById("strategyAmount")');
+ const guest={authenticated:false,user:null,delivery:'local',googleConfigured:true,funding:{enabled:false,reason:'network_not_configured',asset:null,network:null,availableUnits:'0',frozenUnits:'0',totalUnits:'0',records:[]}};
+ await send('Fetch.fulfillRequest',{requestId:held,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify(guest)).toString('base64')});await delay(200);
+ assert.ok(await evaluate('Boolean(document.getElementById("strategyAmount"))'),'late guest response replaced authenticated workspace');assert.equal(scans,0);
+ await shot('workspace-ready-desktop');await viewport(390);await shot('workspace-ready-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+ // A failed start must keep the amount and reuse the key on retry.
+ await evaluate(`document.getElementById('strategyAmount').value='250.25';document.getElementById('strategyAmount').dispatchEvent(new Event('input',{bubbles:true}))`);failStart=true;
+ await evaluate('document.getElementById("strategyForm").requestSubmit()');await wait('document.querySelector(".ws-error") && document.getElementById("strategyForm")');
+ assert.equal(await evaluate('document.getElementById("strategyAmount").value'),'250.25','failed start discarded entered capital');
+ await evaluate('document.getElementById("strategyForm").requestSubmit()');await wait('document.getElementById("taskMetrics")?.textContent.includes("250.25")');assert.equal(startKeys.length,2);assert.equal(startKeys[0],startKeys[1]);assert.equal(scans,1);
+ await shot('workspace-office-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));await viewport(1440);await shot('workspace-office-desktop');
+ await evaluate('document.querySelector("#taskOfficeActions [data-stop-task]").click();document.getElementById("confirmStrategyStop").click()');await wait('document.getElementById("taskOfficeStatus")?.textContent.includes("已停止")');
+ await viewport(320);await evaluate('document.querySelectorAll("#mobileNavigation a")[2].click()');await wait('document.querySelector(".history-task")');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+ await evaluate('document.querySelector("[data-account]").click()');await wait('document.querySelector("[data-view=profile]")');await evaluate('document.querySelector("[data-view=profile]").click();document.querySelector("[data-action=logout]").click()');await wait('document.querySelector(".workspace-gate")');assert.equal(await evaluate('document.querySelectorAll(".history-task").length'),0);
+ assert.equal(await evaluate('(async()=> (await fetch("/api/strategy/tasks")).status)()'),401);
+ await evaluate('document.getElementById("accountClose").click()');await send('Page.navigate',{url:origin+'/'});await wait('document.querySelector(".landing-hero")');await viewport(1440);await shot('workspace-landing-desktop');await viewport(390);await shot('workspace-landing-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+ // Independent Google identity registers into a fresh, empty workspace.
+ await evaluate('document.getElementById("accountRegister").click()');await wait('document.querySelector("[data-action=google]") && !document.querySelector("[data-action=google]").disabled');await evaluate('document.querySelector("[data-action=google]").click()');await wait('location.pathname==="/workspace" && document.getElementById("strategyAmount")');assert.equal(await evaluate('document.querySelectorAll(".history-task").length'),0);
+ assert.equal(errors.length,0);console.log('PASS browser: registration/session race/start retry/private office/stop/history/logout/Google identity/320px/390px/desktop. Artifacts: '+artifacts);
+}finally{
+ ws?.close();chrome.kill('SIGTERM');await new Promise<void>(r=>{if(chrome.exitCode!==null)r();else chrome.once('exit',()=>r());});
+ await new Promise<void>(r=>server.close(()=>r()));await strategies.close();store.close();account.close();rmSync(directory,{recursive:true,force:true});
+}

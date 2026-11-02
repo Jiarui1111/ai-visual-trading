@@ -12,7 +12,8 @@
     "start": "node --use-env-proxy --env-file-if-exists=.env dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run typecheck && npm test && npm run build",
+    "test:browser": "npm run build && node --experimental-strip-types tests/browser/workspace.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

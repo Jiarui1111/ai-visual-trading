@@ -1,7 +1,9 @@
+import {handleStrategyRequest} from './api/strategy.ts';
+import {StrategyService} from './strategy/service.ts';
+import {StrategyStore} from './strategy/store.ts';
+import {createStrategyRuntimeFactory} from './strategy/runtime.ts';
 import {handleAccountRequest} from './api/account.ts';
 import {createAccountApplication,type AccountApplication} from './identity/application.ts';
-import {PaperRiskMonitor} from './trading/riskMonitor.ts';
-import { PaperEntryWorkflow } from './trading/entryWorkflow.ts';
 import { GmgnQuoteSource } from './sources/gmgn/quote.ts';
 import { logger } from './logging/logger.ts';
 import { createServer, type Server } from 'node:http';
@@ -11,17 +13,19 @@ import { fileURLToPath } from 'node:url';
 import { handleApiRequest } from './api/scenarios.ts';
 import { handleObservationRequest, type ObservationView } from './api/observation.ts';
 import { readRuntimeConfig } from './config.ts';
-import { ObservationStore } from './storage/observationStore.ts';
 import { GmgnClient } from './sources/gmgn/client.ts';
 import { GmgnEvidenceSource } from './sources/gmgn/evidence.ts';
 import { GmgnTrendingSource } from './sources/gmgn/trending.ts';
 import { TrendingMarketSource } from './sources/trendingMarket.ts';
 import { createJudges } from './judgments/factory.ts';
-import { ObservationRunner } from './observation/runner.ts';
-import { shutdownObservation, stopWorkers } from './lifecycle.ts';
+import { shutdownObservation } from './lifecycle.ts';
 
 const staticFiles: Record<string, { file: string; contentType: string }> = {
   '/': { file: 'index.html', contentType: 'text/html; charset=utf-8' },
+  '/workspace': {file:'index.html',contentType:'text/html; charset=utf-8'},
+  '/office': {file:'index.html',contentType:'text/html; charset=utf-8'},
+  '/history': {file:'index.html',contentType:'text/html; charset=utf-8'},
+  '/workspace.css': {file:'workspace.css',contentType:'text/css; charset=utf-8'},
   '/index.html': { file: 'index.html', contentType: 'text/html; charset=utf-8' },
   '/app.js': { file: 'app.js', contentType: 'text/javascript; charset=utf-8' },
   '/account.css': { file:'account.css',contentType:'text/css; charset=utf-8' },
@@ -35,11 +39,11 @@ const securityHeaders = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
 };
 
-export function createApplicationServer(publicDirectory: string, observation?: ObservationView, account?:AccountApplication): Server {
+export function createApplicationServer(publicDirectory: string, observation?: ObservationView, account?:AccountApplication,strategies?:StrategyService): Server {
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://localhost');
-      const accountResponse=await handleAccountRequest(request,url,account);
+      const accountResponse=await handleStrategyRequest(request,url,account,strategies)??await handleAccountRequest(request,url,account);
       if(accountResponse){
         const headers:Record<string,string|string[]>={...securityHeaders,...Object.fromEntries(accountResponse.headers)};
         const cookies=accountResponse.headers.getSetCookie();if(cookies.length)headers['set-cookie']=cookies;
@@ -80,23 +84,22 @@ if (executedDirectly) {
   try {
     const publicDirectory = join(dirname(fileURLToPath(import.meta.url)), 'public');
     const config = readRuntimeConfig(process.env, resolve(publicDirectory, '../..'));
-    const store = new ObservationStore(config.databasePath);
-    let account:AccountApplication;
-    try{account=createAccountApplication(dirname(config.databasePath),process.env,config.port);}catch(error){store.close();throw error;}
+    const directory=dirname(config.databasePath);
+    const account=createAccountApplication(directory,process.env,config.port);
+    let registry:StrategyStore;
+    try{registry=new StrategyStore(join(directory,'strategies.sqlite'));}catch(error){account.close();throw error;}
     const gmgn = new GmgnClient(config.gmgnKey);
     const source = new TrendingMarketSource([new GmgnTrendingSource(gmgn)]);
     const judges = createJudges(config);
     const quotes=new GmgnQuoteSource(gmgn);
-    const riskMonitor=new PaperRiskMonitor({store:store.paper,quotes,autoExecution:config.paperAutoExecution});
-    const runner = new ObservationRunner({ store, source, evidence: new GmgnEvidenceSource(gmgn),
-      ...judges, riskMonitor, paperEntry: new PaperEntryWorkflow(store.paper, quotes), intervalMs: config.intervalMs });
-    const server = createApplicationServer(publicDirectory, { snapshot: () => runner.snapshot(), getRun: (id) => store.get(id) },account);
+    const strategies=new StrategyService(registry,createStrategyRuntimeFactory(directory,{source,evidence:new GmgnEvidenceSource(gmgn),...judges,quotes,intervalMs:config.intervalMs}));
+    const server=createApplicationServer(publicDirectory,undefined,account,strategies);
     let stopping = false;
     const shutdown = async () => {
       if (stopping) return;
       stopping = true;
       logger.log('info', 'server.stopping');
-      try { await shutdownObservation(server, {stop:()=>stopWorkers([runner,riskMonitor])}, {close:()=>{try{store.close();}finally{account.close();}}}); }
+      try { await shutdownObservation(server, {stop:()=>strategies.close()}, {close:()=>{try{registry.close();}finally{account.close();}}}); }
       catch { console.error('服务已关闭，但观察记录保存失败。请检查数据目录。'); process.exitCode = 1; }
     };
     server.once('error', (error: NodeJS.ErrnoException) => {
@@ -106,10 +109,9 @@ if (executedDirectly) {
     process.once('SIGINT', () => { void shutdown(); });
     process.once('SIGTERM', () => { void shutdown(); });
     server.listen(config.port, '127.0.0.1', () => {
-      console.log(`AI 可视化交易已启动：http://127.0.0.1:${config.port} · 观察模式`);
+      console.log(`AI 可视化交易已启动：http://127.0.0.1:${config.port} · 用户策略工作台`);
       logger.log('info', 'server.started', { port: config.port, intervalSeconds: config.intervalMs / 1000, gmgnConfigured: Boolean(config.gmgnKey.trim()), judgeConfigured: judges.judge.configured, aiProvider: config.aiProvider });
-      riskMonitor.start();
-      runner.start();
+      strategies.run();
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';

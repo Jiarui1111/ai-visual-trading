@@ -55,7 +55,7 @@ export function paperEntryMarkup(result?: PaperEntryResult): string {
   ])}</section>`;
 }
 
-export const exitLabel=(reason:string):string=>({hold:'继续持有',stop_loss:'止损',take_profit:'止盈',max_hold:'最长持仓时间'}[reason]??reason);
+export const exitLabel=(reason:string):string=>({hold:'继续持有',stop_loss:'止损',take_profit:'止盈',max_hold:'最长持仓时间',manual_stop:'用户停止运行'}[reason]??reason);
 const riskLabel=(status:string):string=>({flat:'空仓待命',holding:'持仓监控',signal:'退出条件触发（未卖出）',sold:'已模拟卖出',blocked:'等待检查',error:'检查失败'}[status]??status);
 export function paperOrdersMarkup(account:PaperAccountSnapshot|undefined,historical:boolean):string {
  if(historical)return '<div class="order-empty">历史扫描不展示当前账户成交。</div>';

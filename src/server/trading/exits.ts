@@ -4,7 +4,7 @@ import { isPaperQuote } from '../../shared/paperTradingValidation.ts';
 import { PaperTradingError } from './policy.ts';
 import { ceilDivide, safeInteger } from './decimal.ts';
 
-export function evaluateExit(position: PaperPosition, quote: PaperQuote, poolAddress: string, now: number): PaperExitAssessment {
+export function evaluateExit(position: PaperPosition, quote: PaperQuote, poolAddress: string, now: number, manualStop=false): PaperExitAssessment {
   if (!isPaperQuote(quote)) throw new PaperTradingError('paper_invalid_quote');
   if (quote.tokenId !== position.tokenId || quote.poolAddress !== poolAddress) throw new PaperTradingError('paper_quote_identity');
   const fetched=Date.parse(quote.fetchedAt),opened=Date.parse(position.openedAt);
@@ -16,7 +16,7 @@ export function evaluateExit(position: PaperPosition, quote: PaperQuote, poolAdd
   const fee=ceilDivide(gross*BigInt(entry.feeBps),10000n),credit=gross-fee,cost=BigInt(position.costMicros);
   if (credit<=0n) throw new PaperTradingError('paper_exit_too_small');
   if (gross*10000n>BigInt(quote.liquidityMicros)*BigInt(entry.liquidityBudgetBps)) throw new PaperTradingError('paper_exit_liquidity');
-  const reason=credit*10000n<=cost*BigInt(10000-policy.stopLossBps) ? 'stop_loss'
+  const reason=manualStop ? 'manual_stop' : credit*10000n<=cost*BigInt(10000-policy.stopLossBps) ? 'stop_loss'
     : credit*10000n>=cost*BigInt(10000+policy.takeProfitBps) ? 'take_profit'
     : now-opened>=policy.maximumHoldMs ? 'max_hold' : 'hold';
   return {policyVersion:policy.version,positionId:position.id,tokenId:position.tokenId,checkedAt:new Date(now).toISOString(),quote:structuredClone(quote),

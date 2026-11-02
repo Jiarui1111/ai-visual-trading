@@ -11,7 +11,7 @@ export class ObservationStore {
   private owner = randomUUID();
   private closed = false;
 
-  constructor(path: string) {
+  constructor(path: string, initialCashMicros?:number) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(path);
     try {
@@ -31,7 +31,7 @@ export class ObservationStore {
         this.db.prepare('INSERT OR REPLACE INTO runtime_lock(id,pid,owner) VALUES(1,?,?)').run(process.pid, this.owner);
         this.db.exec('COMMIT');
       } catch (error) { this.db.exec('ROLLBACK'); throw error; }
-      this.paper = new PaperAccountStore(this.db);
+      this.paper = new PaperAccountStore(this.db,initialCashMicros);
       for (const row of this.db.prepare("SELECT payload FROM observation_runs WHERE status='running'").all()) {
         const run = JSON.parse(String(row.payload)) as ObservationRun;
         run.status = 'interrupted';

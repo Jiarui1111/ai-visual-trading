@@ -1,73 +1,66 @@
 # AI 可视化交易
 
-可以观看后台任务的 AI 交易办公室。默认进入**观察模式**：后台只读取 **GMGN Solana 1h 热门榜**，取成交量排序前 20 项；对基础初筛后的最多 3 个候选补取详情、安全及池信息，保存证据和筛选结果。CHIEF 形成意向后，SIZE 读取新报价计算仓位和费用，并保存未成交计划；页面展示独立持久化模拟账户，独立 RISK 每 30 秒监控持仓并支持止损、止盈和超时模拟卖出；自动模拟成交默认关闭，可显式启用。示例回放通过独立入口查看，其中代币、成交及收益均为虚构数据。
-
-当前已完成 GMGN 单来源、共用请求队列、两阶段筛选、SQLite 持久化、只读 API 与页面证据展示。支持百炼千问与 Jev 的市场判断、平台风险判断和 CHIEF 单币选择；配置模型凭证后可生成拟交易意向或明确不交易。当前不计算订单金额、不下单、不产生收益；平台风险判断不等于独立链上审计。旧三来源记录仍可读取，后台不再请求 OKX、GeckoTerminal。
+注册、设置模拟本金、启动你的 AI 团队。系统通过 GMGN 读取 Solana 1h 热门代币，由多个角色完成采集、规则初筛、AI 分析、仓位计算与模拟买卖，并将真实任务状态呈现在交易办公室。
 
 ## 本地运行
 
-需要 Node.js 24.5.0 或更高版本。在本目录执行：
+需要 Node.js 24.5.0 或更高版本。
 
 ```bash
 npm ci
 npm run dev
 ```
 
-打开 `http://127.0.0.1:8000/` 查看观察模式，打开 `http://127.0.0.1:8000/?mode=replay` 查看示例回放。修改源码后，在运行服务的终端按 `Ctrl+C`，再执行 `npm run dev`。
+打开 `http://127.0.0.1:8000`。修改代码后，在原服务终端按 `Ctrl+C`，重新执行 `npm run dev`。
 
-服务启动即扫描一轮，之后默认每轮结束后等待 15 分钟再扫描。关闭网页不会停止后台；退出 Node 进程或电脑休眠会影响运行。详情及配置见 [观察模式运行说明](docs/观察模式运行说明.md)。
+- 未登录：产品介绍首页与注册／登录入口。
+- 登录后：在工作台设置独立模拟金额，点击开始才启动 Agent。
+- 运行中：查看自己的办公室、持仓、决策、成交与净值。
+- 停止：禁止新买入，保留持仓退出流程；完成后可开始下一次运行。
 
-需要配置时将 `.env.example` 复制为 `.env`（已有文件请勿覆盖），填写 `GMGN_API_KEY`。百炼使用 `AI_PROVIDER=bailian`、`DASHSCOPE_API_KEY`、`DASHSCOPE_MODEL=qwen3.5-flash`；Jev 使用 `AI_PROVIDER=jev`、`TYPESAFE_API_KEY`。不自动重试或切换供应商，实际凭证不上传 Git。
+首次注册验证成功后直接进入工作台；已有账号选择登录，登录不会自动创建新用户。每位用户的任务、模拟本金和成交记录相互隔离。当前使用模拟 USD，不会真实下单；真实充值和提现尚未开放。
 
-千问关闭思考并返回 JSON，页面展示每次输入、输出与总 Token 用量。分数标记为模型估计，采用独立实验策略 `observation-qwen-v1`，不是已校准概率或胜率。旧 Jev 记录不改写。真实联调的结果和限制见运行说明。
+## 配置
+
+将 `.env.example` 复制为 `.env`（已有文件不要覆盖），设置 GMGN 与模型凭证。Google 登录同时需要 `GOOGLE_CLIENT_ID` 与 `GOOGLE_CLIENT_SECRET`，回调地址为 `APP_ORIGIN/api/account/google/callback`。本机默认使用 `http://127.0.0.1:8000`。
+
+百炼配置 `AI_PROVIDER=bailian`、`DASHSCOPE_API_KEY`、`DASHSCOPE_MODEL=qwen3.5-flash`；Jev 配置 `AI_PROVIDER=jev`、`TYPESAFE_API_KEY`。不自动切换模型供应商。实际凭证和本地数据不上传 Git。
+
+用户点击开始即授权该任务的模拟买卖。旧 `PAPER_AUTO_EXECUTION` 标记不控制新版用户策略。扫描间隔仍由 `SCAN_INTERVAL_SECONDS` 设置；关闭网页或退出登录不停止任务。
+
+详细参数、数据文件与运行规则见[用户策略工作台运行说明](docs/用户策略工作台运行说明.md)，Google 与邮箱配置见[账户面板运行说明](docs/账户面板运行说明.md)。
 
 ## 代码结构
 
 ```text
-src/
-  shared/             观察记录、响应校验、角色和回放账户计算
-  server/
-    api/              只读观察记录与回放数据接口
-    sources/          GMGN 热门榜、详情/安全/池适配与共用请求队列
-    judgments/        百炼与 Jev 客户端、三组审查、提示词及答案校验
-    observation/      版本化阈值、两阶段筛选、取证与周期扫描
-    storage/          SQLite 运行记录与进程占用保护
-    scenarios/        独立的示例回放数据
-    config.ts         环境配置与范围校验
-    lifecycle.ts      停止扫描、关闭服务及数据库
-    index.ts          HTTP 服务、静态资源与启动入口
-  client/
-    observation/      观察页面、历史选择、轮询及详情
-    data/             回放数据读取
-    render/           共用工位组件及回放渲染
-    replay.ts         示例回放状态与交互
-    main.ts           模式入口
-    styles.css        页面样式
-scripts/build.ts      前后端构建
-tests/                数据源、规则、判断、存储、调度与接口测试
-data/office.sqlite    本机运行记录，不上传 Git
+src/shared/                 身份、策略任务、市场与模拟交易契约和校验
+src/server/
+  identity/                 邮箱、Google OAuth、站内会话
+  strategy/                 用户任务注册、调度、独立运行与恢复
+  api/                      鉴权、归属检查、任务及账户接口
+  sources/                  GMGN 只读适配、报价与共用请求队列
+  judgments/                百炼/Jev 判断、问题集和结果校验
+  observation/              策略扫描、取证、规则与 Agent 工作流
+  trading/                  仓位计算、模拟执行与风险监控
+  storage/                  扫描、模拟账户、成交及风险持久化
+src/client/
+  landing/                  公开产品首页与静态办公室预览
+  workspace/                登录后的金额设置、任务、办公室和历史
+  account/                  注册、登录、资产抽屉与会话
+  observation/              真实扫描、角色、证据及持仓渲染
+  render/                   共用场景与角色组件
+scripts/build.ts            TypeScript 前后端构建
+tests/                      策略、身份、数据源、交易与 HTTP 测试
+tests/browser/              隔离 Chrome 端到端回归
 ```
 
-运行 `npm run check` 可完成类型检查、测试和构建。构建结果位于 `dist/`，源代码均为 TypeScript。后续目标见 [产品方案](docs/AI可视化交易-产品方案.md)，参考产品的流程与下一阶段验收见 [参考产品对齐方案](docs/参考产品对齐方案.md)。
-
-
-## 开启自动模拟交易
-
-默认只生成计划。需要运行完整模拟买卖闭环时，在项目目录执行：
+## 验证
 
 ```bash
-PAPER_AUTO_EXECUTION=true npm run dev
+npm run check
+npm run test:browser
 ```
 
-同一数据目录只运行一个服务。已有服务先在其终端 `Ctrl+C` 停止，再启动上面的命令；仅本次进程启用，不修改 `.env`。关闭开关后不会自动买入或卖出，已有持仓继续监测和估值。系统只用模拟资金，无真实下单能力。
+`check` 包含类型检查、自动测试和构建。浏览器测试使用临时服务和账户，需 Chrome；非 macOS 通过 `CHROME_PATH` 设置路径。真实行情、模型额度与 Google 账号授权不包含在隔离测试中。
 
-退出参数：净亏损 10% 止损、净盈利 20% 止盈、持仓 60 分钟退出，卖出手续费 0.3%、滑点 0.5%。行情失效或流动性不足时阻断，触发退出条件不保证能够成交。详情见[运行说明](docs/观察模式运行说明.md)。
-
-
-## 用户资金系统设计
-
-新增[用户充值提现系统设计](docs/用户充值提现系统-产品设计.md)，包含手机与电脑页面、平台托管地址、充值入账、提现审核及账本。当前仅为设计，币种与网络待定；尚未开放真实收付款，与 AI 模拟账户分开。
-
-## 右侧账户面板
-
-右上角分别提供“登录”和“注册”，支持 Google 授权或邮箱验证码，验证后进入资产面板；手机使用全宽面板。Google 需要配置 `GOOGLE_CLIENT_ID` 和 `GOOGLE_CLIENT_SECRET`，回调为 `APP_ORIGIN/api/account/google/callback`。本机邮箱验证码默认显示在服务终端，正式邮箱发送需配置邮件服务。币种、网络和钱包未确定前，真实收付款保持关闭，不生成收款地址。使用与配置见[账户面板运行说明](docs/账户面板运行说明.md)。
+设计见[产品方案](docs/AI可视化交易-产品方案.md)、[用户工作台设计](docs/superpowers/specs/2026-11-02-user-strategy-workspace-design.md)和[充值提现设计](docs/用户充值提现系统-产品设计.md)。

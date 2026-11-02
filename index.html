@@ -1,31 +1,12 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#090a13" />
-  <title>AI 可视化交易 · 交易办公室</title>
-  <link rel="stylesheet" href="./styles.css" />
-  <link rel="stylesheet" href="./account.css" />
-</head>
-<body>
-  <div class="page-glow" aria-hidden="true"></div>
-  <main class="shell">
-    <header class="masthead">
-      <div class="brand-wrap">
-        <div class="brand-mark" aria-hidden="true"><span>◕</span></div>
-        <div>
-          <p class="eyebrow">AUTONOMOUS TRADING DESK <span class="tiny-star">✦</span> VISUAL LAB</p>
-          <h1>AI 可视化交易<span class="title-plus"> / THE OFFICE</span></h1>
-        </div>
-      </div>
-      <div class="header-right">
-        <div class="account-entry-actions"><button id="accountOpen" class="account-trigger" type="button" aria-haspopup="dialog" aria-controls="accountDialog" aria-expanded="false">登录</button><button id="accountRegister" class="account-trigger account-register-trigger" type="button" aria-haspopup="dialog" aria-controls="accountDialog" aria-expanded="false">注册</button></div>
-        <div class="mode-pill"><span class="dot"></span> <span id="modeLabel">观察模式</span></div>
-        <div class="clock-box"><small id="clockLabel">LAST SCAN</small><strong id="clock">—</strong></div>
-      </div>
-    </header>
-
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="theme-color" content="#0b0d14"/><title>AI 可视化交易 · 你的策略工作台</title><link rel="stylesheet" href="/styles.css"/><link rel="stylesheet" href="/account.css"/><link rel="stylesheet" href="/workspace.css"/></head>
+<body class="product-page">
+<header class="product-header"><a class="product-brand" href="/" data-navigate="/"><span class="product-mark">✦</span><span>AI 可视化交易<small>YOUR TRADING OFFICE</small></span></a><nav id="desktopNavigation" aria-label="主导航"><a href="/#how-it-works">产品介绍</a></nav><div class="account-entry-actions"><button id="accountOpen" class="account-trigger" type="button" aria-haspopup="dialog" aria-controls="accountDialog" aria-expanded="false">登录</button><button id="accountRegister" class="account-trigger account-register-trigger" type="button" aria-haspopup="dialog" aria-controls="accountDialog" aria-expanded="false">注册</button></div></header>
+<main id="productApp" class="product-main"><div class="app-loading" role="status">正在准备你的工作空间…</div></main>
+<footer class="product-footer"><span>✦ AI 可视化交易</span><span>策略有迹可循 · 当前使用模拟资金</span><span>BUILT FOR CLARITY</span></footer>
+<nav id="mobileNavigation" class="mobile-navigation" aria-label="手机导航" hidden></nav>
+<template id="officeTemplate"><div class="private-office"><div class="office-mini-header"><span id="modeLabel">模拟交易</span><div><small id="clockLabel">最近扫描</small> <strong id="clock">—</strong></div></div>
     <section class="topline" aria-label="账户概要">
       <span id="deskStatus">正在连接后台</span>
       <span><span id="topValueLabel">候选数量</span> <strong id="topEquity">—</strong></span>
@@ -33,7 +14,6 @@
       <span><span id="topProgressLabel">下次扫描</span> <strong id="topProgress">—</strong></span>
     </section>
 
-    <nav class="mode-navigation" aria-label="运行模式"><a href="/">观察模式</a><a href="/?mode=replay">示例数据回放</a></nav>
     <section class="observation-controls" id="observationControls" aria-label="扫描记录选择">
       <label for="runSelect">扫描记录</label><select id="runSelect"><option value="">最新扫描</option></select>
       <button type="button" id="refreshObservation">刷新记录</button><span id="syncStatus" role="status">正在读取后台记录…</span>
@@ -111,12 +91,11 @@
       </section>
     </div>
 
-    <footer class="footer"><span>AI 可视化交易 / TRADING OFFICE</span><span id="modeDescription">观察模式 · 读取公开市场数据，尚未执行模拟或真实交易</span></footer>
-  </main>
-  <script type="module" src="./app.js"></script>
+<footer class="footer"><span>你的策略，独立运行</span><span id="modeDescription">模拟交易 · 不使用真实资金</span></footer></div></template>
   <dialog id="accountDialog" class="account-drawer" aria-labelledby="accountTitle">
     <header class="account-drawer-header"><button id="accountBack" class="account-back" type="button" aria-label="返回资产总览" hidden>‹</button><h2 id="accountTitle" tabindex="-1">登录账户</h2><button id="accountClose" class="account-close" type="button" aria-label="关闭账户面板">×</button></header>
     <div id="accountContent" class="account-drawer-content"></div>
   </dialog>
-</body>
-</html>
+<dialog id="strategyStopDialog" class="strategy-stop-dialog" aria-labelledby="strategyStopTitle"><h2 id="strategyStopTitle">停止这次运行？</h2><p>停止后不再寻找新机会或买入。已有持仓会继续尝试按有效报价退出，完成退出后才显示已停止。</p><div><button id="cancelStrategyStop" class="ws-secondary" type="button">继续运行</button><button id="confirmStrategyStop" class="ws-danger" type="button">确认停止</button></div></dialog>
+<script type="module" src="/app.js"></script>
+</body></html>

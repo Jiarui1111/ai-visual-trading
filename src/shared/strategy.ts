@@ -1,0 +1,22 @@
+import {AccountError} from './account.ts';
+import type {ObservationSnapshot} from './observation.ts';
+import type {PaperAccountSnapshot} from './paperTrading.ts';
+import {PAPER_ENTRY_POLICY} from './paperPolicy.ts';
+export const STRATEGY_LIMITS=Object.freeze({minimum:'1',maximum:'1000000',defaultAmount:'1000'});
+export type StrategyState='starting'|'running'|'blocked'|'stopping'|'stopped'|'failed';
+export interface StrategyTask {id:string;ownerId:string;amountMicros:number;state:StrategyState;createdAt:string;finishedAt:string|null;error:string|null;}
+export interface EquitySample {time:string;equityMicros:number;}
+export interface StrategyDetail {task:StrategyTask;snapshot:ObservationSnapshot;equity:EquitySample[];}
+export const activeStrategy=(task:StrategyTask)=>!['stopped','failed'].includes(task.state);
+export function parseStrategyAmount(value:unknown):number {
+ if(typeof value!=='string'||!/^(?:0|[1-9]\d{0,6})(?:\.\d{1,2})?$/.test(value))throw new AccountError('invalid_strategy_amount');
+ const [whole,decimal='']=value.split('.');const micros=Number(BigInt(whole)*1000000n+BigInt(decimal.padEnd(2,'0'))*10000n);
+ if(micros<1000000||micros>1000000000000)throw new AccountError('invalid_strategy_amount');return micros;
+}
+export function accountEquity(account:PaperAccountSnapshot,now=Date.now()):number|null {
+ if(!account.position)return account.cashMicros;
+ const risk=account.risk,a=risk?.assessment;
+ if(!a||a.positionId!==account.position.id||!['holding','signal'].includes(risk!.status))return null;
+ const age=now-Date.parse(a.quote.fetchedAt);if(age<0||age>PAPER_ENTRY_POLICY.quoteAgeMs)return null;
+ return account.cashMicros+a.creditMicros;
+}

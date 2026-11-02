@@ -13,9 +13,11 @@ const back=document.getElementById('accountBack') as HTMLButtonElement;
 const state=emptyAccountState();
 const sessionLoader=new AccountSessionLoader(getAccountSession);
 const titles:Record<AccountView,string>={overview:'我的资产',deposit:'充值',withdraw:'提现',records:'资金记录',profile:'我的账户'};
+let publishedSession:typeof state.session=null;
 let countdown:ReturnType<typeof setInterval>|null=null;
 function updateCountdown(){const expiry=document.getElementById('codeExpiry');if(expiry&&state.codeExpiresAt&&Date.now()>=Date.parse(state.codeExpiresAt))expiry.textContent='验证码已过期，请重新发送。';const button=document.getElementById('resendCode') as HTMLButtonElement|null;if(!button)return;const seconds=Math.max(0,Math.ceil((state.resendAt-Date.now())/1000));button.disabled=state.busy||seconds>0;button.textContent=seconds?`${seconds} 秒后重新发送`:'重新发送验证码';}
 function render(focusId?:string){
+ if(state.session&&state.session!==publishedSession){publishedSession=state.session;window.dispatchEvent(new CustomEvent('account:session',{detail:state.session}));}
  const active=document.activeElement as HTMLElement|null;
  const oldId=active&&content.contains(active)?active.id:'';
  const start=active instanceof HTMLInputElement?active.selectionStart:null;
@@ -54,8 +56,11 @@ function setAuthMode(mode:AuthenticationPurpose){state.authMode=mode;state.chall
 function open(mode:AuthenticationPurpose,button:HTMLButtonElement,feedback?:GoogleReturn){
  if(state.busy||dialog.open)return;
  if(state.authMode!==mode)setAuthMode(mode);
- activeTrigger=button;dialog.showModal();button.setAttribute('aria-expanded','true');document.body.classList.add('account-dialog-open');countdown=setInterval(updateCountdown,1000);void refresh().then(()=>{if(feedback){state.notice=feedback.notice;if(feedback.error)state.error=feedback.error;render();}});
+ activeTrigger=button;dialog.showModal();button.setAttribute('aria-expanded','true');document.body.classList.add('account-dialog-open');countdown=setInterval(updateCountdown,1000);void refresh().then(()=>{if(feedback){state.notice=feedback.notice;if(feedback.error)state.error=feedback.error;render();if(feedback.notice&&state.session?.authenticated)window.dispatchEvent(new Event('account:authenticated'));}});
 }
+window.addEventListener('account:open',event=>{const mode=(event as CustomEvent).detail;if(mode==='login'||mode==='register')open(mode,mode==='register'?registerTrigger:trigger);});
+window.addEventListener('account:assets',()=>open('login',trigger));
+window.addEventListener('account:refresh',()=>{void refresh();});
 trigger.addEventListener('click',()=>open('login',trigger));registerTrigger.addEventListener('click',()=>open('register',registerTrigger));
 function close(){dialog.close();}
 document.getElementById('accountClose')!.addEventListener('click',close);
@@ -66,7 +71,7 @@ content.addEventListener('input',event=>{const input=event.target as HTMLInputEl
 content.addEventListener('submit',event=>{
  event.preventDefault();const form=event.target as HTMLFormElement;
  if(form.dataset.form==='email')void action(sendCode);
- if(form.dataset.form==='verify')void action(async()=>{await verifyAccountCode(state.challengeId,state.email,state.code,state.authMode);state.session=await getAccountSession();state.code='';state.challengeId='';state.codeExpiresAt='';state.view='overview';});
+ if(form.dataset.form==='verify')void action(async()=>{await verifyAccountCode(state.challengeId,state.email,state.code,state.authMode);state.session=await getAccountSession();state.code='';state.challengeId='';state.codeExpiresAt='';state.view='overview';render();window.dispatchEvent(new Event('account:authenticated'));});
 });
 content.addEventListener('click',event=>{
  const button=(event.target as Element).closest<HTMLButtonElement>('button');if(!button||button.disabled||state.busy)return;

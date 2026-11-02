@@ -9,7 +9,8 @@ interface SavedPreview { plan: PaperBuyPlan; run: ObservationRun; quote: PaperQu
 export class PaperAccountStore {
   private db: DatabaseSync;
   readonly exits:PaperExitStore;
-  constructor(db: DatabaseSync) {
+  constructor(db: DatabaseSync, initialCashMicros:number=PAPER_POLICY.initialCashMicros) {
+    if(!Number.isSafeInteger(initialCashMicros)||initialCashMicros<=0)throw new PaperTradingError('paper_invalid_initial_cash');
     this.db = db;
     db.exec(`CREATE TABLE IF NOT EXISTS paper_accounts (
       id INTEGER PRIMARY KEY CHECK(id=1), initial_cash_micros INTEGER NOT NULL CHECK(initial_cash_micros>=0),
@@ -23,7 +24,7 @@ export class PaperAccountStore {
         balance_after_micros INTEGER NOT NULL CHECK(balance_after_micros>=0), order_id TEXT UNIQUE);`);
     this.transaction(() => {
       if (!db.prepare('SELECT id FROM paper_accounts WHERE id=1').get()) {
-        const cash = PAPER_POLICY.initialCashMicros;
+        const cash = initialCashMicros;
         db.prepare('INSERT INTO paper_accounts(id,initial_cash_micros,cash_micros,version) VALUES(1,?,?,0)').run(cash,cash);
         db.prepare("INSERT INTO paper_ledger(id,kind,delta_micros,fee_micros,balance_after_micros,order_id) VALUES('initial-deposit','deposit',?,0,?,NULL)").run(cash,cash);
       }

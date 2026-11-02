@@ -29,7 +29,7 @@ export type PaperEntryResult = { status: 'preview'; reason: string; plan: PaperB
   | { status: 'filled'; reason: string; plan: PaperBuyPlan; fill: PaperFill }
   | { status: 'blocked'; reason: string; code: string };
 
-export type PaperExitReason = 'stop_loss' | 'take_profit' | 'max_hold';
+export type PaperExitReason = 'stop_loss' | 'take_profit' | 'max_hold' | 'manual_stop';
 export interface PaperExitAssessment {
   policyVersion: 'paper-exit-v1'; positionId: string; tokenId: string; checkedAt: string;
   quote: PaperQuote; quantityAtoms: string; executionPricePicoUsd: string;

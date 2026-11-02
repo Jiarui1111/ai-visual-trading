@@ -9,7 +9,7 @@ const date=(v:unknown):v is string=>text(v)&&Number.isFinite(Date.parse(v));
 const ceil=(a:bigint,b:bigint)=>(a+b-1n)/b;
 export function isExitAssessment(v:unknown):v is PaperExitAssessment {
  if(!isRecord(v)||v.policyVersion!==policy.version||!text(v.positionId)||!text(v.tokenId)||!date(v.checkedAt)||!isPaperQuote(v.quote)
-  ||v.tokenId!==v.quote.tokenId||!['hold','stop_loss','take_profit','max_hold'].includes(String(v.reason))
+  ||v.tokenId!==v.quote.tokenId||!['hold','stop_loss','take_profit','max_hold','manual_stop'].includes(String(v.reason))
   ||typeof v.quantityAtoms!=='string'||!/^[1-9]\d{0,79}$/.test(v.quantityAtoms)||typeof v.executionPricePicoUsd!=='string'||!/^[1-9]\d{0,24}$/.test(v.executionPricePicoUsd)
   ||!money(v.notionalMicros)||!money(v.feeMicros)||!money(v.creditMicros)||!money(v.costMicros)||v.costMicros===0||!integer(v.pnlMicros))return false;
  const t=Date.parse(v.checkedAt)-Date.parse(v.quote.fetchedAt);
@@ -21,7 +21,7 @@ export function isExitAssessment(v:unknown):v is PaperExitAssessment {
  return price===BigInt(v.executionPricePicoUsd)&&gross>0n&&gross===BigInt(v.notionalMicros)&&fee===BigInt(v.feeMicros)
   &&credit>0n&&credit===BigInt(v.creditMicros)&&credit-cost===BigInt(v.pnlMicros)
   &&gross*10000n<=BigInt(v.quote.liquidityMicros)*BigInt(entry.liquidityBudgetBps)
-  &&(stop?v.reason==='stop_loss':profit?v.reason==='take_profit':['hold','max_hold'].includes(String(v.reason)));
+  &&(v.reason==='manual_stop'||(stop?v.reason==='stop_loss':profit?v.reason==='take_profit':['hold','max_hold'].includes(String(v.reason))));
 }
 export function isPaperSale(v:unknown):v is PaperSale {
  return isExitAssessment(v)&&isRecord(v)&&v.reason!=='hold'&&v.id===`paper-sell:${v.positionId}`&&text(v.symbol)&&date(v.createdAt)

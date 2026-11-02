@@ -50,18 +50,18 @@ export class PaperExitStore {
   const assessment=prior&&context?.position.id===prior.positionId?prior:undefined;
   this.setRisk({status:'error',checkedAt:new Date(now).toISOString(),code,...(assessment?{assessment}:{})});
  }
- assess(quote:PaperQuote,now:number):PaperExitAssessment {
+ assess(quote:PaperQuote,now:number,manualStop=false):PaperExitAssessment {
   return this.transaction(()=>{
    const ctx=this.context();if(!ctx)throw new PaperTradingError('paper_position_missing');
-   const assessment=evaluateExit(ctx.position,quote,ctx.poolAddress,now);
+   const assessment=evaluateExit(ctx.position,quote,ctx.poolAddress,now,manualStop);
    this.setRisk({status:assessment.reason==='hold'?'holding':'signal',checkedAt:assessment.checkedAt,code:null,assessment});return assessment;
   });
  }
- sell(positionId:string,quote:PaperQuote,now:number):PaperSale {
+ sell(positionId:string,quote:PaperQuote,now:number,manualStop=false):PaperSale {
   return this.transaction(()=>{
    const prior=this.db.prepare('SELECT payload FROM paper_sales WHERE position_id=?').get(positionId);if(prior)return JSON.parse(String(prior.payload)) as PaperSale;
    const ctx=this.context();if(!ctx||ctx.position.id!==positionId)throw new PaperTradingError('paper_position_changed');
-   const a=evaluateExit(ctx.position,quote,ctx.poolAddress,now);if(a.reason==='hold')throw new PaperTradingError('paper_exit_not_triggered');
+   const a=evaluateExit(ctx.position,quote,ctx.poolAddress,now,manualStop);if(a.reason==='hold')throw new PaperTradingError('paper_exit_not_triggered');
    const account=this.db.prepare('SELECT cash_micros,version FROM paper_accounts WHERE id=1').get()!;
    const cash=BigInt(String(account.cash_micros)),ledger=this.db.prepare('SELECT SUM(delta_micros) AS cash FROM paper_ledger').get()!;
    if(cash!==BigInt(String(ledger.cash)))throw new PaperTradingError('paper_ledger_inconsistent');

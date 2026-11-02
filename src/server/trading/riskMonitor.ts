@@ -9,6 +9,7 @@ import {logger as defaultLogger,type Logger} from '../logging/logger.ts';
 
 export class PaperRiskMonitor {
  private store:PaperAccountStore;private quotes:PaperQuoteSource;private enabled:boolean;private now:()=>number;private logger:Logger;
+ private exiting=false;
  private started=false;private stopped=false;private timer:ReturnType<typeof setTimeout>|null=null;
  private active:Promise<boolean>|null=null;private controller:AbortController|null=null;
  constructor(options:{store:PaperAccountStore;quotes:PaperQuoteSource;autoExecution:boolean;now?:()=>number;logger?:Logger}) {
@@ -19,10 +20,11 @@ export class PaperRiskMonitor {
   return {...this.store.snapshot(),autoExecution:this.enabled&&ready,executionBlockedReason:!ready?'monitor_not_running':this.enabled?null:'auto_execution_disabled'};
  }
  enter(run:ObservationRun,signal:AbortSignal):PaperFill|null {
-  if(!this.enabled||!this.started||this.stopped||signal.aborted)return null;
+  if(this.exiting||!this.enabled||!this.started||this.stopped||signal.aborted)return null;
   if(run.status!=='completed'||run.paperEntry?.status!=='preview')throw new PaperTradingError('paper_invalid_proposal');
   return this.store.fill(run.paperEntry.plan.id,this.now());
  }
+ requestExit():void {this.exiting=true;}
  start():void {if(this.started||this.stopped)return;this.started=true;void this.loop();}
  private async loop():Promise<void> {
   try{await this.checkOnce();}catch{this.logger.log('error','agent.event',{role:'RISK',status:'error',title:'持仓检查保存失败',code:'paper_risk_persistence_failed'});}
@@ -49,8 +51,8 @@ export class PaperRiskMonitor {
    if(this.stopped||controller.signal.aborted)return false;
    // A response for a position that changed while fetching cannot value or close its replacement.
    if(this.store.exits.context()?.position.id!==context.position.id)throw new PaperTradingError('paper_position_changed');
-   const assessment=this.store.exits.assess(quote,this.now());
-   if(assessment.reason!=='hold'&&this.enabled){this.store.exits.sell(context.position.id,quote,this.now());}
+   const assessment=this.store.exits.assess(quote,this.now(),this.exiting);
+   if(assessment.reason!=='hold'&&this.enabled){this.store.exits.sell(context.position.id,quote,this.now(),this.exiting);}
    const sold=assessment.reason!=='hold'&&this.enabled;
    this.logger.log('info','agent.event',{role:'RISK',status:'completed',title:sold?'模拟持仓已退出':'持仓检查已完成',description:`${context.token.id} · ${assessment.reason}${!this.enabled?' · 自动成交关闭':''}`,candidateId:context.token.id});
    return true;

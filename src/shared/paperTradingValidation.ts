@@ -51,7 +51,7 @@ function isPosition(v: unknown): v is PaperPosition {
 }
 export function isPaperAccount(v: unknown): v is PaperAccountSnapshot {
   if(!isRecord(v) || v.mode!=='paper' || v.policyVersion!==policy.version || typeof v.autoExecution!=='boolean'
-    || (v.autoExecution ? v.executionBlockedReason!==null : !['exit_monitoring_unavailable','auto_execution_disabled','monitor_not_running'].includes(String(v.executionBlockedReason))) || v.initialCashMicros!==policy.initialCashMicros
+    || (v.autoExecution ? v.executionBlockedReason!==null : !['exit_monitoring_unavailable','auto_execution_disabled','monitor_not_running'].includes(String(v.executionBlockedReason))) || (!money(v.initialCashMicros)||v.initialCashMicros===0)
     || !money(v.cashMicros) || !money(v.version)
     || !Array.isArray(v.fills) || v.fills.length>20 || !v.fills.every(isFill)
     || new Set(v.fills.map(f=>f.id)).size!==v.fills.length || v.version<v.fills.length) return false;
