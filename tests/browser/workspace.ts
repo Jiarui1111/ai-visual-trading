@@ -32,7 +32,7 @@ try{
  const port=readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0];
  const target=await(await fetch(`http://127.0.0.1:${port}/json/new?about:blank`,{method:'PUT'})).json();
  ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise<void>(r=>ws!.addEventListener('open',()=>r(),{once:true}));
- let next=0,reads=0,held:string|null=null,failStart=false;const startKeys:string[]=[],pending=new Map<number,{resolve:(v:any)=>void;reject:(e:unknown)=>void}>(),errors:unknown[]=[];
+ let next=0,reads=0,held:string|null=null,failStart=false,failDetail=false,holdStart=false,heldStart:string|null=null,heldPayload:any=null;const startKeys:string[]=[],pending=new Map<number,{resolve:(v:any)=>void;reject:(e:unknown)=>void}>(),errors:unknown[]=[];
  const send=(method:string,params:Record<string,unknown>={})=>new Promise<any>((resolve,reject)=>{const id=++next;pending.set(id,{resolve,reject});ws!.send(JSON.stringify({id,method,params}));});
  ws.addEventListener('message',event=>{
   const m=JSON.parse(String(event.data));if(m.id){const p=pending.get(m.id);pending.delete(m.id);if(m.error)p?.reject(m.error);else p?.resolve(m.result);}
@@ -42,8 +42,10 @@ try{
    if(url.pathname==='/api/account/session'&&++reads===2){held=id;return;}
    if(url.pathname==='/api/strategy/tasks'&&request.method==='POST'){
     startKeys.push(JSON.parse(request.postData).idempotencyKey);
+    if(holdStart){holdStart=false;heldStart=id;heldPayload=JSON.parse(request.postData);return;}
     if(failStart){failStart=false;void send('Fetch.fulfillRequest',{requestId:id,responseCode:503,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify({error:'strategy_unavailable'})).toString('base64')});return;}
    }
+   if(failDetail&&request.method==='GET'&&/^\/api\/strategy\/tasks\/[a-f0-9-]{36}$/.test(url.pathname)){void send('Fetch.fulfillRequest',{requestId:id,responseCode:503,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify({error:'strategy_unavailable'})).toString('base64')});return;}
    if(url.origin==='https://accounts.google.com'){
     void send('Fetch.fulfillRequest',{requestId:id,responseCode:302,responseHeaders:[{name:'Location',value:origin+'/api/account/google/callback?state='+url.searchParams.get('state')+'&code=isolated-code'}]});return;
    }
@@ -55,7 +57,7 @@ try{
  async function shot(name:string){await delay(250);const r=await send('Page.captureScreenshot',{format:'png'});writeFileSync(join(artifacts,name+'.png'),Buffer.from(r.data,'base64'));}
  async function viewport(width:number){await send('Emulation.setDeviceMetricsOverride',{width,height:width<500?844:1100,deviceScaleFactor:1,mobile:width<500});}
  await send('Runtime.enable');await send('Page.enable');await viewport(1440);
- await send('Fetch.enable',{patterns:[{urlPattern:origin+'/api/account/session'},{urlPattern:origin+'/api/strategy/tasks'},{urlPattern:'https://accounts.google.com/*'}]});
+ await send('Fetch.enable',{patterns:[{urlPattern:origin+'/api/account/session'},{urlPattern:origin+'/api/strategy/tasks'},{urlPattern:origin+'/api/strategy/tasks/*'},{urlPattern:'https://accounts.google.com/*'}]});
  await send('Page.navigate',{url:origin+'/'});for(let i=0;i<100&&!held;i++)await delay(50);assert.ok(held);
  // Register while the workspace's original anonymous session response remains in flight.
  await evaluate('document.getElementById("accountRegister").click()');await wait('document.getElementById("accountEmail") && !document.getElementById("accountEmail").disabled');
@@ -73,6 +75,11 @@ try{
  assert.equal(await evaluate('document.getElementById("strategyAmount").value'),'250.25','failed start discarded entered capital');
  await evaluate('document.getElementById("strategyForm").requestSubmit()');await wait('document.getElementById("taskMetrics")?.textContent.includes("250.25")');assert.equal(startKeys.length,2);assert.equal(startKeys[0],startKeys[1]);assert.equal(scans,1);
  await shot('workspace-office-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));await viewport(1440);await shot('workspace-office-desktop');
+ // Losing detail data must not erase a successfully loaded current task or stop controls.
+ failDetail=true;await send('Page.navigate',{url:origin+'/workspace'});await wait('document.querySelector(".ws-error")');
+ assert.equal(await evaluate('Boolean(document.getElementById("strategyForm"))'),false,'detail failure hid existing task and offered a second start');
+ assert.ok(await evaluate('Boolean(document.querySelector("[data-stop-task]"))'),'detail failure hid stop control');
+ failDetail=false;await evaluate('document.querySelector("[data-open-task]").click()');await wait('document.getElementById("taskOfficeActions")');
  await evaluate('document.querySelector("#taskOfficeActions [data-stop-task]").click();document.getElementById("confirmStrategyStop").click()');await wait('document.getElementById("taskOfficeStatus")?.textContent.includes("已停止")');
  await viewport(320);await evaluate('document.querySelectorAll("#mobileNavigation a")[2].click()');await wait('document.querySelector(".history-task")');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
  await evaluate('document.querySelector("[data-account]").click()');await wait('document.querySelector("[data-view=profile]")');await evaluate('document.querySelector("[data-view=profile]").click();document.querySelector("[data-action=logout]").click()');await wait('document.querySelector(".workspace-gate")');assert.equal(await evaluate('document.querySelectorAll(".history-task").length'),0);
@@ -80,6 +87,21 @@ try{
  await evaluate('document.getElementById("accountClose").click()');await send('Page.navigate',{url:origin+'/'});await wait('document.querySelector(".landing-hero")');await viewport(1440);await shot('workspace-landing-desktop');await viewport(390);await shot('workspace-landing-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
  // Independent Google identity registers into a fresh, empty workspace.
  await evaluate('document.getElementById("accountRegister").click()');await wait('document.querySelector("[data-action=google]") && !document.querySelector("[data-action=google]").disabled');await evaluate('document.querySelector("[data-action=google]").click()');await wait('location.pathname==="/workspace" && document.getElementById("strategyAmount")');assert.equal(await evaluate('document.querySelectorAll(".history-task").length'),0);
+ // Old POST success and 401 responses must not mutate another signed-in account.
+ for(const result of [201,401]){
+  const owner=await evaluate('(async()=> (await (await fetch("/api/account/session")).json()).user.id)()');
+  await evaluate(`document.getElementById('strategyAmount').value='333.33';document.getElementById('strategyAmount').dispatchEvent(new Event('input',{bubbles:true}))`);
+  holdStart=true;heldStart=null;await evaluate('document.getElementById("strategyForm").requestSubmit()');for(let i=0;i<100&&!heldStart;i++)await delay(30);assert.ok(heldStart);
+  await evaluate('document.getElementById("accountOpen").click()');await wait('document.querySelector("[data-view=profile]")');await evaluate('document.querySelector("[data-view=profile]").click();document.querySelector("[data-action=logout]").click()');await wait('document.getElementById("accountEmail")');
+  await evaluate('document.querySelector("[data-auth-mode=register]").click()');
+  await evaluate(`document.getElementById('accountEmail').value='switched-${result}@example.com';document.getElementById('accountEmail').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-form=email]').requestSubmit()`);await wait('document.getElementById("accountCode") && !document.getElementById("accountCode").disabled');
+  await evaluate(`document.getElementById('accountCode').value=${JSON.stringify(code)};document.getElementById('accountCode').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-form=verify]').requestSubmit()`);await wait('location.pathname==="/workspace" && !document.getElementById("accountDialog").open');
+  const priorTask=result===201?strategies.start(owner,heldPayload.amount,heldPayload.idempotencyKey):null;
+  await send('Fetch.fulfillRequest',{requestId:heldStart,responseCode:result,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify(result===201?{task:priorTask}:{error:'login_required'})).toString('base64')});await delay(200);
+  assert.equal(await evaluate('location.pathname'),'/workspace','old start changed the new account route');assert.equal(await evaluate('document.getElementById("accountDialog").open'),false,'old 401 changed new account authentication');
+  await evaluate('document.querySelectorAll("#mobileNavigation a")[2].click()');assert.equal(await evaluate('document.getElementById("productApp").textContent.includes("333.33")'),false,'old owner amount leaked into new history');
+  await evaluate('document.querySelectorAll("#mobileNavigation a")[0].click()');await wait('document.getElementById("strategyAmount")');if(priorTask)strategies.stop(owner,priorTask.id);
+ }
  assert.equal(errors.length,0);console.log('PASS browser: registration/session race/start retry/private office/stop/history/logout/Google identity/320px/390px/desktop. Artifacts: '+artifacts);
 }finally{
  ws?.close();chrome.kill('SIGTERM');await new Promise<void>(r=>{if(chrome.exitCode!==null)r();else chrome.once('exit',()=>r());});

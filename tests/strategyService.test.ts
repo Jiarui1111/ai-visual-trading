@@ -45,3 +45,26 @@ test('stopping survives restart and cannot finish while scan unsettled or positi
   runtime.snapshot.paperAccount!.position=null;await restored.tick();assert.equal(restored.list('a')[0].state,'stopped');
  }finally{await restored.close();store.close();}
 });
+
+test('failed engine creation recovers the same allocation on retry and stopping recovers without new scans',async()=>{
+ const base=fixture();let fail=true,attempts=0;
+ const factory=(task:any)=>{attempts++;if(fail)throw Error('temporarily unavailable');return base.factory(task);};
+ const service=new StrategyService(base.store,factory,()=>now);
+ try{
+  assert.throws(()=>service.start('retry-owner','250','same-allocation-key'),/strategy_unavailable/);
+  const original=service.list('retry-owner')[0];assert.equal(original.state,'blocked');fail=false;
+  const recovered=service.start('retry-owner','250','same-allocation-key');assert.equal(attempts,2);assert.equal(recovered.id,original.id);assert.equal(recovered.state,'running');assert.equal(base.engines.get(original.id)?.snapshot.paperAccount?.initialCashMicros,250000000);
+  fail=true;assert.throws(()=>service.start('stop-owner','500','stop-recovery-key'),/strategy_unavailable/);const stopping=service.list('stop-owner')[0];service.stop('stop-owner',stopping.id);await service.tick();assert.equal(service.list('stop-owner')[0].state,'stopping');
+  fail=false;await service.tick();assert.equal(service.list('stop-owner')[0].state,'stopped');assert.equal(base.engines.get(stopping.id)?.stopping,true);
+ }finally{await service.close();base.store.close();}
+});
+
+test('a failed close does not retain a dead engine and can recover the stopping task',async()=>{
+ const base=fixture();let made=0,failClose=true;
+ const service=new StrategyService(base.store,task=>{
+  made++;const engine=base.factory(task);const state=base.engines.get(task.id)!;
+  return {...engine,snapshot(){if(state.closed)throw Error('closed engine');return engine.snapshot();},async close(){await engine.close();if(failClose){failClose=false;throw Error('close failed after release');}}};
+ },()=>now);
+ try{const task=service.start('owner','500','close-recovery-key');service.stop('owner',task.id);await service.tick();await service.tick();assert.equal(made,2);assert.equal(service.list('owner')[0].state,'stopped');}
+ finally{await service.close();base.store.close();}
+});

@@ -30,41 +30,41 @@
 
 Files: `storage/{observationStore,paperAccountStore,paperExitStore}.ts`, `trading/{riskMonitor,exits}.ts`, shared paper types/validation, regression tests.
 
-- [ ] Write tests first for custom capital persisted once, manual stop exits with normal costs/quote checks, entry gate while stopping.
-- [ ] Observe RED, implement constructor capital argument and explicit manual_stop reason, monitor entry-disable/exit request.
-- [ ] GREEN focused existing paper tests and typecheck.
+- [x] Write tests first for custom capital persisted once, manual stop exits with normal costs/quote checks, entry gate while stopping.
+- [x] Observe RED, implement constructor capital argument and explicit manual_stop reason, monitor entry-disable/exit request.
+- [x] GREEN focused existing paper tests and typecheck.
 
 ## Task 2 — Private task service
 
 Files: new `shared/strategy.ts`, `server/strategy/{store,runtime,service}.ts`, tests.
 
-- [ ] RED tests: exact decimal bounds, ownership, idempotency/conflict, one active task, persisted recovery, independent capitals, stopped/open-position behavior.
-- [ ] Implement registry state starting/running/blocked/stopping/stopped/failed with per-owner lookups; task budgets $1–$1,000,000, two decimals, micros internally. Start requests limited to10/user/hour,10 global unfinished tasks.
-- [ ] Implement injected runtime factory; reuse one shared upstream source/client set; store each task at `strategies/<server UUID>/office.sqlite`.
-- [ ] Risk starts before scanner; stop disables entry then aborts scanner and requests validated liquidation. No closed task until no position and scan settled. Stop/restart pending tasks remain owned.
-- [ ] Record background equity samples only when quote fresh or flat; cap history response to240 samples. GREEN focused tests.
+- [x] RED tests: exact decimal bounds, ownership, idempotency/conflict, one active task, persisted recovery, independent capitals, stopped/open-position behavior.
+- [x] Implement registry state starting/running/blocked/stopping/stopped/failed with per-owner lookups; task budgets $1–$1,000,000, two decimals, micros internally. Start requests limited to10/user/hour,10 global unfinished tasks.
+- [x] Implement injected runtime factory; reuse one shared upstream source/client set; store each task at `strategies/<server UUID>/office.sqlite`.
+- [x] Risk starts before scanner; stop disables entry then aborts scanner and requests validated liquidation. No closed task until no position and scan settled. Stop/restart pending tasks remain owned.
+- [x] Record background equity samples only when quote fresh or flat; cap history response to240 samples. GREEN focused tests.
 
 ## Task 3 — Authenticated HTTP/bootstrap
 
 Files: new `server/api/strategy.ts`, common account HTTP helpers, server index/bootstrap, HTTP tests.
 
-- [ ] RED: guest401, owner-scoped404, CSRF403, malformed input, oversized JSON, multiple start/retry, stop request.
-- [ ] Serve `/workspace`, `/office`, `/history` shell; protect `/api/strategy/*` and `/api/observation*`; retire public scenario access in account-enabled runtime.
-- [ ] Start service recovery at boot, never a fresh global runner. Close service workers before identity/registry stores.
-- [ ] GREEN HTTP tests and existing account/recovery tests.
+- [x] RED: guest401, owner-scoped404, CSRF403, malformed input, oversized JSON, multiple start/retry, stop request.
+- [x] Serve `/workspace`, `/office`, `/history` shell; protect `/api/strategy/*` and `/api/observation*`; retire public scenario access in account-enabled runtime.
+- [x] Start service recovery at boot, never a fresh global runner. Close service workers before identity/registry stores.
+- [x] GREEN HTTP tests and existing account/recovery tests.
 
 ## Task 4 — Landing/workspace/mobile and identity integration
 
 Files: new `client/{landing,workspace}/`, app entry, shared navigation styles, account main, office controller; HTML and build.
 
-- [ ] RED render/validation tests for guest vs ready/running/history, safe text, amount form, net valuation and empty state.
-- [ ] Build a designed dark landing with static office preview and clear CTAs; authenticated workspace amount card, policies, task actions/history, office using existing real-state scene.
-- [ ] Unify identity events: register/login enters workspace, Google callback preserved, logout clears private UI; stale fetches cannot restore private data.
-- [ ] Desktop navigation and mobile bottom navigation; 320/390px no horizontal overflow; stop confirmation explains liquidation.
-- [ ] GREEN full check plus isolated Chrome two-user/start/stop/guest/Google/email/mobile smoke.
+- [x] RED render/validation tests for guest vs ready/running/history, safe text, amount form, net valuation and empty state.
+- [x] Build a designed dark landing with static office preview and clear CTAs; authenticated workspace amount card, policies, task actions/history, office using existing real-state scene.
+- [x] Unify identity events: register/login enters workspace, Google callback preserved, logout clears private UI; stale fetches cannot restore private data.
+- [x] Desktop navigation and mobile bottom navigation; 320/390px no horizontal overflow; stop confirmation explains liquidation.
+- [x] GREEN full check plus isolated Chrome two-user/start/stop/guest/Google/email/mobile smoke.
 
 ## Task 5 — Review and ship
 
-- [ ] Fresh independent whole-change security review; one TDD fix pass for material findings.
-- [ ] `npm run check`, production audit, `git diff --check`, credential exclusion check; document actual results and limits.
-- [ ] English commits, fast-forward main and push; provide restart/testing instructions.
+- [x] Fresh independent whole-change security review; one TDD fix pass for material findings.
+- [x] `npm run check`, production audit, `git diff --check`, credential exclusion check; document actual results and limits.
+- [x] English commits, fast-forward main and push; provide restart/testing instructions.
