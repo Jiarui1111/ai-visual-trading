@@ -7,6 +7,7 @@ export function validateGoogleAuthorizationUrl(data:unknown):string {
  return url.href;
 }
 const errors:Record<string,string>={
+ invalid_google_state:'Google 授权已过期或浏览器状态已变化，请在此页面重新点击 Google 登录或注册。',
  google_cancelled:'已取消 Google 授权，你可以重新选择登录方式。',
  google_account_not_found:'该 Google 账号尚未注册，请先选择立即注册，再使用 Google 账号注册。',
  account_exists:'该账号已注册，请切换到登录。',

@@ -29,26 +29,26 @@
 
 Files: `identity/config.ts`, new `identity/googleProvider.ts`, `tests/googleProvider.test.ts`.
 
-- [ ] Write failing tests for configuration pairs, authorization URL, fixed token exchange and signed JWT claims.
-- [ ] Run focused tests and observe failures.
-- [ ] Implement `GoogleProvider.authorizationUrl(state,nonce,verifier)` and `exchange(code,nonce,verifier)`; inject fetch for tests, use fixed Google endpoints and bounded request time/body.
-- [ ] Run provider tests and typecheck.
+- [x] Write failing tests for configuration pairs, authorization URL, fixed token exchange and signed JWT claims.
+- [x] Run focused tests and observe failures.
+- [x] Implement `GoogleProvider.authorizationUrl(state,nonce,verifier)` and `exchange(code,nonce,verifier)`; inject fetch for tests, use fixed Google endpoints and bounded request time/body.
+- [x] Run provider tests and typecheck.
 
 ## Task 2: Flow, identity and HTTP
 
 Files: new `identity/googleFlow.ts`, `identity/store.ts`, `identity/application.ts`, `api/account.ts`, `tests/googleIdentity.test.ts`, `tests/googleApi.test.ts`.
 
-- [ ] Write failing tests for state/browser/expiry/replay/rate limits, purpose separation, subject mapping and email collision, callback redirects and cookies.
-- [ ] Observe failures, then implement encrypted pending flows and `store.googleIdentity(subject,email,purpose,now)` returning existing session shape with method metadata.
-- [ ] Add POST `/api/account/google/start` and GET `/api/account/google/callback`; preserve Origin/Host checks and sanitize callback outcome.
-- [ ] Run focused and existing account tests.
+- [x] Write failing tests for state/browser/expiry/replay/rate limits, purpose separation, subject mapping and email collision, callback redirects and cookies.
+- [x] Observe failures, then implement encrypted pending flows and `store.googleIdentity(subject,email,purpose,now)` returning existing session shape with method metadata.
+- [x] Add POST `/api/account/google/start` and GET `/api/account/google/callback`; preserve Origin/Host checks and sanitize callback outcome.
+- [x] Run focused and existing account tests.
 
 ## Task 3: Client, configuration and documentation
 
 Files: `shared/account*.ts`, `client/account/{api,main,view}.ts`, new client callback helper and tests, `.env.example`, README.
 
-- [ ] Write failing tests for authorization URL validation, static callback result parsing and Google session presentation.
-- [ ] Connect buttons to same-origin POST then browser redirect; handle callback once, clean URL and refresh drawer.
-- [ ] Write authorized credentials to ignored `.env` without printing or changing other settings.
-- [ ] Run `npm run check`, `npm audit --omit=dev`, and isolated HTTP/browser checks.
-- [ ] Perform independent code/security review, fix material findings with regression tests, commit in English and push.
+- [x] Write failing tests for authorization URL validation, static callback result parsing and Google session presentation.
+- [x] Connect buttons to same-origin POST then browser redirect; handle callback once, clean URL and refresh drawer.
+- [x] Write authorized credentials to ignored `.env` without printing or changing other settings.
+- [x] Run `npm run check`, `npm audit --omit=dev`, and isolated HTTP/browser checks.
+- [x] Perform independent code/security review, fix material findings with regression tests, commit in English and push.

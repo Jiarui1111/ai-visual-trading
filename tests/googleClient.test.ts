@@ -18,6 +18,7 @@ test('Google callback uses fixed messages, clears callback parameters and preser
  assert.equal(unknown.purpose,'login');assert.doesNotMatch(unknown.error,/<script>/);
  assert.match(readGoogleReturn('?google_auth=google_account_not_found&purpose=login')!.error,/注册/);
  assert.match(readGoogleReturn('?google_auth=google_email_conflict&purpose=register')!.error,/邮箱/);
+ assert.match(readGoogleReturn('?google_auth=invalid_google_state&purpose=login')!.error,/已过期或浏览器状态已变化/);
 });
 test('Google session presentation labels the real login method and validates new fields',()=>{
  const state=emptyAccountState();state.view='profile';
