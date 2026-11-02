@@ -1,3 +1,4 @@
+import {readPaperLedger} from './paperLedger.ts';
 import {PaperExitStore} from './paperExitStore.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { ObservationRun } from '../../shared/observation.ts';
@@ -44,7 +45,7 @@ export class PaperAccountStore {
     const position = this.db.prepare("SELECT payload FROM paper_positions WHERE state='open'").get();
     const fills = this.db.prepare('SELECT payload FROM paper_fills ORDER BY rowid DESC LIMIT 20').all();
     return { ...this.exits.snapshot(), mode:'paper', policyVersion:PAPER_POLICY.version, autoExecution:false, executionBlockedReason:'exit_monitoring_unavailable',
-      initialCashMicros:initial, cashMicros:cash, version, position:position ? JSON.parse(String(position.payload)) as PaperPosition : null,
+      initialCashMicros:initial, cashMicros:cash, ledger:readPaperLedger(this.db,cash,initial), version, position:position ? JSON.parse(String(position.payload)) as PaperPosition : null,
       fills:fills.map((r) => JSON.parse(String(r.payload)) as PaperFill) };
   }
   getPreview(id: string): PaperBuyPlan | null {
@@ -63,7 +64,7 @@ export class PaperAccountStore {
       return structuredClone(plan);
     });
   }
-  /** Internal paper-only primitive. Runtime never calls this until exit monitoring is implemented. */
+  /** Paper-only transaction; the runtime gates calls on a running exit monitor. */
   fill(planId: string, now: number): PaperFill {
     return this.transaction(() => {
       const prior = this.db.prepare('SELECT payload FROM paper_fills WHERE plan_id=?').get(planId);

@@ -550,5 +550,11 @@ export default {
   "m134eea4fd3": "Berhenti menjalankan ini?",
   "m676b771966": "Setelah berhenti, tidak akan mencari peluang baru atau membeli. Posisi yang ada akan terus mencoba keluar pada harga yang valid. Status 'berhenti' akan ditampilkan setelah semua posisi berhasil ditutup.",
   "md3132dc0ec": "Lanjutkan menjalankan",
-  "ma230671d50": "Konfirmasi berhenti"
+  "ma230671d50": "Konfirmasi berhenti",
+  "ledger.title": "Buku kas simulasi",
+  "ledger.initial": "Modal simulasi awal",
+  "ledger.balance": "Saldo setelah transaksi",
+  "ledger.note": "{count} entri terbaru. Perubahan kas sudah termasuk biaya; hanya catatan basis data, tanpa order on-chain.",
+  "account.paperNote": "Setiap proses memiliki modal simulasi terpisah. Dana simulasi tidak dapat ditarik.",
+  "account.openPaper": "Lihat akun simulasi"
 } as Record<string,string>;

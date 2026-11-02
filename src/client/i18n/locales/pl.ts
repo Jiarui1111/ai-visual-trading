@@ -550,5 +550,11 @@ export default {
   "m676b771966": "Po zatrzymaniu nie będą wyszukiwane nowe okazje ani dokonywane zakupy. Istniejące pozycje nadal będą próbować wyjść po skutecznej cenie; stan „zatrzymano” pojawi się dopiero po zamknięciu wszystkich pozycji.",
   "md3132dc0ec": "Kontynuuj działanie",
   "ma230671d50": "Potwierdź zatrzymanie",
-  "m0e912b44b4": "Ustaw kwotę uruchomienia, aby uruchomić swój zespół AI."
+  "m0e912b44b4": "Ustaw kwotę uruchomienia, aby uruchomić swój zespół AI.",
+  "ledger.title": "Rejestr środków symulowanych",
+  "ledger.initial": "Początkowy kapitał symulowany",
+  "ledger.balance": "Saldo po operacji",
+  "ledger.note": "Ostatnie {count} wpisów. Opłaty są uwzględnione; wyłącznie zapis w bazie danych, bez zleceń w łańcuchu.",
+  "account.paperNote": "Każde uruchomienie ma osobny kapitał symulowany. Środków symulowanych nie można wypłacić.",
+  "account.openPaper": "Zobacz konto symulowane"
 } as Record<string,string>;

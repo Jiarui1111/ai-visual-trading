@@ -1,3 +1,4 @@
+import {paperLedgerMarkup} from './ledger.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type {ObservationEvent} from '../../shared/observation.ts';
 import {PAPER_ENTRY_POLICY} from '../../shared/paperPolicy.ts';
@@ -37,7 +38,7 @@ export function paperAccountMarkup(account: PaperAccountSnapshot, historical: bo
         [tr("m3c71adfbc9"),tr("m2e52daf6ca")],
       ] : []),
     ] as [string,string][]),
-  ]);
+  ]) + paperLedgerMarkup(account.ledger);
 }
 
 export function paperEntryMarkup(result?: PaperEntryResult): string {

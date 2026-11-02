@@ -550,5 +550,11 @@ export default {
   "m134eea4fd3": "Bu çalışmayı durdur?",
   "m676b771966": "Durdurulduktan sonra yeni fırsatlar aranmaz veya alım yapılmaz. Mevcut pozisyonlar geçerli tekliflerle çıkış denemeye devam eder; çıkış tamamlandıktan sonra 'durduruldu' gösterilir.",
   "md3132dc0ec": "Çalışmaya devam et",
-  "ma230671d50": "Durdurmayı onayla"
+  "ma230671d50": "Durdurmayı onayla",
+  "ledger.title": "Sanal fon defteri",
+  "ledger.initial": "Başlangıç sanal sermayesi",
+  "ledger.balance": "İşlem sonrası bakiye",
+  "ledger.note": "Son {count} kayıt. Ücretler değişime dahildir; yalnızca veritabanı kayıtları, zincir üstü emir yoktur.",
+  "account.paperNote": "Her çalıştırma ayrı sanal sermaye kullanır. Sanal fonlar çekilemez.",
+  "account.openPaper": "Sanal hesabı görüntüle"
 } as Record<string,string>;

@@ -550,5 +550,11 @@ export default {
   "m134eea4fd3": "Interrompere questa esecuzione?",
   "m676b771966": "Dopo l'arresto non verranno cercate nuove opportunità né effettuati acquisti. Le posizioni esistenti continueranno a tentare l'uscita alle quotazioni valide; lo stato 'interrotto' verrà visualizzato solo al completamento dell'uscita.",
   "md3132dc0ec": "Riprendi esecuzione",
-  "ma230671d50": "Conferma interruzione"
+  "ma230671d50": "Conferma interruzione",
+  "ledger.title": "Registro dei fondi simulati",
+  "ledger.initial": "Capitale simulato iniziale",
+  "ledger.balance": "Saldo dopo il movimento",
+  "ledger.note": "Ultimi {count} movimenti. Commissioni incluse; solo registrazioni nel database, nessun ordine sulla blockchain.",
+  "account.paperNote": "Ogni esecuzione ha un capitale simulato separato. I fondi simulati non sono prelevabili.",
+  "account.openPaper": "Vedi conto simulato"
 } as Record<string,string>;

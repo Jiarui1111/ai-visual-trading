@@ -97,7 +97,7 @@ root.addEventListener('submit',event=>{
 root.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.id==='strategyAmount'){amountDraft=input.value;root.querySelectorAll('[data-amount]').forEach(b=>b.classList.toggle('selected',(b as HTMLElement).dataset.amount===input.value));const hint=document.getElementById('smallAmountHint');if(hint){try{hint.hidden=Number(normalizeAmountInput(input.value))>=170;}catch{hint.hidden=true;}}}});
 function globalClick(event:MouseEvent){
  const target=event.target instanceof Element?event.target.closest<HTMLElement>('button,a'):null;if(!target)return;
- if(target.dataset.navigate){event.preventDefault();if(!busy)navigate(target.dataset.navigate);return;}
+ if(target.dataset.navigate){event.preventDefault();if(!busy){if(accountDialog.open)accountDialog.close();navigate(target.dataset.navigate);}return;}
  if(target.dataset.auth==='login'||target.dataset.auth==='register'){auth(target.dataset.auth);return;}
  if(target.hasAttribute('data-account')){window.dispatchEvent(new Event('account:assets'));return;}
  if(busy)return;

@@ -550,5 +550,11 @@ export default {
   "m134eea4fd3": "¿Detener esta ejecución?",
   "m676b771966": "Tras detenerse, no se buscarán nuevas oportunidades ni se comprarán activos. Las posiciones existentes seguirán intentando salir a precios válidos; solo se mostrará el estado 'detenido' una vez completadas las salidas.",
   "md3132dc0ec": "Continuar ejecución",
-  "ma230671d50": "Confirmar detención"
+  "ma230671d50": "Confirmar detención",
+  "ledger.title": "Movimientos de fondos simulados",
+  "ledger.initial": "Capital simulado inicial",
+  "ledger.balance": "Saldo tras el movimiento",
+  "ledger.note": "Últimos {count} movimientos. Incluyen comisiones; solo registros en la base de datos, sin órdenes en cadena.",
+  "account.paperNote": "Cada ejecución tiene capital simulado independiente. Los fondos simulados no se pueden retirar.",
+  "account.openPaper": "Ver cuenta simulada"
 } as Record<string,string>;

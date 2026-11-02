@@ -76,6 +76,12 @@ try{
  await evaluate('document.getElementById("strategyForm").requestSubmit()');await wait('document.querySelector(".ws-error") && document.getElementById("strategyForm")');
  assert.equal(await evaluate('document.getElementById("strategyAmount").value'),'250.25','failed start discarded entered capital');
  await evaluate('document.getElementById("strategyForm").requestSubmit()');await wait('document.getElementById("taskMetrics")?.textContent.includes("250.25")');assert.equal(startKeys.length,2);assert.equal(startKeys[0],startKeys[1]);assert.equal(scans,1);
+ await wait('document.querySelector(".paper-ledger .ledger-entry")');assert.equal(await evaluate('document.querySelectorAll(".ledger-entry").length'),1);assert.ok(await evaluate('document.querySelector(".paper-ledger").textContent.includes("250.25")'));
+ await evaluate('document.getElementById("accountOpen").click()');await wait(`document.querySelector('#accountContent [data-navigate="/office"]')`);await shot('paper-account-drawer');
+ await evaluate(`document.querySelector('#accountContent [data-navigate="/office"]').click()`);await wait('!document.getElementById("accountDialog").open && document.querySelector(".paper-ledger")');assert.equal(scans,1);
+ await evaluate('document.querySelector(".paper-ledger").scrollIntoView({block:"center"})');await shot('paper-cash-ledger-mobile');await evaluate('window.scrollTo(0,0)');
+ await evaluate('document.getElementById("runSelect").value=document.getElementById("runSelect").options[1].value;document.getElementById("runSelect").dispatchEvent(new Event("change",{bubbles:true}))');await wait('!document.querySelector(".paper-ledger")');
+ await evaluate('document.getElementById("runSelect").value="";document.getElementById("runSelect").dispatchEvent(new Event("change",{bubbles:true}))');await wait('document.querySelector(".paper-ledger")');
  await verifyOfficeLanguages(send,evaluate,wait);assert.equal(scans,1);
  await shot('workspace-office-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));await viewport(1440);await shot('workspace-office-desktop');
  // Losing detail data must not erase a successfully loaded current task or stop controls.

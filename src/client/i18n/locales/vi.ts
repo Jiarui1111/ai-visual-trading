@@ -550,5 +550,11 @@ export default {
   "m266ec7c530": "Nhấp vào trạm làm việc hoặc ứng viên để xem bản ghi",
   "m8c37de74d8": "Không có bằng chứng ứng viên. Nhấp vào trạm làm việc để xem trạng thái nhiệm vụ thực tế.",
   "me37f2d645f": "{0} sự kiện",
-  "m23e253085c": "Chờ bản ghi nền"
+  "m23e253085c": "Chờ bản ghi nền",
+  "ledger.title": "Sổ tiền mô phỏng",
+  "ledger.initial": "Vốn mô phỏng ban đầu",
+  "ledger.balance": "Số dư sau giao dịch",
+  "ledger.note": "{count} mục gần nhất. Đã tính phí vào biến động tiền; chỉ ghi trong cơ sở dữ liệu, không gửi lệnh lên chuỗi.",
+  "account.paperNote": "Mỗi lần chạy có vốn mô phỏng riêng. Không thể rút tiền mô phỏng.",
+  "account.openPaper": "Xem tài khoản mô phỏng"
 } as Record<string,string>;

@@ -1,3 +1,4 @@
+import type {PaperLedgerEntry} from './paperLedger.ts';
 export interface PaperQuote {
   source: 'GMGN'; tokenId: string; poolAddress: string; fetchedAt: string;
   pricePicoUsd: string; liquidityMicros: number;
@@ -21,6 +22,7 @@ export interface PaperPosition {
 export interface PaperAccountSnapshot {
   mode: 'paper'; policyVersion: 'paper-entry-v1'; autoExecution: boolean;
   executionBlockedReason: 'exit_monitoring_unavailable' | 'auto_execution_disabled' | 'monitor_not_running' | null;
+  ledger?: PaperLedgerEntry[];
   sales?: PaperSale[]; realizedPnlMicros?: number; risk?: PaperRiskState;
   initialCashMicros: number; cashMicros: number; version: number;
   position: PaperPosition | null; fills: PaperFill[];

@@ -9,12 +9,10 @@ export const emptyAccountState=():AccountState=>({session:null,authMode:'login',
 const icon=(text:string)=>`<span class="account-icon" aria-hidden="true">${text}</span>`;
 const paused=(name:string)=>`<div class="funding-paused">${(icon('◷'))}<h3>${(th("m98c9b122a6"))}${(name)}</h3><p>${(th("m6bd414b375"))}</p></div>`;
 function overview():string {
- return `<div class="account-balance"><div class="account-balance-top"><span>${(th("mbc11495c5a"))}</span><span class="account-status">${(th("md6fea55456"))}</span></div><strong>0.00 <small>—</small></strong><p>${(th("m02c3409df1"))}</p><div class="account-balance-split"><span>${(th("mffcbda29a5"))} <b>0.00</b></span><span>${(th("m4fa4bb0b82"))} <b>0.00</b></span></div></div>
- <div class="account-actions"><button type="button" data-view="deposit">${(icon('↓'))}${(th("m2c363db2ea"))}</button><button type="button" data-view="withdraw">${(icon('↑'))}${(th("mdf9d5cbb40"))}</button></div>
- <div class="account-notice">${(th("m9552086fac"))}</div>
- <button class="account-menu" type="button" data-view="records"><span>${(icon('≡'))}${(th("m10836a18ac"))}</span><span aria-hidden="true">›</span></button>
- <button class="account-menu" type="button" data-view="profile"><span>${(icon('◉'))}${(th("m6c2eb6ceec"))}</span><span aria-hidden="true">›</span></button>
- <div class="account-section-title"><h3>${(th("m017a5a89ff"))}</h3><button type="button" class="account-text-button" data-view="records">${(th("mfa2ff3c379"))}</button></div><div class="account-empty">${(th("m8889961804"))}</div>`;
+ return `<section class="account-paper-card"><span class="account-status">${th("m529490b3c1")}</span><div class="account-paper-mark" aria-hidden="true">◈</div><h3>${th("m9ee75c455d")}</h3><p>${th("account.paperNote")}</p><button class="account-primary" type="button" data-navigate="/office">${th("account.openPaper")} <span aria-hidden="true">↗</span></button></section>
+ <button class="account-menu" type="button" data-navigate="/workspace"><span>${icon('▦')}${th("mf9e02d3c13")}</span><span aria-hidden="true">›</span></button>
+ <button class="account-menu" type="button" data-navigate="/history"><span>${icon('≡')}${th("m6e55e0f207")}</span><span aria-hidden="true">›</span></button>
+ <button class="account-menu" type="button" data-view="profile"><span>${icon('◉')}${th("m6c2eb6ceec")}</span><span aria-hidden="true">›</span></button>`;
 }
 function deposit():string {
  return `<div class="account-asset-chip">${(th("m9677f386bd"))} <b>${(th("med2185cbc0"))}</b><span>${(th("m97b31b5d63"))} <b>${(th("med2185cbc0"))}</b></span></div>${(paused(tr("m2c363db2ea")))}

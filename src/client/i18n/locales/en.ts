@@ -550,5 +550,11 @@ export default {
   "m134eea4fd3": "Stop this run?",
   "m676b771966": "After stopping, no new opportunities will be sought or purchases made. Existing positions will continue attempting to exit at valid quotes. The 'Stopped' status will appear only after all exits are completed.",
   "md3132dc0ec": "Continue Running",
-  "ma230671d50": "Confirm Stop"
+  "ma230671d50": "Confirm Stop",
+  "ledger.title": "Paper cash ledger",
+  "ledger.initial": "Initial paper capital",
+  "ledger.balance": "Balance after entry",
+  "ledger.note": "Latest {count} entries. Fees are included in cash changes; database records only, no on-chain orders.",
+  "account.paperNote": "Each run has separate paper capital. Paper funds cannot be withdrawn.",
+  "account.openPaper": "View paper account"
 } as Record<string,string>;

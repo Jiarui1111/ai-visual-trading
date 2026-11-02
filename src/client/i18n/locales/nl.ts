@@ -550,5 +550,11 @@ export default {
   "m134eea4fd3": "Deze run stoppen?",
   "m676b771966": "Na stoppen worden geen nieuwe kansen gezocht of gekocht. Bestaande posities proberen nog steeds uit te stappen tegen een geldige prijs; pas na voltooiing wordt 'gestopt' weergegeven.",
   "md3132dc0ec": "Doorgaan met uitvoeren",
-  "ma230671d50": "Stop bevestigen"
+  "ma230671d50": "Stop bevestigen",
+  "ledger.title": "Kasboek voor simulatie",
+  "ledger.initial": "Beginkapitaal voor simulatie",
+  "ledger.balance": "Saldo na boeking",
+  "ledger.note": "Laatste {count} boekingen. Kosten zijn inbegrepen; alleen databaseregistratie, geen blockchainorders.",
+  "account.paperNote": "Elke uitvoering heeft apart simulatiekapitaal. Gesimuleerde middelen kunnen niet worden opgenomen.",
+  "account.openPaper": "Simulatierekening bekijken"
 } as Record<string,string>;

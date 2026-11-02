@@ -33,7 +33,7 @@ test('protected strategy API isolates owners, rejects CSRF and closes old public
   assert.equal((await call('/api/strategy/tasks/'+task.id,b)).status,404);
   assert.equal((await call('/api/strategy/tasks/'+task.id+'/stop',b,{})).status,404);
   assert.equal((await(await call('/api/strategy/tasks',b)).json()).tasks.length,0);
-  const detail=await(await call('/api/strategy/tasks/'+task.id,a)).json();assert.equal(detail.snapshot.paperAccount.initialCashMicros,250000000);
+  const detail=await(await call('/api/strategy/tasks/'+task.id,a)).json();assert.equal(detail.snapshot.paperAccount.initialCashMicros,250000000);assert.equal(detail.snapshot.paperAccount.ledger.length,1);assert.equal(detail.snapshot.paperAccount.ledger[0].deltaMicros,250000000);
   assert.equal((await call('/api/strategy/tasks/'+task.id+'/stop',a,{})).status,200);
   assert.equal((await call('/api/strategy/tasks',a,{x:'x'.repeat(9000)})).status,413);
  }finally{await new Promise<void>(r=>server.close(()=>r()));await service.close();registry.close();account.close();rmSync(dir,{recursive:true,force:true});}

@@ -13,7 +13,7 @@ const title=document.getElementById('accountTitle')!;
 const back=document.getElementById('accountBack') as HTMLButtonElement;
 const state=emptyAccountState();
 const sessionLoader=new AccountSessionLoader(getAccountSession);
-const titles:Record<AccountView,string>={overview:'我的资产',deposit:'充值',withdraw:'提现',records:'资金记录',profile:'我的账户'};
+const titles:Record<AccountView,string>={overview:'模拟账户',deposit:'充值',withdraw:'提现',records:'资金记录',profile:'我的账户'};
 let publishedSession:typeof state.session=null;
 let countdown:ReturnType<typeof setInterval>|null=null;
 function updateCountdown(){const expiry=document.getElementById('codeExpiry');if(expiry&&state.codeExpiresAt&&Date.now()>=Date.parse(state.codeExpiresAt))expiry.textContent=tr("maa19588f84");const button=document.getElementById('resendCode') as HTMLButtonElement|null;if(!button)return;const seconds=Math.max(0,Math.ceil((state.resendAt-Date.now())/1000));button.disabled=state.busy||seconds>0;button.textContent=seconds?tr("mf44d0124d7",{"0":(seconds)}):tr("me9dce4eec6");}
@@ -28,7 +28,7 @@ function render(focusId?:string){
  dialog.dataset.mode=state.session?.authenticated?'assets':'auth';
  back.hidden=!state.session?.authenticated||state.view==='overview';back.disabled=state.busy;
  if(state.busy)content.querySelectorAll('button').forEach(button=>{button.disabled=true;});
- const email=state.session?.user?.email;trigger.textContent=email?tr("m48880f7a54"):tr("seed.login");registerTrigger.hidden=Boolean(email);registerTrigger.disabled=state.busy;trigger.disabled=state.busy;trigger.title=email??tr("mac03dfa366");updateCountdown();
+ const email=state.session?.user?.email;trigger.textContent=email?tr("m061246bd31"):tr("seed.login");registerTrigger.hidden=Boolean(email);registerTrigger.disabled=state.busy;trigger.disabled=state.busy;trigger.title=email??tr("mac03dfa366");updateCountdown();
  const emailInput=document.getElementById('accountEmail') as HTMLInputElement|null;const emailSubmit=document.getElementById('accountEmailSubmit') as HTMLButtonElement|null;if(emailInput&&emailSubmit)emailSubmit.disabled=state.busy||!emailInput.validity.valid;
  if(dialog.open&&!state.loading){
   const element=document.getElementById(focusId||oldId);

@@ -550,5 +550,11 @@ export default {
   "m676b771966": "Após encerrar, não serão buscadas novas oportunidades nem realizadas compras. As posições existentes continuarão a tentar sair com preços válidos; apenas após a conclusão da saída será exibido 'encerrado'.",
   "md3132dc0ec": "Continuar execução",
   "ma230671d50": "Confirmar encerramento",
-  "mc1544a5415": "A cada {0} minutos, lê o ranking de 1h mais populares; credenciais do modelo AI{1}. Após revisão por IA dos riscos de mercado e plataforma{2}, é gerada uma intenção de negociação simulada; conteúdo social não verificado. {3}"
+  "mc1544a5415": "A cada {0} minutos, lê o ranking de 1h mais populares; credenciais do modelo AI{1}. Após revisão por IA dos riscos de mercado e plataforma{2}, é gerada uma intenção de negociação simulada; conteúdo social não verificado. {3}",
+  "ledger.title": "Extrato de fundos simulados",
+  "ledger.initial": "Capital simulado inicial",
+  "ledger.balance": "Saldo após o movimento",
+  "ledger.note": "Últimos {count} movimentos. Taxas incluídas; apenas registos na base de dados, sem ordens na blockchain.",
+  "account.paperNote": "Cada execução tem capital simulado independente. Os fundos simulados não podem ser levantados.",
+  "account.openPaper": "Ver conta simulada"
 } as Record<string,string>;

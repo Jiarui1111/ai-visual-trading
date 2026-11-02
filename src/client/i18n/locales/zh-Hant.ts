@@ -550,5 +550,11 @@ export default {
   "m134eea4fd3": "停止這次運行？",
   "m676b771966": "停止後不再尋找新機會或買入。已有持倉會繼續嘗試按有效報價退出，完成退出後才顯示已停止。",
   "md3132dc0ec": "繼續運行",
-  "ma230671d50": "確認停止"
+  "ma230671d50": "確認停止",
+  "ledger.title": "模擬資金流水",
+  "ledger.initial": "初始化模擬本金",
+  "ledger.balance": "變動後餘額",
+  "ledger.note": "最近 {count} 筆。手續費已計入資金變動；僅在資料庫記帳，不提交鏈上訂單。",
+  "account.paperNote": "每次執行使用獨立模擬本金，模擬資金無法提領。",
+  "account.openPaper": "查看模擬帳戶"
 } as Record<string,string>;

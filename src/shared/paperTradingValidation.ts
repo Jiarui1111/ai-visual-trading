@@ -1,3 +1,4 @@
+import {isPaperLedger} from './paperLedger.ts';
 import {isPaperSale,isPaperRisk} from './paperExitValidation.ts';
 import type { ObservationRun } from './observation.ts';
 import type { PaperAccountSnapshot, PaperBuyPlan, PaperEntryResult, PaperFill, PaperPosition, PaperQuote } from './paperTrading.ts';
@@ -55,6 +56,7 @@ export function isPaperAccount(v: unknown): v is PaperAccountSnapshot {
     || !money(v.cashMicros) || !money(v.version)
     || !Array.isArray(v.fills) || v.fills.length>20 || !v.fills.every(isFill)
     || new Set(v.fills.map(f=>f.id)).size!==v.fills.length || v.version<v.fills.length) return false;
+  if(v.ledger!==undefined && !isPaperLedger(v.ledger,v.cashMicros,v.initialCashMicros)) return false;
   if(v.sales!==undefined && (!Array.isArray(v.sales) || v.sales.length>20 || !v.sales.every(isPaperSale) || new Set(v.sales.map(s=>s.id)).size!==v.sales.length)) return false;
   if(v.risk!==undefined && !isPaperRisk(v.risk)) return false;
   const realized=v.realizedPnlMicros??0;

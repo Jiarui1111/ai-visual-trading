@@ -550,5 +550,11 @@ export const sourceMessages:Record<string,string>={
   "m134eea4fd3": "停止这次运行？",
   "m676b771966": "停止后不再寻找新机会或买入。已有持仓会继续尝试按有效报价退出，完成退出后才显示已停止。",
   "md3132dc0ec": "继续运行",
-  "ma230671d50": "确认停止"
+  "ma230671d50": "确认停止",
+  "ledger.title": "模拟资金流水",
+  "ledger.initial": "初始化模拟本金",
+  "ledger.balance": "变动后余额",
+  "ledger.note": "最近 {count} 条。手续费已计入资金变动；仅在数据库记账，不提交链上订单。",
+  "account.paperNote": "每次运行使用独立模拟本金，模拟资金不能提现。",
+  "account.openPaper": "查看模拟账户"
 };

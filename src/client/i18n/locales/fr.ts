@@ -550,5 +550,11 @@ export default {
   "m134eea4fd3": "Arrêter cette exécution ?",
   "m676b771966": "Après l'arrêt, aucune nouvelle opportunité ne sera recherchée ni aucun achat effectué. Les positions existantes continueront d'essayer de sortir aux prix valides ; une fois la sortie terminée, le statut « Arrêté » s'affichera.",
   "md3132dc0ec": "Continuer l'exécution",
-  "ma230671d50": "Confirmer l'arrêt"
+  "ma230671d50": "Confirmer l'arrêt",
+  "ledger.title": "Registre des fonds simulés",
+  "ledger.initial": "Capital simulé initial",
+  "ledger.balance": "Solde après mouvement",
+  "ledger.note": "Les {count} derniers mouvements. Frais inclus ; enregistrement en base de données uniquement, sans ordre sur la blockchain.",
+  "account.paperNote": "Chaque exécution dispose de son propre capital simulé. Ces fonds ne sont pas retirables.",
+  "account.openPaper": "Voir le compte simulé"
 } as Record<string,string>;

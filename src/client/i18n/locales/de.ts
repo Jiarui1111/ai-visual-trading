@@ -550,5 +550,11 @@ export default {
   "m134eea4fd3": "Diesen Lauf stoppen?",
   "m676b771966": "Nach dem Stoppen werden keine neuen Chancen gesucht oder Käufe getätigt. Bestehende Positionen versuchen weiterhin, zum gültigen Preis auszusteigen. Der Status „Gestoppt“ wird erst nach Abschluss aller Ausstiege angezeigt.",
   "md3132dc0ec": "Lauf fortsetzen",
-  "ma230671d50": "Stop bestätigen"
+  "ma230671d50": "Stop bestätigen",
+  "ledger.title": "Simuliertes Kassenbuch",
+  "ledger.initial": "Anfängliches Simulationskapital",
+  "ledger.balance": "Saldo nach Buchung",
+  "ledger.note": "Letzte {count} Buchungen. Gebühren sind enthalten; nur Datenbankeinträge, keine Blockchain-Orders.",
+  "account.paperNote": "Jeder Lauf nutzt eigenes Simulationskapital. Simulierte Mittel können nicht ausgezahlt werden.",
+  "account.openPaper": "Simulationskonto anzeigen"
 } as Record<string,string>;
