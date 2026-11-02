@@ -1,9 +1,10 @@
+import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type {AuthenticationPurpose} from '../../shared/account.ts';
 
 export function validateGoogleAuthorizationUrl(data:unknown):string {
- if(!data||typeof data!=='object'||!('authorizationUrl'in data)||typeof data.authorizationUrl!=='string')throw Error('Google 授权地址无效，请重试。');
+ if(!data||typeof data!=='object'||!('authorizationUrl'in data)||typeof data.authorizationUrl!=='string')throw Error(tr("m328b5889f5"));
  const url=new URL(data.authorizationUrl);
- if(url.origin!=='https://accounts.google.com'||url.pathname!=='/o/oauth2/v2/auth'||url.username||url.password||url.hash)throw Error('Google 授权地址无效，请重试。');
+ if(url.origin!=='https://accounts.google.com'||url.pathname!=='/o/oauth2/v2/auth'||url.username||url.password||url.hash)throw Error(tr("m328b5889f5"));
  return url.href;
 }
 const errors:Record<string,string>={
@@ -19,6 +20,6 @@ export function readGoogleReturn(search:string):GoogleReturn|null {
  const params=new URLSearchParams(search);if(!params.has('google_auth'))return null;
  const result=params.get('google_auth')??'';const purpose=params.get('purpose')==='register'?'register':'login';
  params.delete('google_auth');params.delete('purpose');
- return {purpose,notice:result==='success'?purpose==='register'?'Google 注册成功。':'Google 登录成功。':'',
-  error:result==='success'?'':errors[result]??'Google 授权结果无效，请重新登录。',cleanSearch:params.size?'?'+params.toString():''};
+ return {purpose,notice:result==='success'?purpose==='register'?tr("me06c75dddc"):tr("m354d6e5f06"):'',
+  error:result==='success'?'':(errors[result]?trText(errors[result]):undefined)??tr("m964a5832ff"),cleanSearch:params.size?'?'+params.toString():''};
 }

@@ -1,9 +1,10 @@
+import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type {ObservationEvent} from '../../shared/observation.ts';
 import {PAPER_ENTRY_POLICY} from '../../shared/paperPolicy.ts';
 import type { PaperAccountSnapshot, PaperEntryResult } from '../../shared/paperTrading.ts';
 import { escapeHtml } from '../render/html.ts';
 
-const dollars = (micros: number): string => `$${(micros / 1e6).toLocaleString('en-US', { maximumFractionDigits: 6 })}`;
+const dollars = (micros: number): string => `$${(micros / 1e6).toLocaleString(getLocale(), { maximumFractionDigits: 6 })}`;
 const rows = (values: [string, string][]): string => values.map(([label, value]) => `<div class="evidence-row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('');
 const quantity = (atoms: string): string => {
   const digits = atoms.padStart(19, '0');
@@ -11,29 +12,29 @@ const quantity = (atoms: string): string => {
 };
 
 export function paperAccountMarkup(account: PaperAccountSnapshot, historical: boolean, now=Date.now()): string {
-  if (historical) return '<div class="empty-copy">历史扫描仅展示当时保存的仓位计划，不提供历史账户余额。</div>';
+  if (historical) return `<div class="empty-copy">${(th("m427050b7a2"))}</div>`;
   const risk=account.risk,assessment=risk?.assessment;
   const fresh=Boolean(account.position && assessment?.positionId===account.position.id && ['holding','signal'].includes(risk!.status) && now>=Date.parse(assessment!.quote.fetchedAt) && now-Date.parse(assessment!.quote.fetchedAt)<=PAPER_ENTRY_POLICY.quoteAgeMs);
   return rows([
-    ['账户类型', '模拟账户 · USD'], ['初始本金', dollars(account.initialCashMicros)],
-    ['当前可用现金', dollars(account.cashMicros)], ['持仓成本（含买入费用）', dollars(account.position?.costMicros ?? 0)],
-    ['当前持仓', account.position ? `${account.position.symbol} · ${quantity(account.position.quantityAtoms)}` : '空仓'],
-    ['最近模拟买入 / 卖出', `${account.fills.length} / ${account.sales?.length??0} 笔`],
-    ['自动模拟成交', account.autoExecution?'已开启（仅模拟资金）':'关闭（仅观察与仓位预览）'],
-    ['已实现净盈亏（累计）', dollars(account.realizedPnlMicros??0)],
-    ['退出规则', '净亏损 10% 止损 / 净盈利 20% 止盈 / 持仓 60 分钟退出'],
-    ['RISK 状态', risk ? `${riskLabel(risk.status)}${assessment&&risk.status!=='error'?` · ${exitLabel(assessment.reason)}`:''}${risk.code?` · ${risk.code}`:''}`:'等待首次持仓检查'],
-    ['最近检查时间', risk?.checkedAt??'—'],
+    [tr("m6adb5c2f3f"), tr("m86a09b85cb")], [tr("m9fd5966fa9"), dollars(account.initialCashMicros)],
+    [tr("m9cb8bddb5f"), dollars(account.cashMicros)], [tr("m05b16c3949"), dollars(account.position?.costMicros ?? 0)],
+    [tr("md32ee9b3a9"), account.position ? `${account.position.symbol} · ${quantity(account.position.quantityAtoms)}` : tr("m0dc4c2cf36")],
+    [tr("mff798a8e2f"), tr("mc15e38ce68",{"0":(account.fills.length),"1":(account.sales?.length??0)})],
+    [tr("m4f026ec5f4"), account.autoExecution?tr("mce95290315"):tr("mdb6149e9c4")],
+    [tr("m01f70759cc"), dollars(account.realizedPnlMicros??0)],
+    [tr("mb3a45aa25d"), tr("me9e0e5072d")],
+    [tr("m9af0cf7c9e"), risk ? `${riskLabel(risk.status)}${assessment&&risk.status!=='error'?` · ${exitLabel(assessment.reason)}`:''}${risk.code?` · ${risk.code}`:''}`:tr("m02070bf985")],
+    [tr("m14f64017b2"), risk?.checkedAt??'—'],
     ...(fresh?[
-      ['预计净退出价值',dollars(assessment!.creditMicros)], ['未实现净盈亏（含双边费用与滑点）',dollars(assessment!.pnlMicros)],
-      ['估值报价时间',assessment!.quote.fetchedAt],
+      [tr("mbae8a64f8a"),dollars(assessment!.creditMicros)], [tr("m1b2591b984"),dollars(assessment!.pnlMicros)],
+      [tr("m0819648129"),assessment!.quote.fetchedAt],
     ] as [string,string][] : [
-      ['持仓估值',account.position?'估值不可用：等待有效报价；过期或失败记录不代表当前价格':'空仓，无未实现盈亏'],
+      [tr("m8a626f58ac"),account.position?tr("m548e17821c"):tr("mc7464e60a8")],
       ...(account.position && assessment?.positionId===account.position.id ? [
-        ['上次报价时间（历史）',assessment.quote.fetchedAt],
-        ['上次参考价格（历史）',`$${(Number(assessment.quote.pricePicoUsd)/1e12).toLocaleString('en-US',{maximumSignificantDigits:12})}`],
-        ['上次净退出估值（历史）',dollars(assessment.creditMicros)],
-        ['历史记录说明','仅供核对，不代表当前可卖出价值或实时盈亏'],
+        [tr("m725efce2b7"),assessment.quote.fetchedAt],
+        [tr("m45f9e17f60"),`$${(Number(assessment.quote.pricePicoUsd)/1e12).toLocaleString(getLocale(),{maximumSignificantDigits:12})}`],
+        [tr("md574733f5e"),dollars(assessment.creditMicros)],
+        [tr("m3c71adfbc9"),tr("m2e52daf6ca")],
       ] : []),
     ] as [string,string][]),
   ]);
@@ -41,32 +42,32 @@ export function paperAccountMarkup(account: PaperAccountSnapshot, historical: bo
 
 export function paperEntryMarkup(result?: PaperEntryResult): string {
   if (!result) return '';
-  if (result.status === 'blocked') return rows([['SIZE 仓位计划', result.reason], ['状态代码', result.code]]);
+  if (result.status === 'blocked') return rows([[tr("m4395e736a4"), result.reason], [tr("m02d6282b3c"), result.code]]);
   const p = result.plan;
-  if(result.status==='filled')return `<section class="paper-preview"><h3>FILLS · 已模拟成交</h3>${rows([['代币',p.symbol],['成交时间',result.fill.createdAt],['现金支出（含费）',dollars(result.fill.debitMicros)],['手续费',dollars(result.fill.feeMicros)],['成交数量',quantity(result.fill.quantityAtoms)],['状态',result.reason]])}</section>`;
-  return `<section class="paper-preview"><h3>SIZE · 买入计划（未成交）</h3>${rows([
-    ['代币', p.symbol], ['策略版本', p.policyVersion], ['计划状态', result.reason],
-    ['现金预算上限', '可用现金 5% × 意向系数；另受流动性上限约束'],
-    ['本次意向系数', String(p.sizeFactor)], ['含费用预算', dollars(p.budgetMicros)],
-    ['预计买入金额', dollars(p.notionalMicros)], ['手续费 0.3%', dollars(p.feeMicros)],
-    ['预计现金支出', dollars(p.debitMicros)], ['买入滑点', '0.5%（已计入执行价）'],
-    ['预计代币数量', quantity(p.quantityAtoms)], ['报价采集时间', p.quote.fetchedAt],
-    ['记录说明', '保存的计划只代表计算时状态；不代表当前可执行价格或成交'],
-  ])}</section>`;
+  if(result.status==='filled')return `<section class="paper-preview"><h3>${(th("m3c78648d90"))}</h3>${(rows([[tr("m4a07881d15"),p.symbol],[tr("m6a0d7590dc"),result.fill.createdAt],[tr("mafc4e1d76c"),dollars(result.fill.debitMicros)],[tr("ma8c470dbab"),dollars(result.fill.feeMicros)],[tr("m5bffd9af3e"),quantity(result.fill.quantityAtoms)],[tr("m6320b4a872"),result.reason]]))}</section>`;
+  return `<section class="paper-preview"><h3>${(th("mde4523de7b"))}</h3>${(rows([
+    [tr("m4a07881d15"), p.symbol], [tr("mcf480120d5"), p.policyVersion], [tr("me555907c31"), result.reason],
+    [tr("m4a6fe159c8"), tr("m16652afccd")],
+    [tr("m360eec8dec"), String(p.sizeFactor)], [tr("m8eaa5be26a"), dollars(p.budgetMicros)],
+    [tr("m9a0282b316"), dollars(p.notionalMicros)], [tr("m3c7df446b0"), dollars(p.feeMicros)],
+    [tr("m136df56be1"), dollars(p.debitMicros)], [tr("m00a4866279"), tr("m1dd9d7bc90")],
+    [tr("m4028c79420"), quantity(p.quantityAtoms)], [tr("m7315a0a0ab"), p.quote.fetchedAt],
+    [tr("md283b59417"), tr("m71fc42b254")],
+  ]))}</section>`;
 }
 
-export const exitLabel=(reason:string):string=>({hold:'继续持有',stop_loss:'止损',take_profit:'止盈',max_hold:'最长持仓时间',manual_stop:'用户停止运行'}[reason]??reason);
-const riskLabel=(status:string):string=>({flat:'空仓待命',holding:'持仓监控',signal:'退出条件触发（未卖出）',sold:'已模拟卖出',blocked:'等待检查',error:'检查失败'}[status]??status);
+export const exitLabel=(reason:string):string=>({hold:tr("m0921ad9728"),stop_loss:tr("m5331a0a346"),take_profit:tr("m63adcc562a"),max_hold:tr("m65c2651317"),manual_stop:tr("m601e6d2bac")}[reason]??reason);
+const riskLabel=(status:string):string=>({flat:tr("mc741c7a746"),holding:tr("me23dcee71d"),signal:tr("md875513f99"),sold:tr("m15299e70fe"),blocked:tr("m8f31a776d5"),error:tr("m4f6f06254d")}[status]??status);
 export function paperOrdersMarkup(account:PaperAccountSnapshot|undefined,historical:boolean):string {
- if(historical)return '<div class="order-empty">历史扫描不展示当前账户成交。</div>';
- if(!account)return '<div class="order-empty">等待模拟账户数据。</div>';
- const entries=[...account.fills.map(f=>({time:f.createdAt,id:f.id,markup:`<div class="order-row"><span>${escapeHtml(f.createdAt)} · 模拟买入 ${escapeHtml(f.symbol)}</span><strong>支出 ${dollars(f.debitMicros)} · 费 ${dollars(f.feeMicros)}</strong></div>`})),
-  ...(account.sales??[]).map(s=>({time:s.createdAt,id:s.id,markup:`<div class="order-row sell"><span>${escapeHtml(s.createdAt)} · 模拟卖出 ${escapeHtml(s.symbol)} · ${exitLabel(s.reason)}</span><strong>净收入 ${dollars(s.creditMicros)} · 费 ${dollars(s.feeMicros)} · 净盈亏 ${dollars(s.pnlMicros)}</strong></div>`}))];
- return entries.sort((a,b)=>b.time.localeCompare(a.time)||b.id.localeCompare(a.id)).map(e=>e.markup).join('')||'<div class="order-empty">尚无模拟成交；仅在开关开启且审查通过后自动交易。</div>';
+ if(historical)return `<div class="order-empty">${(th("ma3575b2353"))}</div>`;
+ if(!account)return `<div class="order-empty">${(th("m46a4cabf48"))}</div>`;
+ const entries=[...account.fills.map(f=>({time:f.createdAt,id:f.id,markup:`<div class="order-row"><span>${(escapeHtml(f.createdAt))} ${(th("m85e1e8226a"))} ${(escapeHtml(f.symbol))}</span><strong>${(th("me679096865"))} ${(dollars(f.debitMicros))} ${(th("mae37c7aa72"))} ${(dollars(f.feeMicros))}</strong></div>`})),
+  ...(account.sales??[]).map(s=>({time:s.createdAt,id:s.id,markup:`<div class="order-row sell"><span>${(escapeHtml(s.createdAt))} ${(th("m747734b1c6"))} ${(escapeHtml(s.symbol))} · ${(exitLabel(s.reason))}</span><strong>${(th("maa0c22bf14"))} ${(dollars(s.creditMicros))} ${(th("mae37c7aa72"))} ${(dollars(s.feeMicros))} ${(th("mdd73c47d7b"))} ${(dollars(s.pnlMicros))}</strong></div>`}))];
+ return entries.sort((a,b)=>b.time.localeCompare(a.time)||b.id.localeCompare(a.id)).map(e=>e.markup).join('')||`<div class="order-empty">${(th("m5aff8c8cef"))}</div>`;
 }
 export function paperRiskRoleState(account:PaperAccountSnapshot|undefined) {
  if(!account?.risk)return null;
  const risk=account.risk,label=riskLabel(risk.status),title=`${label}${risk.assessment&&risk.status!=='error'?` · ${exitLabel(risk.assessment.reason)}`:''}`;
- const event:ObservationEvent={id:'current-paper-risk',time:risk.checkedAt,role:'RISK',status:risk.status==='error'?'error':risk.status==='blocked'||risk.status==='signal'?'blocked':'completed',title,description:`${risk.code??'持仓检查已保存'} · 每 30 秒检查；行情不可用时不制造成交。`};
+ const event:ObservationEvent={id:'current-paper-risk',time:risk.checkedAt,role:'RISK',status:risk.status==='error'?'error':risk.status==='blocked'||risk.status==='signal'?'blocked':'completed',title,description:tr("m11c01af618",{"0":(risk.code??tr("mb85ddb4f8c"))})};
  return {label,active:false,title,event};
 }

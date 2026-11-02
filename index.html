@@ -1,33 +1,33 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="theme-color" content="#0b0d14"/><title>AI 可视化交易 · 你的策略工作台</title><link rel="stylesheet" href="/styles.css"/><link rel="stylesheet" href="/account.css"/><link rel="stylesheet" href="/workspace.css"/></head>
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="theme-color" content="#0b0d14"/><title data-i18n="m87afb0e5ce">AI 可视化交易 · 你的策略工作台</title><link rel="stylesheet" href="/styles.css"/><link rel="stylesheet" href="/account.css"/><link rel="stylesheet" href="/workspace.css"/><link rel="stylesheet" href="/i18n.css"/></head>
 <body class="product-page">
-<header class="product-header"><a class="product-brand" href="/" data-navigate="/"><span class="product-mark">✦</span><span>AI 可视化交易<small>YOUR TRADING OFFICE</small></span></a><nav id="desktopNavigation" aria-label="主导航"><a href="/#how-it-works">产品介绍</a></nav><div class="account-entry-actions"><button id="accountOpen" class="account-trigger" type="button" aria-haspopup="dialog" aria-controls="accountDialog" aria-expanded="false">登录</button><button id="accountRegister" class="account-trigger account-register-trigger" type="button" aria-haspopup="dialog" aria-controls="accountDialog" aria-expanded="false">注册</button></div></header>
-<main id="productApp" class="product-main"><div class="app-loading" role="status">正在准备你的工作空间…</div></main>
-<footer class="product-footer"><span>✦ AI 可视化交易</span><span>策略有迹可循 · 当前使用模拟资金</span><span>BUILT FOR CLARITY</span></footer>
-<nav id="mobileNavigation" class="mobile-navigation" aria-label="手机导航" hidden></nav>
-<template id="officeTemplate"><div class="private-office"><div class="office-mini-header"><span id="modeLabel">模拟交易</span><div><small id="clockLabel">最近扫描</small> <strong id="clock">—</strong></div></div>
-    <section class="topline" aria-label="账户概要">
-      <span id="deskStatus">正在连接后台</span>
-      <span><span id="topValueLabel">候选数量</span> <strong id="topEquity">—</strong></span>
-      <span><span id="topResultLabel">数值初筛通过</span> <strong id="topPnl">—</strong></span>
-      <span><span id="topProgressLabel">下次扫描</span> <strong id="topProgress">—</strong></span>
+<header class="product-header"><a class="product-brand" href="/" data-navigate="/"><span class="product-mark">✦</span><span><span data-i18n="ma6e8c190cc">AI 可视化交易</span><small>YOUR TRADING OFFICE</small></span></a><nav id="desktopNavigation" aria-label="主导航" data-i18n-aria-label="m9bae680405"><a href="/#how-it-works"><span data-i18n="maf6400cb51">产品介绍</span></a></nav><div class="account-entry-actions"><button id="accountOpen" class="account-trigger" type="button" aria-haspopup="dialog" aria-controls="accountDialog" aria-expanded="false"><span data-i18n="seed.login">登录</span></button><button id="accountRegister" class="account-trigger account-register-trigger" type="button" aria-haspopup="dialog" aria-controls="accountDialog" aria-expanded="false"><span data-i18n="mc4fb62202b">注册</span></button></div></header>
+<main id="productApp" class="product-main"><div class="app-loading" role="status"><span data-i18n="m1301ac26a1">正在准备你的工作空间…</span></div></main>
+<footer class="product-footer"><span><span data-i18n="m9d073a756e">✦ AI 可视化交易</span></span><span><span data-i18n="m8ca4ee4753">策略有迹可循 · 当前使用模拟资金</span></span><span>BUILT FOR CLARITY</span></footer>
+<nav id="mobileNavigation" class="mobile-navigation" aria-label="手机导航" data-i18n-aria-label="md4d72cf314" hidden></nav>
+<template id="officeTemplate"><div class="private-office"><div class="office-mini-header"><span id="modeLabel"><span data-i18n="mbe6940544c">模拟交易</span></span><div><small id="clockLabel"><span data-i18n="m1e61a9b37c">最近扫描</span></small> <strong id="clock">—</strong></div></div>
+    <section class="topline" aria-label="账户概要" data-i18n-aria-label="m3b3002f65e">
+      <span id="deskStatus"><span data-i18n="mf620185b8c">正在连接后台</span></span>
+      <span><span id="topValueLabel"><span data-i18n="mc70e3bb74f">候选数量</span></span> <strong id="topEquity">—</strong></span>
+      <span><span id="topResultLabel"><span data-i18n="m10e689c945">数值初筛通过</span></span> <strong id="topPnl">—</strong></span>
+      <span><span id="topProgressLabel"><span data-i18n="mb504ee8960">下次扫描</span></span> <strong id="topProgress">—</strong></span>
     </section>
 
-    <section class="observation-controls" id="observationControls" aria-label="扫描记录选择">
-      <label for="runSelect">扫描记录</label><select id="runSelect"><option value="">最新扫描</option></select>
-      <button type="button" id="refreshObservation">刷新记录</button><span id="syncStatus" role="status">正在读取后台记录…</span>
+    <section class="observation-controls" id="observationControls" aria-label="扫描记录选择" data-i18n-aria-label="mfa9f3e63f4">
+      <label for="runSelect"><span data-i18n="m26b49c987e">扫描记录</span></label><select id="runSelect"><option value="" data-i18n="md288d6da94">最新扫描</option></select>
+      <button type="button" id="refreshObservation"><span data-i18n="m621e17c543">刷新记录</span></button><span id="syncStatus" role="status"><span data-i18n="m66a3947793">正在读取后台记录…</span></span>
     </section>
     <div class="observation-alert" id="connectionBanner" role="status" hidden></div>
     <div class="observation-alert" id="observationAlert" role="status" hidden></div>
-    <section class="source-overview" id="sourceStatuses" aria-label="热门榜来源状态"></section>
+    <section class="source-overview" id="sourceStatuses" aria-label="热门榜来源状态" data-i18n-aria-label="m35d6ab0495"></section>
 
-    <section class="agent-grid" id="agentGrid" aria-label="办公室角色状态"></section>
+    <section class="agent-grid" id="agentGrid" aria-label="办公室角色状态" data-i18n-aria-label="m50cb909010"></section>
 
-    <section class="office-board" aria-label="交易办公室">
+    <section class="office-board" aria-label="交易办公室" data-i18n-aria-label="mee617f6934">
       <div class="board-head">
-        <div><span class="section-kicker">01 / LIVE WORKSPACE</span><h2>交易办公室 <span>TRADING FLOOR</span></h2></div>
-        <div class="phase-chip"><span class="pulse-dot"></span><span id="phaseLabel">待命</span></div>
+        <div><span class="section-kicker">01 / LIVE WORKSPACE</span><h2><span data-i18n="mee617f6934">交易办公室</span> <span>TRADING FLOOR</span></h2></div>
+        <div class="phase-chip"><span class="pulse-dot"></span><span id="phaseLabel"><span data-i18n="m1a474c3207">待命</span></span></div>
       </div>
 
       <div class="office-scene">
@@ -40,62 +40,62 @@
         <div class="main-screen">
           <div class="screen-top"><span class="screen-logo">◕</span><span id="marketChainLabel">MARKET</span><span id="screenPrice">—</span></div>
           <div class="screen-chart" id="marketChart"></div>
-          <div class="screen-bottom"><span id="screenSymbol">—</span><span id="screenStatus">等待扫描</span></div>
+          <div class="screen-bottom"><span id="screenSymbol">—</span><span id="screenStatus"><span data-i18n="m69722e50ab">等待扫描</span></span></div>
         </div>
 
-        <div class="workstations" id="workstations" aria-label="角色工位"></div>
+        <div class="workstations" id="workstations" aria-label="角色工位" data-i18n-aria-label="m640c71dcef"></div>
         <div class="office-floor-grid" aria-hidden="true"></div>
         <div class="floor-caption"><span>SCANNING → VETTING → PICKING → SIZING → FILLING → EXITING</span><span class="floor-running">● SYSTEM LOOP</span></div>
       </div>
 
       <div class="playback-bar" id="playbackBar" hidden>
         <div class="playback-actions">
-          <button class="icon-btn" id="restartBtn" type="button" aria-label="重新播放" title="重新播放">↺</button>
-          <button class="icon-btn" id="prevBtn" type="button" aria-label="上一步" title="上一步">❮</button>
-          <button class="play-btn" id="playBtn" type="button" aria-label="暂停播放"><span id="playIcon">Ⅱ</span><span id="playText">暂停</span></button>
-          <button class="icon-btn" id="nextBtn" type="button" aria-label="下一步" title="下一步">❯</button>
+          <button class="icon-btn" id="restartBtn" type="button" aria-label="重新播放" data-i18n-aria-label="mdc4db96376" title="重新播放" data-i18n-title="mdc4db96376">↺</button>
+          <button class="icon-btn" id="prevBtn" type="button" aria-label="上一步" data-i18n-aria-label="mda336fdc0d" title="上一步" data-i18n-title="mda336fdc0d">❮</button>
+          <button class="play-btn" id="playBtn" type="button" aria-label="暂停播放" data-i18n-aria-label="m9d454a29c4"><span id="playIcon">Ⅱ</span><span id="playText"><span data-i18n="m8d12fc0d4e">暂停</span></span></button>
+          <button class="icon-btn" id="nextBtn" type="button" aria-label="下一步" data-i18n-aria-label="macfc4e74a6" title="下一步" data-i18n-title="macfc4e74a6">❯</button>
         </div>
-        <div class="timeline-wrap"><input id="timeline" type="range" min="0" max="0" value="0" aria-label="回放进度" /><div class="timeline-labels"><span id="timelineStart">—</span><span id="timelineNow">—</span><span id="timelineEnd">—</span></div></div>
-        <button class="speed-btn" id="speedBtn" type="button" aria-label="播放速度">1×</button>
+        <div class="timeline-wrap"><input id="timeline" type="range" min="0" max="0" value="0" aria-label="回放进度" data-i18n-aria-label="ma8e54d6698" /><div class="timeline-labels"><span id="timelineStart">—</span><span id="timelineNow">—</span><span id="timelineEnd">—</span></div></div>
+        <button class="speed-btn" id="speedBtn" type="button" aria-label="播放速度" data-i18n-aria-label="mc114a632b2">1×</button>
       </div>
     </section>
 
-    <section class="performance" id="observationSummary" aria-label="观察结果">
-      <div class="panel-title-row"><div><span class="section-kicker">02 / OBSERVATION SUMMARY</span><h2>本轮观察</h2></div><span class="panel-meta" id="observationMeta">只记录候选与检查，不产生订单或收益</span></div>
+    <section class="performance" id="observationSummary" aria-label="观察结果" data-i18n-aria-label="mc0a9f750a6">
+      <div class="panel-title-row"><div><span class="section-kicker">02 / OBSERVATION SUMMARY</span><h2><span data-i18n="m0776677282">本轮观察</span></h2></div><span class="panel-meta" id="observationMeta"><span data-i18n="mc04397d81b">只记录候选与检查，不产生订单或收益</span></span></div>
       <div class="observation-stats" id="observationStats"></div>
     </section>
 
-    <section class="performance" id="paperAccountPanel" aria-label="模拟现金账户" hidden>
-      <div class="panel-title-row"><h2>模拟账户 <span>PAPER ACCOUNT</span></h2></div>
+    <section class="performance" id="paperAccountPanel" aria-label="模拟现金账户" data-i18n-aria-label="m3afe8b7ca5" hidden>
+      <div class="panel-title-row"><h2><span data-i18n="m9ee75c455d">模拟账户</span> <span>PAPER ACCOUNT</span></h2></div>
       <div id="paperAccountContent" class="paper-account-content"></div>
     </section>
 
-    <section class="performance" id="accountPanel" aria-label="模拟账户走势" hidden>
-      <div class="panel-title-row"><div><span class="section-kicker">02 / ACCOUNT PERFORMANCE</span><h2>模拟账户走势</h2></div><span class="panel-meta">起始资金 <span id="openingBalance">—</span> · 含模拟手续费</span></div>
+    <section class="performance" id="accountPanel" aria-label="模拟账户走势" data-i18n-aria-label="maee56d31fd" hidden>
+      <div class="panel-title-row"><div><span class="section-kicker">02 / ACCOUNT PERFORMANCE</span><h2><span data-i18n="maee56d31fd">模拟账户走势</span></h2></div><span class="panel-meta"><span data-i18n="md4b433f79b">起始资金</span> <span id="openingBalance">—</span> <span data-i18n="m76de5f6047">· 含模拟手续费</span></span></div>
       <div class="performance-content"><div class="equity-chart" id="equityChart"></div><div class="balance-stat"><span>ACCOUNT EQUITY</span><strong id="balanceBig">—</strong><small id="balanceDelta">—</small></div></div>
     </section>
 
     <div class="lower-grid">
-      <section class="detail-panel" aria-label="候选代币与决策详情">
-        <div class="panel-title-row"><div><span class="section-kicker">03 / CANDIDATE REVIEW</span><h2>候选与判断</h2></div><span class="panel-meta" id="candidateCount">0 个候选</span></div>
+      <section class="detail-panel" aria-label="候选代币与决策详情" data-i18n-aria-label="mf437c87975">
+        <div class="panel-title-row"><div><span class="section-kicker">03 / CANDIDATE REVIEW</span><h2><span data-i18n="m9bf90cc813">候选与判断</span></h2></div><span class="panel-meta" id="candidateCount"><span data-i18n="m511ad28120">0 个候选</span></span></div>
         <div class="candidate-list" id="candidateList"></div>
-        <div class="evidence-head"><span>CHECKS / 审查依据</span><span id="selectedRoleName">点击工位查看角色</span></div>
+        <div class="evidence-head"><span><span data-i18n="m29ffffa8e7">CHECKS / 审查依据</span></span><span id="selectedRoleName"><span data-i18n="m8e6cebb503">点击工位查看角色</span></span></div>
         <div class="evidence-list" id="evidenceList"></div>
       </section>
-      <section class="activity-panel" aria-label="事件与成交记录">
-        <div class="panel-title-row"><div><span class="section-kicker">04 / DECISION LOG</span><h2>办公室流水</h2></div><span class="panel-meta" id="eventCount">1 条事件</span></div>
-        <div class="current-decision"><span id="activeRoleTag">SYSTEM</span><strong id="eventTitle">正在读取办公室记录</strong><p id="eventDescription">等待后台状态。</p></div>
+      <section class="activity-panel" aria-label="事件与成交记录" data-i18n-aria-label="mb521d4e031">
+        <div class="panel-title-row"><div><span class="section-kicker">04 / DECISION LOG</span><h2><span data-i18n="m0c64221263">办公室流水</span></h2></div><span class="panel-meta" id="eventCount"><span data-i18n="me34fd6a328">1 条事件</span></span></div>
+        <div class="current-decision"><span id="activeRoleTag">SYSTEM</span><strong id="eventTitle"><span data-i18n="m327ff39141">正在读取办公室记录</span></strong><p id="eventDescription"><span data-i18n="m8d2be859c3">等待后台状态。</span></p></div>
         <div class="activity-list" id="activityList"></div>
-        <div class="orders-head">成交记录 <span id="orderCount">0 笔</span></div>
+        <div class="orders-head"><span data-i18n="mc30e3eae0c">成交记录</span> <span id="orderCount"><span data-i18n="m789684388f">0 笔</span></span></div>
         <div class="order-list" id="orderList"></div>
       </section>
     </div>
 
-<footer class="footer"><span>你的策略，独立运行</span><span id="modeDescription">模拟交易 · 不使用真实资金</span></footer></div></template>
+<footer class="footer"><span><span data-i18n="m5e19a8807e">你的策略，独立运行</span></span><span id="modeDescription"><span data-i18n="m45897de526">模拟交易 · 不使用真实资金</span></span></footer></div></template>
   <dialog id="accountDialog" class="account-drawer" aria-labelledby="accountTitle">
-    <header class="account-drawer-header"><button id="accountBack" class="account-back" type="button" aria-label="返回资产总览" hidden>‹</button><h2 id="accountTitle" tabindex="-1">登录账户</h2><button id="accountClose" class="account-close" type="button" aria-label="关闭账户面板">×</button></header>
+    <header class="account-drawer-header"><button id="accountBack" class="account-back" type="button" aria-label="返回资产总览" data-i18n-aria-label="m33885c95f7" hidden>‹</button><h2 id="accountTitle" tabindex="-1"><span data-i18n="m84ff538db4">登录账户</span></h2><button id="accountClose" class="account-close" type="button" aria-label="关闭账户面板" data-i18n-aria-label="mb09e5eacea">×</button></header>
     <div id="accountContent" class="account-drawer-content"></div>
   </dialog>
-<dialog id="strategyStopDialog" class="strategy-stop-dialog" aria-labelledby="strategyStopTitle"><h2 id="strategyStopTitle">停止这次运行？</h2><p>停止后不再寻找新机会或买入。已有持仓会继续尝试按有效报价退出，完成退出后才显示已停止。</p><div><button id="cancelStrategyStop" class="ws-secondary" type="button">继续运行</button><button id="confirmStrategyStop" class="ws-danger" type="button">确认停止</button></div></dialog>
+<dialog id="strategyStopDialog" class="strategy-stop-dialog" aria-labelledby="strategyStopTitle"><h2 id="strategyStopTitle"><span data-i18n="m134eea4fd3">停止这次运行？</span></h2><p><span data-i18n="m676b771966">停止后不再寻找新机会或买入。已有持仓会继续尝试按有效报价退出，完成退出后才显示已停止。</span></p><div><button id="cancelStrategyStop" class="ws-secondary" type="button"><span data-i18n="md3132dc0ec">继续运行</span></button><button id="confirmStrategyStop" class="ws-danger" type="button"><span data-i18n="ma230671d50">确认停止</span></button></div></dialog>
 <script type="module" src="/app.js"></script>
 </body></html>

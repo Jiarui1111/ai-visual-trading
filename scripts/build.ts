@@ -31,6 +31,7 @@ await Promise.all([
   copyFile(resolve(root, 'src/client/styles.css'), resolve(publicDir, 'styles.css')),
   copyFile(resolve(root, 'src/client/account/styles.css'), resolve(publicDir, 'account.css')),
   copyFile(resolve(root, 'src/client/workspace/styles.css'), resolve(publicDir, 'workspace.css')),
+  copyFile(resolve(root, 'src/client/i18n/styles.css'), resolve(publicDir, 'i18n.css')),
 ]);
 
 console.log('Built client and server in dist/');

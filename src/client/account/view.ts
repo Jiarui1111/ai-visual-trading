@@ -1,3 +1,4 @@
+import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import {authenticationView} from './authView.ts';
 import type {AuthenticationPurpose} from '../../shared/account.ts';
 import type {AccountSession} from '../../shared/account.ts';
@@ -6,36 +7,36 @@ export type AccountView='overview'|'deposit'|'withdraw'|'records'|'profile';
 export interface AccountState {session:AccountSession|null;authMode:AuthenticationPurpose;view:AccountView;loading:boolean;busy:boolean;error:string;notice:string;email:string;code:string;challengeId:string;codeExpiresAt:string;resendAt:number;filter:'all'|'deposit'|'withdraw';}
 export const emptyAccountState=():AccountState=>({session:null,authMode:'login',view:'overview',loading:false,busy:false,error:'',notice:'',email:'',code:'',challengeId:'',codeExpiresAt:'',resendAt:0,filter:'all'});
 const icon=(text:string)=>`<span class="account-icon" aria-hidden="true">${text}</span>`;
-const paused=(name:string)=>`<div class="funding-paused">${icon('◷')}<h3>暂未开放${name}</h3><p>币种、网络和平台钱包尚未配置。配置完成后会在这里显示可用信息。</p></div>`;
+const paused=(name:string)=>`<div class="funding-paused">${(icon('◷'))}<h3>${(th("m98c9b122a6"))}${(name)}</h3><p>${(th("m6bd414b375"))}</p></div>`;
 function overview():string {
- return `<div class="account-balance"><div class="account-balance-top"><span>账户余额</span><span class="account-status">资金服务待开通</span></div><strong>0.00 <small>—</small></strong><p>币种与网络待配置</p><div class="account-balance-split"><span>可用余额 <b>0.00</b></span><span>冻结余额 <b>0.00</b></span></div></div>
- <div class="account-actions"><button type="button" data-view="deposit">${icon('↓')}充值</button><button type="button" data-view="withdraw">${icon('↑')}提现</button></div>
- <div class="account-notice">真实资金账户尚未开放。办公室使用独立模拟资金，模拟本金和收益不能充值或提现。</div>
- <button class="account-menu" type="button" data-view="records"><span>${icon('≡')}资金记录</span><span aria-hidden="true">›</span></button>
- <button class="account-menu" type="button" data-view="profile"><span>${icon('◉')}我的账户</span><span aria-hidden="true">›</span></button>
- <div class="account-section-title"><h3>最近记录</h3><button type="button" class="account-text-button" data-view="records">查看全部</button></div><div class="account-empty">暂无资金记录</div>`;
+ return `<div class="account-balance"><div class="account-balance-top"><span>${(th("mbc11495c5a"))}</span><span class="account-status">${(th("md6fea55456"))}</span></div><strong>0.00 <small>—</small></strong><p>${(th("m02c3409df1"))}</p><div class="account-balance-split"><span>${(th("mffcbda29a5"))} <b>0.00</b></span><span>${(th("m4fa4bb0b82"))} <b>0.00</b></span></div></div>
+ <div class="account-actions"><button type="button" data-view="deposit">${(icon('↓'))}${(th("m2c363db2ea"))}</button><button type="button" data-view="withdraw">${(icon('↑'))}${(th("mdf9d5cbb40"))}</button></div>
+ <div class="account-notice">${(th("m9552086fac"))}</div>
+ <button class="account-menu" type="button" data-view="records"><span>${(icon('≡'))}${(th("m10836a18ac"))}</span><span aria-hidden="true">›</span></button>
+ <button class="account-menu" type="button" data-view="profile"><span>${(icon('◉'))}${(th("m6c2eb6ceec"))}</span><span aria-hidden="true">›</span></button>
+ <div class="account-section-title"><h3>${(th("m017a5a89ff"))}</h3><button type="button" class="account-text-button" data-view="records">${(th("mfa2ff3c379"))}</button></div><div class="account-empty">${(th("m8889961804"))}</div>`;
 }
 function deposit():string {
- return `<div class="account-asset-chip">币种 <b>待配置</b><span>网络 <b>待配置</b></span></div>${paused('充值')}
- <div class="account-address-placeholder"><span aria-hidden="true">▦</span><p>开通后显示专属充值地址与二维码</p></div>
- <button class="account-primary" type="button" disabled>充值暂未开放</button><p class="account-footnote">请勿向任何占位地址转账。平台只会在确认到账后更新余额。</p><button class="account-text-button" data-view="records" type="button">查看充值记录</button>`;
+ return `<div class="account-asset-chip">${(th("m9677f386bd"))} <b>${(th("med2185cbc0"))}</b><span>${(th("m97b31b5d63"))} <b>${(th("med2185cbc0"))}</b></span></div>${(paused(tr("m2c363db2ea")))}
+ <div class="account-address-placeholder"><span aria-hidden="true">▦</span><p>${(th("mf38f866b63"))}</p></div>
+ <button class="account-primary" type="button" disabled>${(th("mfea6fcbb60"))}</button><p class="account-footnote">${(th("m6bab2b4a88"))}</p><button class="account-text-button" data-view="records" type="button">${(th("ma4b508324f"))}</button>`;
 }
 function withdraw():string {
- return `<div class="account-asset-chip">币种 <b>待配置</b><span>网络 <b>待配置</b></span></div>${paused('提现')}
- <div class="account-form"><label for="withdrawAddress">收款地址</label><input id="withdrawAddress" placeholder="网络开通后可填写" disabled/><label for="withdrawAmount">到账金额 <small>可用余额 0.00</small></label><div class="account-amount-input"><input id="withdrawAmount" inputmode="decimal" placeholder="0.00" disabled/><button type="button" disabled>最大</button></div></div>
- <dl class="account-costs"><div><dt>到账金额</dt><dd>—</dd></div><div><dt>提现手续费</dt><dd>—</dd></div><div><dt>预计冻结</dt><dd>—</dd></div></dl><button class="account-primary" type="button" disabled>提现暂未开放</button><p class="account-footnote">开通后需完成身份验证并提交审核。审核、发送和链上确认会分别显示进度。</p>`;
+ return `<div class="account-asset-chip">${(th("m9677f386bd"))} <b>${(th("med2185cbc0"))}</b><span>${(th("m97b31b5d63"))} <b>${(th("med2185cbc0"))}</b></span></div>${(paused(tr("mdf9d5cbb40")))}
+ <div class="account-form"><label for="withdrawAddress">${(th("mbad3182047"))}</label><input id="withdrawAddress" placeholder="${(th("md9e7a88d49"))}" disabled/><label for="withdrawAmount">${(th("mdb0b3a249c"))} <small>${(th("me8089558a0"))}</small></label><div class="account-amount-input"><input id="withdrawAmount" inputmode="decimal" placeholder="0.00" disabled/><button type="button" disabled>${(th("m9730c15f3c"))}</button></div></div>
+ <dl class="account-costs"><div><dt>${(th("mdb0b3a249c"))}</dt><dd>—</dd></div><div><dt>${(th("mc613813e21"))}</dt><dd>—</dd></div><div><dt>${(th("mccbc80f9d3"))}</dt><dd>—</dd></div></dl><button class="account-primary" type="button" disabled>${(th("m50ecd5d066"))}</button><p class="account-footnote">${(th("ma4b8046268"))}</p>`;
 }
 function records(state:AccountState):string {
- return `<div class="account-filters" aria-label="资金记录类型">${(['all','deposit','withdraw'] as const).map((filter,i)=>`<button type="button" data-filter="${filter}" aria-pressed="${state.filter===filter}">${['全部','充值','提现'][i]}</button>`).join('')}</div><div class="account-empty account-records-empty">${icon('≡')}<h3>暂无资金记录</h3><p>充值、提现及处理进度将在这里显示。</p></div>`;
+ return `<div class="account-filters" aria-label="${(th("mee337718a3"))}">${((['all','deposit','withdraw'] as const).map((filter,i)=>`<button type="button" data-filter="${filter}" aria-pressed="${state.filter===filter}">${[tr("m5c55a67935"),tr("m2c363db2ea"),tr("mdf9d5cbb40")][i]}</button>`).join(''))}</div><div class="account-empty account-records-empty">${(icon('≡'))}<h3>${(th("m8889961804"))}</h3><p>${(th("m83508b8d41"))}</p></div>`;
 }
 function profile(session:AccountSession):string {
- return `<div class="account-profile-avatar" aria-hidden="true">${e(session.user!.email[0].toUpperCase())}</div><h3 class="account-profile-email">${e(session.user!.email)}</h3>
- <dl class="account-costs"><div><dt>用户编号</dt><dd class="account-wrap">${e(session.user!.id)}</dd></div><div><dt>登录方式</dt><dd>${session.user!.authProvider==='google'?'Google 账号':session.delivery==='local'?'本地验证码联调':'邮箱验证码'}</dd></div></dl>
- <div class="account-security"><h3>账户安全</h3><p>提现开放前需接入二次验证及安全保护。当前尚未开放真实收付款。</p></div><button class="account-secondary" type="button" data-action="logout">退出登录</button>`;
+ return `<div class="account-profile-avatar" aria-hidden="true">${(e(session.user!.email[0].toUpperCase()))}</div><h3 class="account-profile-email">${(e(session.user!.email))}</h3>
+ <dl class="account-costs"><div><dt>${(th("m42dff475ce"))}</dt><dd class="account-wrap">${(e(session.user!.id))}</dd></div><div><dt>${(th("m80527b7d0f"))}</dt><dd>${(session.user!.authProvider==='google'?tr("m1655dee20e"):session.delivery==='local'?tr("m7cc4b8e89d"):tr("m3acdd163e6"))}</dd></div></dl>
+ <div class="account-security"><h3>${(th("m025ce93847"))}</h3><p>${(th("m955f05dd6f"))}</p></div><button class="account-secondary" type="button" data-action="logout">${(th("m3ab8cc1593"))}</button>`;
 }
 export function accountView(state:AccountState):string {
- const message=`${state.error?`<p class="account-error" role="alert">${e(state.error)}</p>`:''}${state.notice?`<p class="account-notice" role="status">${e(state.notice)}</p>`:''}`;
- if(state.loading)return '<div class="account-empty" role="status">正在读取账户…</div>';
+ const message=`${state.error?`<p class="account-error" role="alert">${e(trText(state.error))}</p>`:''}${state.notice?`<p class="account-notice" role="status">${e(trText(state.notice))}</p>`:''}`;
+ if(state.loading)return `<div class="account-empty" role="status">${(th("m1e22b7dc30"))}</div>`;
  if(!state.session?.authenticated)return message+authenticationView(state);
  const content=state.view==='overview'?overview():state.view==='deposit'?deposit():state.view==='withdraw'?withdraw():state.view==='records'?records(state):profile(state.session);
  return message+content;

@@ -1,3 +1,4 @@
+import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type {AuthenticationPurpose} from '../../shared/account.ts';
 import {AccountSessionLoader} from './session.ts';
 import {accountView,emptyAccountState,type AccountView} from './view.ts';
@@ -15,7 +16,7 @@ const sessionLoader=new AccountSessionLoader(getAccountSession);
 const titles:Record<AccountView,string>={overview:'我的资产',deposit:'充值',withdraw:'提现',records:'资金记录',profile:'我的账户'};
 let publishedSession:typeof state.session=null;
 let countdown:ReturnType<typeof setInterval>|null=null;
-function updateCountdown(){const expiry=document.getElementById('codeExpiry');if(expiry&&state.codeExpiresAt&&Date.now()>=Date.parse(state.codeExpiresAt))expiry.textContent='验证码已过期，请重新发送。';const button=document.getElementById('resendCode') as HTMLButtonElement|null;if(!button)return;const seconds=Math.max(0,Math.ceil((state.resendAt-Date.now())/1000));button.disabled=state.busy||seconds>0;button.textContent=seconds?`${seconds} 秒后重新发送`:'重新发送验证码';}
+function updateCountdown(){const expiry=document.getElementById('codeExpiry');if(expiry&&state.codeExpiresAt&&Date.now()>=Date.parse(state.codeExpiresAt))expiry.textContent=tr("maa19588f84");const button=document.getElementById('resendCode') as HTMLButtonElement|null;if(!button)return;const seconds=Math.max(0,Math.ceil((state.resendAt-Date.now())/1000));button.disabled=state.busy||seconds>0;button.textContent=seconds?tr("mf44d0124d7",{"0":(seconds)}):tr("me9dce4eec6");}
 function render(focusId?:string){
  if(state.session&&state.session!==publishedSession){publishedSession=state.session;window.dispatchEvent(new CustomEvent('account:session',{detail:state.session}));}
  const active=document.activeElement as HTMLElement|null;
@@ -23,11 +24,11 @@ function render(focusId?:string){
  const start=active instanceof HTMLInputElement?active.selectionStart:null;
  const end=active instanceof HTMLInputElement?active.selectionEnd:null;
  content.innerHTML=accountView(state);content.setAttribute('aria-busy',String(state.busy||state.loading));
- title.textContent=state.session?.authenticated?titles[state.view]:state.authMode==='register'?'注册':'登录';
+ title.textContent=state.session?.authenticated?trText(titles[state.view]):state.authMode==='register'?tr("mc4fb62202b"):tr("seed.login");
  dialog.dataset.mode=state.session?.authenticated?'assets':'auth';
  back.hidden=!state.session?.authenticated||state.view==='overview';back.disabled=state.busy;
  if(state.busy)content.querySelectorAll('button').forEach(button=>{button.disabled=true;});
- const email=state.session?.user?.email;trigger.textContent=email?'我的资产':'登录';registerTrigger.hidden=Boolean(email);registerTrigger.disabled=state.busy;trigger.disabled=state.busy;trigger.title=email??'登录并查看资产';updateCountdown();
+ const email=state.session?.user?.email;trigger.textContent=email?tr("m48880f7a54"):tr("seed.login");registerTrigger.hidden=Boolean(email);registerTrigger.disabled=state.busy;trigger.disabled=state.busy;trigger.title=email??tr("mac03dfa366");updateCountdown();
  const emailInput=document.getElementById('accountEmail') as HTMLInputElement|null;const emailSubmit=document.getElementById('accountEmailSubmit') as HTMLButtonElement|null;if(emailInput&&emailSubmit)emailSubmit.disabled=state.busy||!emailInput.validity.valid;
  if(dialog.open&&!state.loading){
   const element=document.getElementById(focusId||oldId);
@@ -40,17 +41,17 @@ async function refresh(){
  if(state.busy)return;
  state.loading=true;render();
  try{const session=await sessionLoader.read();if(!session)return;state.session=session;state.error='';state.loading=false;render(!session.authenticated?(state.challengeId?'accountCode':'accountEmail'):undefined);}
- catch(error){state.error=error instanceof Error?error.message:'账户服务暂不可用。';state.loading=false;render();}
+ catch(error){state.error=error instanceof Error?error.message:tr("m6e4f69c7e1");state.loading=false;render();}
 }
 async function action(work:()=>Promise<void>){
  if(state.busy)return;
  sessionLoader.invalidate();state.loading=false;state.busy=true;state.error='';state.notice='';render();
- try{await work();}catch(error){state.error=error instanceof Error?error.message:'操作未完成，请重试。';}
+ try{await work();}catch(error){state.error=error instanceof Error?error.message:tr("mdcd31a1d63");}
  finally{sessionLoader.invalidate();state.busy=false;render(!state.session?.authenticated?(state.challengeId?'accountCode':'accountEmail'):undefined);}
 }
 async function sendCode(){
  const result=await sendAccountCode(state.email,state.authMode);state.challengeId=result.challengeId;state.codeExpiresAt=result.expiresAt;state.code='';state.resendAt=Date.now()+60000;
- state.notice=result.delivery==='local'?'验证码已输出到服务终端，未发送邮件。':'验证码已发送，请检查邮箱。';
+ state.notice=result.delivery==='local'?tr("m014167c58d"):tr("mdd9c60a438");
 }
 function setAuthMode(mode:AuthenticationPurpose){state.authMode=mode;state.challengeId='';state.code='';state.codeExpiresAt='';state.notice='';state.error='';}
 function open(mode:AuthenticationPurpose,button:HTMLButtonElement,feedback?:GoogleReturn){
@@ -77,17 +78,19 @@ content.addEventListener('click',event=>{
  const button=(event.target as Element).closest<HTMLButtonElement>('button');if(!button||button.disabled||state.busy)return;
  const mode=button.dataset.authMode;if(mode==='login'||mode==='register'){setAuthMode(mode);render('accountEmail');return;}
  if(button.dataset.action==='google'){
-  if(!state.session?.googleConfigured){state.error='';state.notice='Google 登录暂未开通，请先使用邮箱方式。';render();return;}
+  if(!state.session?.googleConfigured){state.error='';state.notice=tr("m9696bfe8a2");render();return;}
   void action(async()=>{const url=await startGoogleAuthentication(state.authMode);window.location.assign(url);});return;
  }
  const view=button.dataset.view;if(view&&Object.hasOwn(titles,view)){state.view=view as AccountView;state.notice='';state.error='';render();}
  const filter=button.dataset.filter;if(filter==='all'||filter==='deposit'||filter==='withdraw'){state.filter=filter;render();}
  if(button.dataset.action==='change-email'){state.challengeId='';state.codeExpiresAt='';state.code='';state.notice='';state.error='';render();}
  if(button.dataset.action==='resend')void action(sendCode);
- if(button.dataset.action==='logout')void action(async()=>{await logoutAccount();state.session=await getAccountSession();state.challengeId='';state.code='';state.codeExpiresAt='';state.authMode='login';state.notice='已退出登录。';});
+ if(button.dataset.action==='logout')void action(async()=>{await logoutAccount();state.session=await getAccountSession();state.challengeId='';state.code='';state.codeExpiresAt='';state.authMode='login';state.notice=tr("m5a6ab4b41b");});
 });
 const googleReturn=readGoogleReturn(window.location.search);
 if(googleReturn){
  window.history.replaceState(null,'',window.location.pathname+googleReturn.cleanSearch+window.location.hash);
  open(googleReturn.purpose,googleReturn.purpose==='register'?registerTrigger:trigger,googleReturn);
 }else void refresh();
+
+window.addEventListener('language:change',()=>{render();});

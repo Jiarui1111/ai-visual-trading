@@ -20,6 +20,10 @@ npm run dev
 
 首次注册验证成功后直接进入工作台；已有账号选择登录，登录不会自动创建新用户。每位用户的任务、模拟本金和成交记录相互隔离。当前使用模拟 USD，不会真实下单；真实充值和提现尚未开放。
 
+## 界面语言
+
+顶栏语言图标可切换 20 种常用语言，包含独立的简体与繁体中文；选择保存在当前浏览器。支持手机与阿拉伯语 RTL。AI 分析、币名和历史事件保留原文。使用与开发说明见[界面语言运行说明](docs/界面语言运行说明.md)。
+
 ## 配置
 
 将 `.env.example` 复制为 `.env`（已有文件不要覆盖），设置 GMGN 与模型凭证。Google 登录同时需要 `GOOGLE_CLIENT_ID` 与 `GOOGLE_CLIENT_SECRET`，回调地址为 `APP_ORIGIN/api/account/google/callback`。本机默认使用 `http://127.0.0.1:8000`。
@@ -49,6 +53,7 @@ src/client/
   account/                  注册、登录、资产抽屉与会话
   observation/              真实扫描、角色、证据及持仓渲染
   render/                   共用场景与角色组件
+  i18n/                     语言字典、偏好、语言面板和显示格式
 scripts/build.ts            TypeScript 前后端构建
 tests/                      策略、身份、数据源、交易与 HTTP 测试
 tests/browser/              隔离 Chrome 端到端回归

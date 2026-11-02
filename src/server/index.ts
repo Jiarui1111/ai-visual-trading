@@ -25,6 +25,7 @@ const staticFiles: Record<string, { file: string; contentType: string }> = {
   '/workspace': {file:'index.html',contentType:'text/html; charset=utf-8'},
   '/office': {file:'index.html',contentType:'text/html; charset=utf-8'},
   '/history': {file:'index.html',contentType:'text/html; charset=utf-8'},
+  '/i18n.css': {file:'i18n.css',contentType:'text/css; charset=utf-8'},
   '/workspace.css': {file:'workspace.css',contentType:'text/css; charset=utf-8'},
   '/index.html': { file: 'index.html', contentType: 'text/html; charset=utf-8' },
   '/app.js': { file: 'app.js', contentType: 'text/javascript; charset=utf-8' },

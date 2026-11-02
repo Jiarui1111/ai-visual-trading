@@ -1,3 +1,4 @@
+import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import {isAccountSession,isAccountUser} from '../../shared/accountValidation.ts';
 import type {AccountSession,AuthenticationPurpose} from '../../shared/account.ts';
 import {validateGoogleAuthorizationUrl} from './google.ts';
@@ -5,15 +6,15 @@ const messages:Record<string,string>={account_not_found:'该邮箱尚未注册�
 async function request(path:string,body?:unknown):Promise<unknown> {
  const response=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(15000)});
  const data:unknown=await response.json();
- if(!response.ok){const code=typeof data==='object'&&data!==null&&'error'in data?String(data.error):'';throw new Error(messages[code]??'账户请求未完成，请稍后重试。');}
+ if(!response.ok){const code=typeof data==='object'&&data!==null&&'error'in data?String(data.error):'';throw new Error((messages[code]?trText(messages[code]):undefined)??tr("mbadd38a9a7"));}
  return data;
 }
-export async function getAccountSession():Promise<AccountSession>{const data=await request('/api/account/session');if(!isAccountSession(data))throw Error('账户数据格式不正确。');return data;}
+export async function getAccountSession():Promise<AccountSession>{const data=await request('/api/account/session');if(!isAccountSession(data))throw Error(tr("mf8f3ac9341"));return data;}
 export async function sendAccountCode(email:string,purpose:AuthenticationPurpose){
  const value=await request('/api/account/code',{email,purpose});
- if(!value||typeof value!=='object'||!('challengeId'in value)||typeof value.challengeId!=='string'||!('expiresAt'in value)||typeof value.expiresAt!=='string'||!Number.isFinite(Date.parse(value.expiresAt))||!('delivery'in value)||!['local','resend'].includes(String(value.delivery)))throw Error('验证码请求结果不正确。');
+ if(!value||typeof value!=='object'||!('challengeId'in value)||typeof value.challengeId!=='string'||!('expiresAt'in value)||typeof value.expiresAt!=='string'||!Number.isFinite(Date.parse(value.expiresAt))||!('delivery'in value)||!['local','resend'].includes(String(value.delivery)))throw Error(tr("m85e989a2d6"));
  return {challengeId:value.challengeId,expiresAt:value.expiresAt,delivery:value.delivery as 'local'|'resend'};
 }
-export async function verifyAccountCode(challengeId:string,email:string,code:string,purpose:AuthenticationPurpose):Promise<void>{const data=await request(purpose==='register'?'/api/account/register':'/api/account/login',{challengeId,email,code});if(!data||typeof data!=='object'||!('user'in data)||!isAccountUser(data.user))throw Error('登录结果不正确。');}
+export async function verifyAccountCode(challengeId:string,email:string,code:string,purpose:AuthenticationPurpose):Promise<void>{const data=await request(purpose==='register'?'/api/account/register':'/api/account/login',{challengeId,email,code});if(!data||typeof data!=='object'||!('user'in data)||!isAccountUser(data.user))throw Error(tr("md65ab9e179"));}
 export async function logoutAccount():Promise<void>{await request('/api/account/logout',{});}
 export async function startGoogleAuthentication(purpose:AuthenticationPurpose):Promise<string>{return validateGoogleAuthorizationUrl(await request('/api/account/google/start',{purpose}));}

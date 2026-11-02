@@ -1,3 +1,5 @@
+import {normalizeAmountInput} from '../i18n/numberInput.ts';
+import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type {AccountSession,AuthenticationPurpose} from '../../shared/account.ts';
 import {activeStrategy,parseStrategyAmount,type StrategyTask,type StrategyDetail} from '../../shared/strategy.ts';
 import type {ObservationRun} from '../../shared/observation.ts';
@@ -29,31 +31,31 @@ function acceptIdentity(next:AccountSession|null):boolean {
 }
 function navigate(path:string){invalidate();history.pushState(null,'',path);viewKey='';detail=null;scan=null;selection.runId='';selection.candidate=null;selection.role=null;failure='';actionFailure=false;notice='';render();void refresh();window.scrollTo({top:0});}
 function nav(){
- const paths=[['/workspace','工作台','▦'],['/office','办公室','◇'],['/history','运行记录','≡']];
+ const paths=[['/workspace',tr("mf9e02d3c13"),'▦'],['/office',tr("me8bfbc191c"),'◇'],['/history',tr("m6e55e0f207"),'≡']];
  const links=paths.map(([path,label])=>`<a href="${path}" data-navigate="${path}"${page()===path?' aria-current="page"':''}>${label}</a>`).join('');
- document.getElementById('desktopNavigation')!.innerHTML=authorized()?links:'<a href="/#how-it-works">运行流程</a><span class="nav-preview-label">SOLANA · AI OFFICE</span>';
+ document.getElementById('desktopNavigation')!.innerHTML=authorized()?links:`<a href="/#how-it-works">${(th("m0272d1a03f"))}</a><span class="nav-preview-label">SOLANA · AI OFFICE</span>`;
  const mobile=document.getElementById('mobileNavigation')!;mobile.hidden=!authorized();
- mobile.innerHTML=paths.map(([path,label,icon])=>`<a href="${path}" data-navigate="${path}"${page()===path?' aria-current="page"':''}><span>${icon}</span>${label}</a>`).join('')+'<button type="button" data-account><span>◎</span>账户</button>';
+ mobile.innerHTML=paths.map(([path,label,icon])=>`<a href="${path}" data-navigate="${path}"${page()===path?' aria-current="page"':''}><span>${icon}</span>${label}</a>`).join('')+`<button type="button" data-account><span>◎</span>${(th("m061246bd31"))}</button>`;
  document.body.classList.toggle('signed-in',authorized());
 }
-function message(){const box=document.getElementById('workspaceMessage');if(box){box.innerHTML=`${failure?`<p class="ws-error" role="alert">${e(failure)}</p>`:''}${notice?`<p class="ws-notice" role="status">${e(notice)}</p>`:''}`;}}
+function message(){const box=document.getElementById('workspaceMessage');if(box){box.innerHTML=`${failure?`<p class="ws-error" role="alert">${e(trText(failure))}</p>`:''}${notice?`<p class="ws-notice" role="status">${e(trText(notice))}</p>`:''}`;}}
 function render(){
  nav();
  if(page()==='/'){viewKey='landing';root.innerHTML=landingView(authorized());return;}
  if(!authorized()){
-  viewKey='guest';root.innerHTML='<section class="workspace-gate"><span class="strategy-symbol">✦</span><h1>你的办公室，等你入场。</h1><p>注册或登录后，即可设置模拟金额，启动专属 AI 团队。</p><div><button class="ws-primary" data-auth="register">注册并开始 ↗</button><button class="ws-secondary" data-auth="login">已有账号，登录</button></div></section>';return;
+  viewKey='guest';root.innerHTML=`<section class="workspace-gate"><span class="strategy-symbol">✦</span><h1>${(th("m97e0d75da0"))}</h1><p>${(th("m745affee3c"))}</p><div><button class="ws-primary" data-auth="register">${(th("m3505fbbdaa"))}</button><button class="ws-secondary" data-auth="login">${(th("m2b0abae625"))}</button></div></section>`;return;
  }
  if(page()==='/office'&&detail){
   const key='office:'+detail.task.id;
-  if(viewKey!==key){root.innerHTML='<div id="workspaceMessage"></div><section class="workspace-heading"><div><span class="ws-eyebrow">YOUR LIVE OFFICE</span><h1>我的交易办公室<span>从发现到执行，每一步清晰可见。</span></h1></div><div id="taskOfficeActions"></div></section><div id="taskOfficeStatus"></div><div id="taskMetrics"></div><section class="equity-panel" id="taskEquity"></section><div id="privateOffice"></div>';document.getElementById('privateOffice')!.append((document.getElementById('officeTemplate') as HTMLTemplateElement).content.cloneNode(true));viewKey=key;}
-  document.getElementById('taskOfficeActions')!.innerHTML=activeStrategy(detail.task)&&detail.task.state!=='stopping'?`<button class="ws-stop" data-stop-task="${e(detail.task.id)}">停止运行</button>`:'<button class="ws-secondary" data-navigate="/workspace">返回工作台</button>';
-  document.getElementById('taskOfficeStatus')!.innerHTML=`<div class="office-task-banner">${status(detail.task)}<span>模拟交易 · ${e(detail.task.id.slice(0,8))}</span><span>${detail.task.state==='stopping'?'新买入已关闭，持仓退出完成后停止。':detail.task.state==='stopped'?'本次运行已结束，以下为保存的记录。':'关闭页面不会停止运行。'}</span></div>`;
+  if(viewKey!==key){root.innerHTML=`<div id="workspaceMessage"></div><section class="workspace-heading"><div><span class="ws-eyebrow">YOUR LIVE OFFICE</span><h1>${(th("m27201543de"))}<span>${(th("m490f2aa4b7"))}</span></h1></div><div id="taskOfficeActions"></div></section><div id="taskOfficeStatus"></div><div id="taskMetrics"></div><section class="equity-panel" id="taskEquity"></section><div id="privateOffice"></div>`;document.getElementById('privateOffice')!.append((document.getElementById('officeTemplate') as HTMLTemplateElement).content.cloneNode(true));viewKey=key;}
+  document.getElementById('taskOfficeActions')!.innerHTML=activeStrategy(detail.task)&&detail.task.state!=='stopping'?`<button class="ws-stop" data-stop-task="${(e(detail.task.id))}">${(th("mfbc8aea48b"))}</button>`:`<button class="ws-secondary" data-navigate="/workspace">${(th("mde7efab05d"))}</button>`;
+  document.getElementById('taskOfficeStatus')!.innerHTML=`<div class="office-task-banner">${(status(detail.task))}<span>${(th("m51a05fe3ca"))} ${(e(detail.task.id.slice(0,8)))}</span><span>${(detail.task.state==='stopping'?tr("m949f099d73"):detail.task.state==='stopped'?tr("m88f50b6605"):tr("m81caaafb21"))}</span></div>`;
   document.getElementById('taskMetrics')!.innerHTML=metrics(detail);document.getElementById('taskEquity')!.innerHTML=equityChart(detail);
-  renderObservation(detail.snapshot,scan??detail.snapshot.latestRun,selection);message();return;
+  renderObservation(detail.snapshot,scan??detail.snapshot.latestRun,selection);document.querySelector('.original-language-note')?.remove();const original=document.createElement('p');original.className='original-language-note';original.textContent=tr('locale.original');document.getElementById('privateOffice')!.prepend(original);for(const id of ['eventTitle','eventDescription','activityList'])document.getElementById(id)?.setAttribute('dir','auto');message();return;
  }
  if(page()==='/office'){
   const current=tasks.find(activeStrategy);viewKey='office-empty';
-  root.innerHTML='<div id="workspaceMessage"></div>'+(current?`<section class="workspace-gate"><span class="strategy-symbol">◇</span><h1>办公室暂不可用。</h1><p>你的任务仍保留，系统会继续尝试恢复。当前无法确认持仓与估值，请勿重复创建任务。</p>${status(current)}<div>${current.state!=='stopping'?`<button class="ws-stop" data-stop-task="${e(current.id)}">停止这次运行</button>`:''}<button class="ws-secondary" data-navigate="/workspace">返回工作台</button></div></section>`:'<section class="workspace-gate"><span class="strategy-symbol">◇</span><h1>团队还在待命。</h1><p>先到工作台设置运行金额，点击开始后，Agent 才会工作。</p><button class="ws-primary" data-navigate="/workspace">设置并开始 ↗</button></section>');message();return;
+  root.innerHTML='<div id="workspaceMessage"></div>'+(current?`<section class="workspace-gate"><span class="strategy-symbol">◇</span><h1>${(th("m9b5aedf810"))}</h1><p>${(th("m8b0e0edcc1"))}</p>${(status(current))}<div>${(current.state!=='stopping'?`<button class="ws-stop" data-stop-task="${(e(current.id))}">${(th("m56fe21dfdf"))}</button>`:'')}<button class="ws-secondary" data-navigate="/workspace">${(th("mde7efab05d"))}</button></div></section>`:`<section class="workspace-gate"><span class="strategy-symbol">◇</span><h1>${(th("m751e8e5877"))}</h1><p>${(th("m770db608e8"))}</p><button class="ws-primary" data-navigate="/workspace">${(th("m8918a18e71"))}</button></section>`);message();return;
  }
  const key=page();
  // Preserve partially entered amount while polling an empty workspace.
@@ -77,22 +79,22 @@ async function refresh(){
  }catch(error){
   if(current!==version||controller.signal.aborted)return;
   if(error instanceof AuthenticationRequired){acceptIdentity(null);render();window.dispatchEvent(new Event('account:refresh'));auth('login');}
-  else{failure=error instanceof Error?error.message:'运行状态更新失败。';if(!document.getElementById('workspaceMessage'))render();message();}
+  else{failure=error instanceof Error?error.message:tr("mdaca0cb843");if(!document.getElementById('workspaceMessage'))render();message();}
  }finally{if(current===version&&!disposed&&authorized()){request=null;timer=setTimeout(()=>{void refresh();},5000);}}
 }
 async function mutation(work:(isCurrent:()=>boolean)=>Promise<void>){
  if(busy||!authorized())return;const owner=session?.user?.id,epoch=identityEpoch;const isCurrent=()=>!disposed&&epoch===identityEpoch&&owner===session?.user?.id;busy=true;invalidate();failure='';actionFailure=false;notice='';root.querySelectorAll<HTMLButtonElement>('button').forEach(b=>{b.disabled=true;});root.setAttribute('aria-busy','true');
- try{await work(isCurrent);}catch(error){if(!isCurrent())return;if(error instanceof AuthenticationRequired){acceptIdentity(null);auth('login');}actionFailure=true;failure=error instanceof Error?error.message:'操作未完成，请重试。';}
+ try{await work(isCurrent);}catch(error){if(!isCurrent())return;if(error instanceof AuthenticationRequired){acceptIdentity(null);auth('login');}actionFailure=true;failure=error instanceof Error?error.message:tr("mdcd31a1d63");}
  finally{busy=false;root.removeAttribute('aria-busy');root.querySelectorAll<HTMLButtonElement>('button').forEach(b=>{b.disabled=false;});viewKey='';render();void refresh();}
 }
 root.addEventListener('submit',event=>{
  const form=event.target as HTMLFormElement;if(form.id!=='strategyForm')return;event.preventDefault();
- const input=document.getElementById('strategyAmount') as HTMLInputElement;const amount=input.value;
- try{parseStrategyAmount(amount);}catch{failure='请输入 $1–$1,000,000 的模拟金额，最多两位小数。';message();input.focus();return;}
+ const input=document.getElementById('strategyAmount') as HTMLInputElement;let amount:string;
+ try{amount=normalizeAmountInput(input.value);}catch{failure=tr("m47a4b9cf8e");message();input.focus();return;}
  if(!pendingStart||pendingStart.amount!==amount)pendingStart={amount,key:crypto.randomUUID()};const pending=pendingStart;
- void mutation(async isCurrent=>{const task=await startTask(pending.amount,pending.key);if(!isCurrent())return;pendingStart=null;tasks=[task,...tasks.filter(t=>t.id!==task.id)];history.pushState(null,'','/office?task='+task.id);notice='团队正在启动，交易仅使用模拟资金。';});
+ void mutation(async isCurrent=>{const task=await startTask(pending.amount,pending.key);if(!isCurrent())return;pendingStart=null;tasks=[task,...tasks.filter(t=>t.id!==task.id)];history.pushState(null,'','/office?task='+task.id);notice=tr("m5eee196f7d");});
 });
-root.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.id==='strategyAmount'){amountDraft=input.value;root.querySelectorAll('[data-amount]').forEach(b=>b.classList.toggle('selected',(b as HTMLElement).dataset.amount===input.value));const hint=document.getElementById('smallAmountHint');if(hint)hint.hidden=Number(input.value)>=170;}});
+root.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.id==='strategyAmount'){amountDraft=input.value;root.querySelectorAll('[data-amount]').forEach(b=>b.classList.toggle('selected',(b as HTMLElement).dataset.amount===input.value));const hint=document.getElementById('smallAmountHint');if(hint){try{hint.hidden=Number(normalizeAmountInput(input.value))>=170;}catch{hint.hidden=true;}}}});
 function globalClick(event:MouseEvent){
  const target=event.target instanceof Element?event.target.closest<HTMLElement>('button,a'):null;if(!target)return;
  if(target.dataset.navigate){event.preventDefault();if(!busy)navigate(target.dataset.navigate);return;}
@@ -109,7 +111,7 @@ function globalClick(event:MouseEvent){
 document.addEventListener('click',globalClick);
 root.addEventListener('change',event=>{const select=event.target as HTMLSelectElement;if(select.id==='runSelect'){selection.runId=select.value;selection.role=null;selection.candidate=null;void refresh();}});
 document.getElementById('cancelStrategyStop')!.addEventListener('click',()=>stopDialog.close());
-document.getElementById('confirmStrategyStop')!.addEventListener('click',()=>{if(busy)return;const id=stopId;stopDialog.close();void mutation(async isCurrent=>{await stopTask(id);if(!isCurrent())return;notice='已请求停止，新买入将关闭；持仓仍会继续尝试退出。';});});
+document.getElementById('confirmStrategyStop')!.addEventListener('click',()=>{if(busy)return;const id=stopId;stopDialog.close();void mutation(async isCurrent=>{await stopTask(id);if(!isCurrent())return;notice=tr("m1ab4ae210f");});});
 window.addEventListener('account:session',event=>{
  const next=(event as CustomEvent<AccountSession>).detail;if(acceptIdentity(next)){render();void refresh();}else nav();
 });
@@ -118,5 +120,7 @@ window.addEventListener('popstate',()=>{invalidate();viewKey='';detail=null;scan
 window.addEventListener('pagehide',()=>{disposed=true;invalidate();});
 window.addEventListener('pageshow',event=>{if(event.persisted){disposed=false;void initialize();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
-async function initialize(){const current=version;try{const next=await getAccountSession();if(current!==version||disposed)return;acceptIdentity(next);}catch{if(current!==version||disposed)return;failure='账户连接暂不可用，请刷新重试。';}render();void refresh();}
+async function initialize(){const current=version;try{const next=await getAccountSession();if(current!==version||disposed)return;acceptIdentity(next);}catch{if(current!==version||disposed)return;failure=tr("m4c03c37072");}render();void refresh();}
 void initialize();
+
+window.addEventListener('language:change',()=>{const active=document.activeElement as HTMLInputElement|null;const id=active?.id;const start=active?.selectionStart,end=active?.selectionEnd;viewKey='';render();if(id){const input=document.getElementById(id);if(input instanceof HTMLInputElement){input.focus({preventScroll:true});if(input.type!=='email'&&start!==null&&start!==undefined&&end!==null&&end!==undefined)input.setSelectionRange(start,end);}}});

@@ -1,5 +1,6 @@
 /** Isolated browser regression suite. No .env, user databases or live market requests. */
 import assert from 'node:assert/strict';
+import {verifyLanguages,verifyPublicLanguages} from './languages.ts';
 import {spawn} from 'node:child_process';
 import {mkdtempSync,readFileSync,writeFileSync,existsSync,rmSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -56,7 +57,7 @@ try{
  async function wait(expression:string){for(let i=0;i<120;i++){try{if(await evaluate(expression))return;}catch{}await delay(75);}throw Error('Timeout: '+expression);}
  async function shot(name:string){await delay(250);const r=await send('Page.captureScreenshot',{format:'png'});writeFileSync(join(artifacts,name+'.png'),Buffer.from(r.data,'base64'));}
  async function viewport(width:number){await send('Emulation.setDeviceMetricsOverride',{width,height:width<500?844:1100,deviceScaleFactor:1,mobile:width<500});}
- await send('Runtime.enable');await send('Page.enable');await viewport(1440);
+ await send('Runtime.enable');await send('Page.enable');await send('Page.addScriptToEvaluateOnNewDocument',{source:"if(!localStorage.getItem('ai-trading.locale'))localStorage.setItem('ai-trading.locale','zh-Hans');"});await viewport(1440);
  await send('Fetch.enable',{patterns:[{urlPattern:origin+'/api/account/session'},{urlPattern:origin+'/api/strategy/tasks'},{urlPattern:origin+'/api/strategy/tasks/*'},{urlPattern:'https://accounts.google.com/*'}]});
  await send('Page.navigate',{url:origin+'/'});for(let i=0;i<100&&!held;i++)await delay(50);assert.ok(held);
  // Register while the workspace's original anonymous session response remains in flight.
@@ -68,6 +69,7 @@ try{
  const guest={authenticated:false,user:null,delivery:'local',googleConfigured:true,funding:{enabled:false,reason:'network_not_configured',asset:null,network:null,availableUnits:'0',frozenUnits:'0',totalUnits:'0',records:[]}};
  await send('Fetch.fulfillRequest',{requestId:held,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify(guest)).toString('base64')});await delay(200);
  assert.ok(await evaluate('Boolean(document.getElementById("strategyAmount"))'),'late guest response replaced authenticated workspace');assert.equal(scans,0);
+ await verifyLanguages(send,evaluate,wait,port,origin,shot);assert.equal(scans,0);
  await shot('workspace-ready-desktop');await viewport(390);await shot('workspace-ready-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
  // A failed start must keep the amount and reuse the key on retry.
  await evaluate(`document.getElementById('strategyAmount').value='250.25';document.getElementById('strategyAmount').dispatchEvent(new Event('input',{bubbles:true}))`);failStart=true;
@@ -85,6 +87,7 @@ try{
  await evaluate('document.querySelector("[data-account]").click()');await wait('document.querySelector("[data-view=profile]")');await evaluate('document.querySelector("[data-view=profile]").click();document.querySelector("[data-action=logout]").click()');await wait('document.querySelector(".workspace-gate")');assert.equal(await evaluate('document.querySelectorAll(".history-task").length'),0);
  assert.equal(await evaluate('(async()=> (await fetch("/api/strategy/tasks")).status)()'),401);
  await evaluate('document.getElementById("accountClose").click()');await send('Page.navigate',{url:origin+'/'});await wait('document.querySelector(".landing-hero")');await viewport(1440);await shot('workspace-landing-desktop');await viewport(390);await shot('workspace-landing-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+ await verifyPublicLanguages(send,evaluate,wait,shot);
  // Independent Google identity registers into a fresh, empty workspace.
  await evaluate('document.getElementById("accountRegister").click()');await wait('document.querySelector("[data-action=google]") && !document.querySelector("[data-action=google]").disabled');await evaluate('document.querySelector("[data-action=google]").click()');await wait('location.pathname==="/workspace" && document.getElementById("strategyAmount")');assert.equal(await evaluate('document.querySelectorAll(".history-task").length'),0);
  // Old POST success and 401 responses must not mutate another signed-in account.
