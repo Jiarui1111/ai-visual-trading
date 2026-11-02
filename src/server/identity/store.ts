@@ -3,6 +3,7 @@ import {randomBytes,randomInt,randomUUID,createHmac,createHash,timingSafeEqual} 
 import {mkdirSync,chmodSync} from 'node:fs';
 import {dirname} from 'node:path';
 import {AccountError,type AccountUser,type AuthenticationPurpose} from '../../shared/account.ts';
+import {GoogleFlowStore} from './googleFlow.ts';
 export function normalizeEmail(value:unknown):string {
  if(typeof value!=='string')throw new AccountError('invalid_email');
  const email=value.trim().toLowerCase();
@@ -11,6 +12,7 @@ export function normalizeEmail(value:unknown):string {
 }
 const digest=(token:string)=>createHash('sha256').update(token).digest('hex');
 export class IdentityStore {
+ readonly googleFlows:GoogleFlowStore;
  private db:DatabaseSync;private secret:string;
  constructor(path:string,secret:string){
   if(!/^[a-f0-9]{64}$/.test(secret))throw new AccountError('invalid_identity_secret');this.secret=secret;
@@ -29,6 +31,9 @@ export class IdentityStore {
     this.db.exec("ALTER TABLE identity_challenges ADD COLUMN purpose TEXT NOT NULL DEFAULT 'register'");
     this.db.exec('UPDATE identity_challenges SET used=1');
    });
+   if(!this.db.prepare('PRAGMA table_info(identity_sessions)').all().some(c=>c.name==='auth_provider'))this.db.exec("ALTER TABLE identity_sessions ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'email'");
+   this.db.exec(`CREATE TABLE IF NOT EXISTS identity_providers(provider TEXT NOT NULL,subject TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES identity_users(id),PRIMARY KEY(provider,subject),UNIQUE(provider,user_id));`);
+   this.googleFlows=new GoogleFlowStore(this.db,secret);
   }catch(error){this.db.close();throw error;}
  }
  private transaction<T>(work:()=>T):T {this.db.exec('BEGIN IMMEDIATE');try{const r=work();this.db.exec('COMMIT');return r;}catch(e){this.db.exec('ROLLBACK');throw e;}}
@@ -62,17 +67,39 @@ export class IdentityStore {
    if(row.purpose==='register'&&existing)return {error:'account_exists'} as const;
    if(row.purpose==='register')this.db.prepare('INSERT INTO identity_users(id,email,created_at) VALUES(?,?,?)').run(randomUUID(),email,now);
    const user=this.db.prepare('SELECT * FROM identity_users WHERE email=?').get(email)!;
-   const token=randomBytes(32).toString('hex');
-   this.db.prepare('DELETE FROM identity_sessions WHERE expires_at<=?').run(now);
-   this.db.prepare('INSERT INTO identity_sessions(digest,user_id,created_at,expires_at) VALUES(?,?,?,?)').run(digest(token),user.id!,now,now+7*86400000);
+   const token=this.createSession(String(user.id),now,'email');
    return {user:{id:String(user.id),email,createdAt:new Date(Number(user.created_at)).toISOString()},token};
   });
   if(!result)throw new AccountError('invalid_code',401);if('error'in result)throw new AccountError(result.error,409);return result;
  }
+ private createSession(userId:string,now:number,provider:'email'|'google'):string {
+  const token=randomBytes(32).toString('hex');
+  this.db.prepare('DELETE FROM identity_sessions WHERE expires_at<=?').run(now);
+  this.db.prepare('INSERT INTO identity_sessions(digest,user_id,created_at,expires_at,auth_provider) VALUES(?,?,?,?,?)').run(digest(token),userId,now,now+7*86400000,provider);
+  return token;
+ }
+ googleIdentity(subject:string,value:unknown,purpose:AuthenticationPurpose,now:number):{user:AccountUser;token:string}{
+  if(typeof subject!=='string'||!subject||subject.length>255||!['login','register'].includes(purpose))throw new AccountError('invalid_google_identity');
+  const email=normalizeEmail(value);
+  return this.transaction(()=>{
+   const existing=this.db.prepare("SELECT u.* FROM identity_providers p JOIN identity_users u ON u.id=p.user_id WHERE p.provider='google' AND p.subject=?").get(subject);
+   if(purpose==='login'&&!existing)throw new AccountError('google_account_not_found',409);
+   if(purpose==='register'&&existing)throw new AccountError('account_exists',409);
+   let row=existing;
+   if(!row){
+    if(this.db.prepare('SELECT id FROM identity_users WHERE email=?').get(email))throw new AccountError('google_email_conflict',409);
+    const id=randomUUID();this.db.prepare('INSERT INTO identity_users(id,email,created_at) VALUES(?,?,?)').run(id,email,now);
+    this.db.prepare("INSERT INTO identity_providers(provider,subject,user_id) VALUES('google',?,?)").run(subject,id);
+    row={id,email,created_at:now};
+   }
+   const token=this.createSession(String(row.id),now,'google');
+   return {user:{id:String(row.id),email:String(row.email),createdAt:new Date(Number(row.created_at)).toISOString(),authProvider:'google'},token};
+  });
+ }
  authenticate(token:string,now:number):AccountUser|null {
   if(!/^[a-f0-9]{64}$/.test(token))return null;
-  const row=this.db.prepare('SELECT u.* FROM identity_sessions s JOIN identity_users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>? AND s.created_at<=?').get(digest(token),now,now);
-  return row?{id:String(row.id),email:String(row.email),createdAt:new Date(Number(row.created_at)).toISOString()}:null;
+  const row=this.db.prepare('SELECT u.*,s.auth_provider FROM identity_sessions s JOIN identity_users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>? AND s.created_at<=?').get(digest(token),now,now);
+  return row?{id:String(row.id),email:String(row.email),createdAt:new Date(Number(row.created_at)).toISOString(),...(row.auth_provider==='google'?{authProvider:'google' as const}:{})}:null;
  }
  logout(token:string):void {this.db.prepare('DELETE FROM identity_sessions WHERE digest=?').run(digest(token));}
  close():void {this.db.close();}

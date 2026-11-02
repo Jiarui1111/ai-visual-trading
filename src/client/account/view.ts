@@ -30,7 +30,7 @@ function records(state:AccountState):string {
 }
 function profile(session:AccountSession):string {
  return `<div class="account-profile-avatar" aria-hidden="true">${e(session.user!.email[0].toUpperCase())}</div><h3 class="account-profile-email">${e(session.user!.email)}</h3>
- <dl class="account-costs"><div><dt>用户编号</dt><dd class="account-wrap">${e(session.user!.id)}</dd></div><div><dt>登录方式</dt><dd>${session.delivery==='local'?'本地验证码联调':'邮箱验证码'}</dd></div></dl>
+ <dl class="account-costs"><div><dt>用户编号</dt><dd class="account-wrap">${e(session.user!.id)}</dd></div><div><dt>登录方式</dt><dd>${session.user!.authProvider==='google'?'Google 账号':session.delivery==='local'?'本地验证码联调':'邮箱验证码'}</dd></div></dl>
  <div class="account-security"><h3>账户安全</h3><p>提现开放前需接入二次验证及安全保护。当前尚未开放真实收付款。</p></div><button class="account-secondary" type="button" data-action="logout">退出登录</button>`;
 }
 export function accountView(state:AccountState):string {

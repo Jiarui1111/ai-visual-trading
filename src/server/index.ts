@@ -41,7 +41,9 @@ export function createApplicationServer(publicDirectory: string, observation?: O
       const url = new URL(request.url ?? '/', 'http://localhost');
       const accountResponse=await handleAccountRequest(request,url,account);
       if(accountResponse){
-        response.writeHead(accountResponse.status,{...securityHeaders,...Object.fromEntries(accountResponse.headers)});
+        const headers:Record<string,string|string[]>={...securityHeaders,...Object.fromEntries(accountResponse.headers)};
+        const cookies=accountResponse.headers.getSetCookie();if(cookies.length)headers['set-cookie']=cookies;
+        response.writeHead(accountResponse.status,headers);
         response.end(Buffer.from(await accountResponse.arrayBuffer()));return;
       }
       const apiRequest = new Request(url, { method: request.method });

@@ -1,6 +1,7 @@
 import type {IncomingMessage} from 'node:http';
 import {AccountError,unavailableFunding} from '../../shared/account.ts';
 import type {AccountApplication} from '../identity/application.ts';
+import {googleCallback} from './googleAccount.ts';
 
 const json=(body:unknown,status=200,headers:Record<string,string>={})=>Response.json(body,{status,headers:{'Cache-Control':'no-store',...headers}});
 function tokenFrom(request:IncomingMessage,name:string):string {
@@ -24,6 +25,7 @@ export async function handleAccountRequest(request:IncomingMessage,url:URL,app?:
   const method=request.method??'GET',name=app.config.secure?'__Host-ai_session':'ai_session';
   const token=tokenFrom(request,name);
   if(method==='GET'){
+   if(path==='/api/account/google/callback')return await googleCallback(url,tokenFrom(request,app.config.secure?'__Host-ai_google_flow':'ai_google_flow'),token,app);
    const session=app.session(token);
    if(path==='/api/account/session')return json(session);
    if(path==='/api/funding'||path==='/api/funding/records'||path==='/api/funding/deposit'){
@@ -35,6 +37,12 @@ export async function handleAccountRequest(request:IncomingMessage,url:URL,app?:
   if(method!=='POST')return json({error:'method_not_allowed'},405,{Allow:'GET, POST'});
   if(request.headers.origin!==app.config.origin)throw new AccountError('invalid_origin',403);
   const body=await readBody(request);
+  if(path==='/api/account/google/start'){
+   if(body.purpose!=='login'&&body.purpose!=='register')throw new AccountError('invalid_request');
+   const flow=app.startGoogle(body.purpose,request.socket.remoteAddress??'unknown');
+   const cookie=`${app.config.secure?'__Host-ai_google_flow':'ai_google_flow'}=${flow.binding}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${app.config.secure?'; Secure':''}`;
+   return json({authorizationUrl:flow.authorizationUrl},200,{'Set-Cookie':cookie});
+  }
   if(path==='/api/account/code'){
    if(body.purpose!=='login'&&body.purpose!=='register')throw new AccountError('invalid_request');
    return json(await app.requestCode(body.email,request.socket.remoteAddress??'unknown',body.purpose));

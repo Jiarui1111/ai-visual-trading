@@ -1,7 +1,8 @@
 import type {AuthenticationPurpose} from '../../shared/account.ts';
 import {AccountSessionLoader} from './session.ts';
 import {accountView,emptyAccountState,type AccountView} from './view.ts';
-import {getAccountSession,sendAccountCode,verifyAccountCode,logoutAccount} from './api.ts';
+import {getAccountSession,sendAccountCode,verifyAccountCode,logoutAccount,startGoogleAuthentication} from './api.ts';
+import {readGoogleReturn,type GoogleReturn} from './google.ts';
 const dialog=document.getElementById('accountDialog') as HTMLDialogElement;
 const trigger=document.getElementById('accountOpen') as HTMLButtonElement;
 const registerTrigger=document.getElementById('accountRegister') as HTMLButtonElement;
@@ -50,10 +51,10 @@ async function sendCode(){
  state.notice=result.delivery==='local'?'验证码已输出到服务终端，未发送邮件。':'验证码已发送，请检查邮箱。';
 }
 function setAuthMode(mode:AuthenticationPurpose){state.authMode=mode;state.challengeId='';state.code='';state.codeExpiresAt='';state.notice='';state.error='';}
-function open(mode:AuthenticationPurpose,button:HTMLButtonElement){
+function open(mode:AuthenticationPurpose,button:HTMLButtonElement,feedback?:GoogleReturn){
  if(state.busy||dialog.open)return;
  if(state.authMode!==mode)setAuthMode(mode);
- activeTrigger=button;dialog.showModal();button.setAttribute('aria-expanded','true');document.body.classList.add('account-dialog-open');countdown=setInterval(updateCountdown,1000);void refresh();
+ activeTrigger=button;dialog.showModal();button.setAttribute('aria-expanded','true');document.body.classList.add('account-dialog-open');countdown=setInterval(updateCountdown,1000);void refresh().then(()=>{if(feedback){state.notice=feedback.notice;if(feedback.error)state.error=feedback.error;render();}});
 }
 trigger.addEventListener('click',()=>open('login',trigger));registerTrigger.addEventListener('click',()=>open('register',registerTrigger));
 function close(){dialog.close();}
@@ -70,11 +71,18 @@ content.addEventListener('submit',event=>{
 content.addEventListener('click',event=>{
  const button=(event.target as Element).closest<HTMLButtonElement>('button');if(!button||button.disabled||state.busy)return;
  const mode=button.dataset.authMode;if(mode==='login'||mode==='register'){setAuthMode(mode);render('accountEmail');return;}
- if(button.dataset.action==='google'){state.error='';state.notice='Google 登录暂未开通，请先使用邮箱方式。';render();return;}
+ if(button.dataset.action==='google'){
+  if(!state.session?.googleConfigured){state.error='';state.notice='Google 登录暂未开通，请先使用邮箱方式。';render();return;}
+  void action(async()=>{const url=await startGoogleAuthentication(state.authMode);window.location.assign(url);});return;
+ }
  const view=button.dataset.view;if(view&&Object.hasOwn(titles,view)){state.view=view as AccountView;state.notice='';state.error='';render();}
  const filter=button.dataset.filter;if(filter==='all'||filter==='deposit'||filter==='withdraw'){state.filter=filter;render();}
  if(button.dataset.action==='change-email'){state.challengeId='';state.codeExpiresAt='';state.code='';state.notice='';state.error='';render();}
  if(button.dataset.action==='resend')void action(sendCode);
  if(button.dataset.action==='logout')void action(async()=>{await logoutAccount();state.session=await getAccountSession();state.challengeId='';state.code='';state.codeExpiresAt='';state.authMode='login';state.notice='已退出登录。';});
 });
-void refresh();
+const googleReturn=readGoogleReturn(window.location.search);
+if(googleReturn){
+ window.history.replaceState(null,'',window.location.pathname+googleReturn.cleanSearch+window.location.hash);
+ open(googleReturn.purpose,googleReturn.purpose==='register'?registerTrigger:trigger,googleReturn);
+}else void refresh();
