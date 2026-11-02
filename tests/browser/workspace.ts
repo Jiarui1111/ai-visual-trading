@@ -1,6 +1,6 @@
 /** Isolated browser regression suite. No .env, user databases or live market requests. */
 import assert from 'node:assert/strict';
-import {verifyLanguages,verifyPublicLanguages} from './languages.ts';
+import {verifyLanguages,verifyPublicLanguages,verifyOfficeLanguages} from './languages.ts';
 import {spawn} from 'node:child_process';
 import {mkdtempSync,readFileSync,writeFileSync,existsSync,rmSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -76,6 +76,7 @@ try{
  await evaluate('document.getElementById("strategyForm").requestSubmit()');await wait('document.querySelector(".ws-error") && document.getElementById("strategyForm")');
  assert.equal(await evaluate('document.getElementById("strategyAmount").value'),'250.25','failed start discarded entered capital');
  await evaluate('document.getElementById("strategyForm").requestSubmit()');await wait('document.getElementById("taskMetrics")?.textContent.includes("250.25")');assert.equal(startKeys.length,2);assert.equal(startKeys[0],startKeys[1]);assert.equal(scans,1);
+ await verifyOfficeLanguages(send,evaluate,wait);assert.equal(scans,1);
  await shot('workspace-office-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));await viewport(1440);await shot('workspace-office-desktop');
  // Losing detail data must not erase a successfully loaded current task or stop controls.
  failDetail=true;await send('Page.navigate',{url:origin+'/workspace'});await wait('document.querySelector(".ws-error")');

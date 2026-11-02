@@ -46,3 +46,15 @@ export async function verifyPublicLanguages(send:Send,evaluate:(s:string)=>Promi
  await evaluate('document.getElementById("accountClose").click();document.getElementById("languageOpen").click()');await wait('document.getElementById("languageDialog").open');await evaluate('document.querySelector("[data-locale=zh-Hans]").click()');await wait('document.documentElement.lang==="zh-Hans"');
  console.log('PASS20 languages: public landing/auth layout and email draft retention.');
 }
+
+export async function verifyOfficeLanguages(send:Send,evaluate:(s:string)=>Promise<any>,wait:(s:string)=>Promise<void>){
+ await evaluate('document.querySelector(".agent-card[data-role=CHIEF]").click()');
+ const original=await evaluate('document.getElementById("eventTitle").textContent');
+ for(const locale of locales){
+  await evaluate('document.getElementById("languageOpen").click()');await wait('document.getElementById("languageDialog").open');await evaluate(`document.querySelector('[data-locale="${locale.code}"]').click()`);await wait(`document.documentElement.lang===${JSON.stringify(locale.code)} && !document.getElementById('languageDialog').open`);
+  assert.equal(await evaluate('Boolean(document.querySelector(".agent-card[data-role=CHIEF].selected"))'),true,locale.code+' selected role');assert.equal(await evaluate('document.getElementById("eventTitle").textContent'),original,locale.code+' original event');assert.equal(await evaluate('document.querySelectorAll(".original-language-note").length'),1);
+  for(const width of [320,390,1440]){await send('Emulation.setDeviceMetricsOverride',{width,height:width<500?844:1100,deviceScaleFactor:1,mobile:width<500});assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),locale.code+' office overflow '+width);}
+ }
+ await evaluate('document.getElementById("languageOpen").click()');await wait('document.getElementById("languageDialog").open');await evaluate('document.querySelector("[data-locale=zh-Hans]").click()');await wait('document.documentElement.lang==="zh-Hans"');await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ console.log('PASS20 languages: office layout, selected role and original event retention.');
+}

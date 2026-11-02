@@ -14,33 +14,35 @@ const statusLabels = { running: '扫描中', completed: '扫描完成', partial:
 const candidateLabels = { rejected: '拒绝', waiting: '等待复查', incomplete: '数据不足', awaiting_review: '等待审查', review_passed: 'AI 审查通过' };
 export const displayTime = (time: string | null): string => time ? new Date(time).toLocaleString(getLocale(), { hour12: false }) : '—';
 const metric = (value: number | null): string => value === null ? tr("m4d8c1c5b42") : value.toLocaleString(getLocale(), { maximumSignificantDigits: 7 });
-const rowMarkup = (rows: [string, string][]) => rows.map(([label, value]) => `<div class="evidence-row ${/未通过/.test(value) ? 'danger' : /未知|未验证|未接入|尚未|缺失/.test(value) ? 'warning' : ''}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('');
+type EvidenceRow = [label: string, value: string, tone?: 'danger' | 'warning'];
+// Severity comes from machine-readable state, never translated text or AI prose.
+const rowMarkup = (rows: EvidenceRow[]) => rows.map(([label, value, tone = '']) => `<div class="evidence-row ${tone}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('');
 
 function evidence(candidate: CandidateObservation): string {
   const { token } = candidate;
-  const rows: [string, string][] = [
-    [tr("m6320b4a872"), trText(candidateLabels[candidate.status])], [tr("mf029d9cb4a"), candidate.reason], [tr("m7f728bef5e"), token.id], [tr("mc94b2a23ca"), token.poolAddress ?? tr("m66a2657ce0")],
+  const rows: EvidenceRow[] = [
+    [tr("m6320b4a872"), trText(candidateLabels[candidate.status]), candidate.status === 'rejected' ? 'danger' : candidate.status !== 'review_passed' ? 'warning' : undefined], [tr("mf029d9cb4a"), candidate.reason], [tr("m7f728bef5e"), token.id], [tr("mc94b2a23ca"), token.poolAddress ?? tr("m66a2657ce0"), token.poolAddress === null ? 'warning' : undefined],
     [tr("mfbfb60e549"), displayTime(token.fetchedAt)], [tr("m578fe7fc49"), token.source], [tr("m22344d335e"), sourceLabels(token)], [tr("m88b29f9e92"), token.sourceUrl],
-    [tr("mbfff0964d8"), metric(token.priceUsd)], [tr("mebb32df3d6"), displayTime(token.poolCreatedAt)], [tr("m4e338c38ef"), tr("ma82400a0b3")],
+    [tr("mbfff0964d8"), metric(token.priceUsd), token.priceUsd === null ? 'warning' : undefined], [tr("mebb32df3d6"), displayTime(token.poolCreatedAt), token.poolCreatedAt === null ? 'warning' : undefined], [tr("m4e338c38ef"), tr("ma82400a0b3"), 'warning'],
   ];
   for (const listing of token.listings ?? []) {
     const label = `${listing.source} 1h #${listing.rank}`;
     rows.push([tr("m0649e55b6b",{"0":(label)}), listing.scope === 'pool' ? tr("m06c5ccc93b",{"0":(listing.poolAddress)}) : tr("me396a6fcb9")],
-      [tr("m49a0c0080d",{"0":(label)}), displayTime(listing.fetchedAt)], [tr("m442619e198",{"0":(label)}), tr("m9ad57b2630",{"0":(metric(listing.volume1hUsd)),"1":(metric(listing.trades1h))})],
-      [tr("m2b5f96c268",{"0":(label)}), `${metric(listing.priceUsd)} / ${metric(listing.liquidityUsd)} USD`],
-      [tr("m7c48a27a8f",{"0":(label)}), `${metric(listing.marketCapUsd)} USD / ${metric(listing.priceChange1hPercent)}%`]);
+      [tr("m49a0c0080d",{"0":(label)}), displayTime(listing.fetchedAt)], [tr("m442619e198",{"0":(label)}), tr("m9ad57b2630",{"0":(metric(listing.volume1hUsd)),"1":(metric(listing.trades1h))}), listing.volume1hUsd === null || listing.trades1h === null ? 'warning' : undefined],
+      [tr("m2b5f96c268",{"0":(label)}), `${metric(listing.priceUsd)} / ${metric(listing.liquidityUsd)} USD`, listing.priceUsd === null || listing.liquidityUsd === null ? 'warning' : undefined],
+      [tr("m7c48a27a8f",{"0":(label)}), `${metric(listing.marketCapUsd)} USD / ${metric(listing.priceChange1hPercent)}%`, listing.marketCapUsd === null || listing.priceChange1hPercent === null ? 'warning' : undefined]);
   }
   for (const check of candidate.checks) rows.push([check.label,
-    tr("m136e16ff22",{"0":(metric(check.value)),"1":(check.unit),"2":(metric(check.minimum)),"3":(check.maximum === null ? tr("m1804ddb183") : `～${metric(check.maximum)}`),"4":(check.status === 'passed' ? tr("m1e9f2561b7") : check.status === 'unknown' ? tr("m4d8c1c5b42") : tr("m2875bc4f7f"))})]);
+    tr("m136e16ff22",{"0":(metric(check.value)),"1":(check.unit),"2":(metric(check.minimum)),"3":(check.maximum === null ? tr("m1804ddb183") : `～${metric(check.maximum)}`),"4":(check.status === 'passed' ? tr("m1e9f2561b7") : check.status === 'unknown' ? tr("m4d8c1c5b42") : tr("m2875bc4f7f"))}), check.status === 'rejected' ? 'danger' : check.status === 'unknown' ? 'warning' : undefined]);
   if (candidate.nextReviewAt) rows.push([tr("mdf0de6ea5c"), displayTime(candidate.nextReviewAt)]);
-  rows.push([tr("ma3b20494af"), tr("mee531f07bf")], [tr("mfb6fc23382"), tr("mf83e035352")]);
+  rows.push([tr("ma3b20494af"), tr("mee531f07bf"), 'warning'], [tr("mfb6fc23382"), tr("mf83e035352"), 'warning']);
   if (candidate.judgment) {
     const judgment = candidate.judgment;
     rows.push([tr("m2f68455214"), judgment.model], [tr("m5bcfd17c62"), judgment.questionVersion],
       [judgment.assessment ? tr("m8e7716ccf0") : tr("m290ed69755"), String(judgment.answers.momentum_already_spent)],
       [judgment.assessment ? tr("ma58bee30a4") : tr("mc5db62cdd7"), String(judgment.answers.liquidity_fits_ticket)],
-      [tr("m36e6f16e44"), judgment.passed ? tr("mb40ec3c7af") : tr("m76807a3295")]);
-  } else rows.push([tr("m03edff0fc0"), tr("m158e74f7fd")]);
+      [tr("m36e6f16e44"), judgment.passed ? tr("mb40ec3c7af") : tr("m76807a3295"), judgment.passed ? undefined : 'danger']);
+  } else rows.push([tr("m03edff0fc0"), tr("m158e74f7fd"), 'warning']);
   return rowMarkup(rows) + assessmentMarkup(candidate.judgment?.assessment) + aiReviewMarkup(candidate) + (candidate.evidence ? gmgnEvidenceMarkup(candidate.evidence) : '') + `<details class="raw-evidence"><summary>${(th("m6097f7c945"))}${(candidate.judgment ? tr("mb0b927c5ce") : '')}</summary><pre>${(escapeHtml(JSON.stringify({ primarySource: token.sourceSnapshot, ...(candidate.evidence ? { gmgnEvidence: candidate.evidence } : {}), ...(token.listings ? { rankings: token.listings } : {}), ...(candidate.judgment ? { judgmentInput: candidate.judgment.input } : {}), ...(candidate.chainJudgment ? { chainJudgment: candidate.chainJudgment } : {}) }, null, 2)))}</pre></details>`;
 }
 
@@ -87,7 +89,7 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
     const role = roles.find((role) => role.id === selection.role)!;
     const state = roleState(role.id);
     element('selectedRoleName').textContent = `${role.id} · ${trText(role.name)}`;
-    const rows: [string, string][] = [[tr("m6d513de90d"), trText(role.description)], [tr("m6320b4a872"), state.label], [tr("m7b9c61ad81"), state.title]];
+    const rows: EvidenceRow[] = [[tr("m6d513de90d"), trText(role.description)], [tr("m6320b4a872"), state.label, state.event?.status === 'error' || state.event?.status === 'blocked' ? 'danger' : state.event?.status === 'waiting' ? 'warning' : undefined], [tr("m7b9c61ad81"), state.title]];
     if (state.event) rows.push([tr("m8b6ff49851"), displayTime(state.event.time)], [tr("m9fad24e2c3"), state.event.description]);
     const matching = state.event?.candidateId ? candidates.find((candidate) => candidate.token.id === state.event?.candidateId) : null;
     element('evidenceList').innerHTML = rowMarkup(rows) + (matching ? evidence(matching) : '');
@@ -105,7 +107,7 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
   element('orderCount').textContent = tr("m92b6c4cccc",{"0":(count)});
   element('orderList').innerHTML = paperOrdersMarkup(snapshot.paperAccount,Boolean(selection.runId));
 
-  const options = `<option value="">${(th("m814d60614f"))}</option>` + snapshot.runs.map((summary) => `<option value="${(escapeHtml(summary.id))}">${(escapeHtml(displayTime(summary.startedAt)))} · ${(statusLabels[summary.status])} · ${(summary.candidateCount)} ${(th("ma6479735c8"))}</option>`).join('');
+  const options = `<option value="">${(th("m814d60614f"))}</option>` + snapshot.runs.map((summary) => `<option value="${(escapeHtml(summary.id))}">${(escapeHtml(displayTime(summary.startedAt)))} · ${(escapeHtml(trText(statusLabels[summary.status])))} · ${(summary.candidateCount)} ${(th("ma6479735c8"))}</option>`).join('');
   const select = element('runSelect') as HTMLSelectElement;
   if (select.innerHTML !== options) select.innerHTML = options;
   select.value = selection.runId;

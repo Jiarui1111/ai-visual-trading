@@ -22,4 +22,4 @@
 - [x] RED/GREEN language dialog/preference tests; add browser language initialization, selector, persistence, focus and RTL styles.
 - [x] Integrate live updates with account/workspace renders, preserve form/selection and update dates/numbers.
 - [x] Full check plus isolated browser language/RTL/mobile/draft tests and existing regression.
-- [ ] Independent security/code review; fix material findings with regressions; English commits and authorized push.
+- [x] Independent security/code review; fix material findings with regressions; English commits and authorized push.

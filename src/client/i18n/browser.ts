@@ -6,8 +6,9 @@ let storage:Storage|undefined;try{storage=window.localStorage;}catch{ /* Still a
 setLocale(loadPreference(storage,navigator.languages));
 const trigger=document.createElement('button');trigger.id='languageOpen';trigger.className='language-trigger';trigger.type='button';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','languageDialog');trigger.setAttribute('aria-expanded','false');
 const tools=document.createElement('div');tools.className='header-tools';const account=document.querySelector('.product-header .account-entry-actions')!;account.before(tools);tools.append(trigger,account);
+const globe='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5h14M5 17.5h14"/></svg>';
 let returnFocus:HTMLElement=trigger;
-const drawerTrigger=document.createElement('button');drawerTrigger.type='button';drawerTrigger.id='accountLanguageOpen';drawerTrigger.className='language-in-drawer';drawerTrigger.textContent='◎';drawerTrigger.setAttribute('aria-haspopup','dialog');drawerTrigger.setAttribute('aria-controls','languageDialog');drawerTrigger.setAttribute('aria-expanded','false');document.getElementById('accountClose')!.before(drawerTrigger);
+const drawerTrigger=document.createElement('button');drawerTrigger.type='button';drawerTrigger.id='accountLanguageOpen';drawerTrigger.className='language-in-drawer';drawerTrigger.innerHTML=globe;drawerTrigger.setAttribute('aria-haspopup','dialog');drawerTrigger.setAttribute('aria-controls','languageDialog');drawerTrigger.setAttribute('aria-expanded','false');document.getElementById('accountClose')!.before(drawerTrigger);
 const dialog=document.createElement('dialog');dialog.id='languageDialog';dialog.className='language-dialog';dialog.setAttribute('aria-labelledby','languageTitle');document.body.append(dialog);
 function staticLabels(scope:ParentNode){
  for(const el of scope.querySelectorAll<HTMLElement>('[data-i18n]'))el.textContent=tr(el.dataset.i18n!);
@@ -16,7 +17,7 @@ function staticLabels(scope:ParentNode){
 function updateShell(){
  const locale=getLocale();document.documentElement.lang=locale;document.documentElement.dir=locale==='ar'?'rtl':'ltr';
  staticLabels(document);for(const template of document.querySelectorAll('template'))staticLabels(template.content);
- trigger.innerHTML=`<span class="language-globe" aria-hidden="true">◎</span><span class="language-current">${e(locales.find(l=>l.code===locale)!.name)}</span><span class="language-chevron" aria-hidden="true">⌄</span>`;trigger.setAttribute('aria-label',tr('locale.title'));trigger.title=tr('locale.title');drawerTrigger.setAttribute('aria-label',tr('locale.title'));drawerTrigger.title=tr('locale.title');
+ trigger.innerHTML=`<span class="language-globe" aria-hidden="true">${globe}</span><span class="language-current">${e(locales.find(l=>l.code===locale)!.name)}</span><span class="language-chevron" aria-hidden="true">⌄</span>`;trigger.setAttribute('aria-label',tr('locale.title'));trigger.title=tr('locale.title');drawerTrigger.setAttribute('aria-label',tr('locale.title'));drawerTrigger.title=tr('locale.title');
 }
 function list(query=''){
  const normalize=(value:string)=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase();
