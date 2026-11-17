@@ -11,6 +11,8 @@ export interface LogFields {
 }
 export interface Logger { log(level: LogLevel, event: string, fields?: LogFields): void; }
 const messages: Record<string, string> = {
+  'funding.config.status':'收款配置检查：not_configured=未设置文件，unreadable=无法读取，invalid=格式错误，empty=无网络，addresses_missing=无用户地址，configured=已加载待链上核验',
+  'funding.config.failed':'充值配置无效，收款保持关闭', 'funding.scan.failed':'充值来源不可用或配置校验未通过', 'funding.verify.failed':'充值交易核验暂未完成',
   'server.started': '本地服务已启动', 'server.stopping': '正在停止服务',
   'gmgn.request.start': '开始请求 GMGN', 'gmgn.request.completed': 'GMGN 请求成功',
   'gmgn.request.failed': 'GMGN 请求失败或未发出',

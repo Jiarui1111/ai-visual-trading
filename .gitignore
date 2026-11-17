@@ -12,3 +12,7 @@ data/
 
 # Identity signing secret, including custom data directories.
 identity.secret
+
+# Project-owned addresses, user bindings and private RPC configuration.
+funding.config.json
+withdrawal.config.json

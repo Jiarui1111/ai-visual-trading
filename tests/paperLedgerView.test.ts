@@ -9,7 +9,7 @@ import {setLocale,tr} from '../src/client/i18n/index.ts';
 
 test('simulation drawer routes to owned paper views without a fake shared balance or chain controls',()=>{
  const state=emptyAccountState();state.session={authenticated:true,user:{id:'user',email:'a@example.com',createdAt:new Date().toISOString()},delivery:'local',funding:unavailableFunding()};
- const html=accountView(state);assert.match(html,/data-navigate="\/office"/);assert.match(html,/模拟/);assert.doesNotMatch(html,/data-view="deposit"|data-view="withdraw"|0\.00|资金服务待开通/);
+ const html=accountView(state);assert.match(html,/data-navigate="\/office"/);assert.match(html,/模拟/);assert.match(html,/data-view="deposit"/);assert.doesNotMatch(html,/0\.00|资金服务待开通/);
 });
 test('cashflow display preserves signed changes and closes balances without rewriting historical scans',()=>{
  const ledger=[{id:'paper-buy:<img onerror=x>',kind:'buy' as const,deltaMicros:-30000000,feeMicros:89731,balanceAfterMicros:970000000,orderId:'paper-buy:<img onerror=x>',createdAt:'2026-11-02T00:00:00Z'},{id:'initial-deposit',kind:'deposit' as const,deltaMicros:1000000000,feeMicros:0,balanceAfterMicros:1000000000,orderId:null,createdAt:null}];

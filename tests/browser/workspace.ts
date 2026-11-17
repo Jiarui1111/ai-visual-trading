@@ -1,3 +1,10 @@
+import {verifyWithdrawals} from './withdrawals.ts';
+import {WithdrawalService} from '../../src/server/withdrawals/service.ts';
+import type {WithdrawalConfig} from '../../src/server/withdrawals/config.ts';
+import {verifyFunding} from './funding.ts';
+import {FundingStore} from '../../src/server/funding/store.ts';
+import {FundingService} from '../../src/server/funding/service.ts';
+import type {FundingConfig} from '../../src/shared/funding/types.ts';
 /** Isolated browser regression suite. No .env, user databases or live market requests. */
 import assert from 'node:assert/strict';
 import {verifyLanguages,verifyPublicLanguages,verifyOfficeLanguages} from './languages.ts';
@@ -22,7 +29,15 @@ const provider=new GoogleProvider(config.google!);
 const account=new AccountApplication(new IdentityStore(':memory:','a'.repeat(64)),config,async c=>{code=c.code;},Date.now,{authorizationUrl:(...args)=>provider.authorizationUrl(...args),exchange:async()=>({subject:'browser-google-identity',email:'google-browser@gmail.com'})});
 const store=new StrategyStore(join(directory,'strategies.sqlite'));
 const strategies=new StrategyService(store,createStrategyRuntimeFactory(directory,{source:{collect:async()=>{scans++;return {tokens:[],reports:[{source:'GMGN',timeframe:'1h',state:'ready',candidateCount:0,completedAt:new Date().toISOString(),errorCode:null}]};}},judge:{configured:false,evaluate:async()=>{throw Error('unused');}},quotes:{collect:async()=>{throw Error('unused');}},intervalMs:60000}));
-const server=createApplicationServer(resolve('dist/public'),undefined,account,strategies);
+const fundingConfig:FundingConfig={networks:[]};const fundingStore=new FundingStore(':memory:');let fundingHeight=100;
+const receive='0x'+'1'.repeat(40),assetContract='0x'+'2'.repeat(40),fundingHash='0x'+'a'.repeat(64),fundingBlock='0x'+'b'.repeat(64);
+const fundingLog={transactionHash:fundingHash,blockNumber:'0x65',blockHash:fundingBlock,logIndex:'0x0',address:assetContract,topics:['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef','0x'+'0'.repeat(64),'0x'+receive.slice(2).padStart(64,'0')],data:'0x'+(1234567n).toString(16).padStart(64,'0')};
+const funding=new FundingService(fundingStore,fundingConfig,async method=>{switch(method){case 'eth_chainId':return '0x1';case 'eth_call':return '0x6';case 'eth_getCode':return '0x1234';case 'eth_blockNumber':return '0x'+fundingHeight.toString(16);case 'eth_getLogs':return [fundingLog];case 'eth_getTransactionReceipt':return {...fundingLog,status:'0x1',logs:[fundingLog]};case 'eth_getBlockByNumber':return {hash:fundingBlock};default:throw Error(method);}});
+let payoutReady=false;let withdrawalCode='';const withdrawalConfig:WithdrawalConfig={enabled:true,admins:[],policies:[{network:'ethereum',symbol:'USDC',contract:assetContract,decimals:6,feeUnits:'10000',minUnits:'1',maxUnits:'1000000',senders:['0x'+'4'.repeat(40)]}]};
+const withdrawals=new WithdrawalService(fundingStore,funding,fundingConfig,withdrawalConfig,async(_email,m)=>{withdrawalCode=m.code;},async(method)=>{
+ const hash='0x'+'c'.repeat(64),blockHash='0x'+'d'.repeat(64);const log={transactionHash:hash,blockHash,blockNumber:'0x79',logIndex:'0x0',address:assetContract,topics:[fundingLog.topics[0],'0x'+('4'.repeat(40)).padStart(64,'0'),'0x'+('3'.repeat(40)).padStart(64,'0')],data:'0x'+(100000n).toString(16).padStart(64,'0')};
+ switch(method){case 'eth_chainId':return '0x1';case 'eth_blockNumber':return payoutReady?'0xc8':'0x78';case 'eth_getTransactionReceipt':return {...log,status:'0x1',logs:[log]};case 'eth_getBlockByNumber':return {hash:blockHash};default:throw Error(method);}});
+const server=createApplicationServer(resolve('dist/public'),undefined,account,strategies,funding,withdrawals);
 const chromePath=process.env.CHROME_PATH??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 if(!existsSync(chromePath))throw Error('Set CHROME_PATH to a Chrome/Chromium executable.');
 await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const address=server.address();assert.ok(address&&typeof address!=='string');const origin=`http://127.0.0.1:${address.port}`;config.origin=origin;strategies.run();
@@ -69,6 +84,10 @@ try{
  const guest={authenticated:false,user:null,delivery:'local',googleConfigured:true,funding:{enabled:false,reason:'network_not_configured',asset:null,network:null,availableUnits:'0',frozenUnits:'0',totalUnits:'0',records:[]}};
  await send('Fetch.fulfillRequest',{requestId:held,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify(guest)).toString('base64')});await delay(200);
  assert.ok(await evaluate('Boolean(document.getElementById("strategyAmount"))'),'late guest response replaced authenticated workspace');assert.equal(scans,0);
+ const fundingOwner=await evaluate('(async()=> (await (await fetch("/api/account/session")).json()).user.id)()');
+ fundingConfig.networks.push({id:'ethereum',rpcUrl:'https://rpc.example',confirmations:12,assets:[{symbol:'USDC',contract:assetContract,decimals:6}],receivers:[{userId:fundingOwner,address:receive}]});await funding.tick();fundingHeight=120;await funding.tick();
+ await verifyFunding(send,evaluate,wait,shot,receive);
+ withdrawalConfig.admins.push(fundingOwner);await verifyWithdrawals(send,evaluate,wait,shot,origin,()=>withdrawalCode,async()=>{payoutReady=true;await withdrawals.tick();});
  await verifyLanguages(send,evaluate,wait,port,origin,shot);assert.equal(scans,0);
  await shot('workspace-ready-desktop');await viewport(390);await shot('workspace-ready-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
  // A failed start must keep the amount and reuse the key on retry.
@@ -115,5 +134,5 @@ try{
  assert.equal(errors.length,0);console.log('PASS browser: registration/session race/start retry/private office/stop/history/logout/Google identity/320px/390px/desktop. Artifacts: '+artifacts);
 }finally{
  ws?.close();chrome.kill('SIGTERM');await new Promise<void>(r=>{if(chrome.exitCode!==null)r();else chrome.once('exit',()=>r());});
- await new Promise<void>(r=>server.close(()=>r()));await strategies.close();store.close();account.close();rmSync(directory,{recursive:true,force:true});
+ await new Promise<void>(r=>server.close(()=>r()));await strategies.close();await funding.stop();await withdrawals.stop();fundingStore.close();store.close();account.close();rmSync(directory,{recursive:true,force:true});
 }

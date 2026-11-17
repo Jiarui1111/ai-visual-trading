@@ -1,0 +1,50 @@
+{
+  "networks": [
+    {
+      "id": "ethereum",
+      "rpcUrl": "https://YOUR_TRUSTED_ETHEREUM_RPC",
+      "confirmations": 64,
+      "assets": [
+        {
+          "symbol": "USDC",
+          "contract": "REPLACE_WITH_VERIFIED_USDC_CONTRACT",
+          "decimals": 6
+        },
+        {
+          "symbol": "USDT",
+          "contract": "REPLACE_WITH_VERIFIED_USDT_CONTRACT",
+          "decimals": 6
+        }
+      ],
+      "receivers": [
+        {
+          "userId": "REPLACE_WITH_LOGIN_USER_ID",
+          "address": "REPLACE_WITH_PROJECT_RECEIVING_ADDRESS"
+        }
+      ]
+    },
+    {
+      "id": "bsc",
+      "rpcUrl": "https://YOUR_TRUSTED_BSC_RPC",
+      "confirmations": 64,
+      "assets": [
+        {
+          "symbol": "USDC",
+          "contract": "REPLACE_WITH_VERIFIED_USDC_CONTRACT",
+          "decimals": 18
+        },
+        {
+          "symbol": "USDT",
+          "contract": "REPLACE_WITH_VERIFIED_USDT_CONTRACT",
+          "decimals": 18
+        }
+      ],
+      "receivers": [
+        {
+          "userId": "REPLACE_WITH_LOGIN_USER_ID",
+          "address": "REPLACE_WITH_PROJECT_RECEIVING_ADDRESS"
+        }
+      ]
+    }
+  ]
+}

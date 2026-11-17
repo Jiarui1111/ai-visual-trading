@@ -1,3 +1,8 @@
+import {WithdrawalController} from '../withdrawals/main.ts';
+import {accountIcon} from './icons.ts';
+import {FundingLoader} from '../funding/loader.ts';
+import {getFunding,checkDeposit} from '../funding/api.ts';
+import {isNetwork,isSymbol} from '../../shared/funding/types.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type {AuthenticationPurpose} from '../../shared/account.ts';
 import {AccountSessionLoader} from './session.ts';
@@ -11,13 +16,28 @@ let activeTrigger:HTMLButtonElement=trigger;
 const content=document.getElementById('accountContent')!;
 const title=document.getElementById('accountTitle')!;
 const back=document.getElementById('accountBack') as HTMLButtonElement;
+document.getElementById('accountBack')!.innerHTML=accountIcon('back','direction-icon');
+document.getElementById('accountClose')!.innerHTML=accountIcon('close');
 const state=emptyAccountState();
+const withdrawal=new WithdrawalController(()=>{state.withdrawal=withdrawal.state;render();},()=>{void refreshFunding();},()=>state.funding);state.withdrawal=withdrawal.state;
 const sessionLoader=new AccountSessionLoader(getAccountSession);
-const titles:Record<AccountView,string>={overview:'模拟账户',deposit:'充值',withdraw:'提现',records:'资金记录',profile:'我的账户'};
+const fundingLoader=new FundingLoader(getFunding);
+let fundingOwner='',fundingTimer:ReturnType<typeof setTimeout>|null=null;
+function syncFundingOwner(){const owner=state.session?.user?.id??'';if(!fundingLoader.setOwner(owner))return;
+ withdrawal.setOwner(owner);state.withdrawal=withdrawal.state;fundingOwner=owner;if(fundingTimer)clearTimeout(fundingTimer);fundingTimer=null;state.funding=null;state.fundingError='';state.fundingHash='';state.fundingNetwork='ethereum';state.fundingSymbol='USDT';if(owner)void refreshFunding();
+}
+async function refreshFunding(){const owner=fundingOwner;if(!owner)return;
+ try{const value=await fundingLoader.read();if(!value||owner!==fundingOwner)return;state.funding=value;state.fundingError='';}
+ catch{if(owner!==fundingOwner)return;state.fundingError=tr('funding.error');}
+ finally{if(owner===fundingOwner&&dialog.open){render();if(fundingTimer)clearTimeout(fundingTimer);fundingTimer=setTimeout(()=>{void refreshFunding();},15000);}}
+}
+
+const titles:Record<AccountView,string>={overview:'账户',deposit:'充值',withdraw:'提现',records:'资金记录',profile:'我的账户'};
 let publishedSession:typeof state.session=null;
 let countdown:ReturnType<typeof setInterval>|null=null;
 function updateCountdown(){const expiry=document.getElementById('codeExpiry');if(expiry&&state.codeExpiresAt&&Date.now()>=Date.parse(state.codeExpiresAt))expiry.textContent=tr("maa19588f84");const button=document.getElementById('resendCode') as HTMLButtonElement|null;if(!button)return;const seconds=Math.max(0,Math.ceil((state.resendAt-Date.now())/1000));button.disabled=state.busy||seconds>0;button.textContent=seconds?tr("mf44d0124d7",{"0":(seconds)}):tr("me9dce4eec6");}
 function render(focusId?:string){
+ syncFundingOwner();
  if(state.session&&state.session!==publishedSession){publishedSession=state.session;window.dispatchEvent(new CustomEvent('account:session',{detail:state.session}));}
  const active=document.activeElement as HTMLElement|null;
  const oldId=active&&content.contains(active)?active.id:'';
@@ -57,7 +77,7 @@ function setAuthMode(mode:AuthenticationPurpose){state.authMode=mode;state.chall
 function open(mode:AuthenticationPurpose,button:HTMLButtonElement,feedback?:GoogleReturn){
  if(state.busy||dialog.open)return;
  if(state.authMode!==mode)setAuthMode(mode);
- activeTrigger=button;dialog.showModal();button.setAttribute('aria-expanded','true');document.body.classList.add('account-dialog-open');countdown=setInterval(updateCountdown,1000);void refresh().then(()=>{if(feedback){state.notice=feedback.notice;if(feedback.error)state.error=feedback.error;render();if(feedback.notice&&state.session?.authenticated)window.dispatchEvent(new Event('account:authenticated'));}});
+ activeTrigger=button;dialog.showModal();if(fundingOwner)void refreshFunding();button.setAttribute('aria-expanded','true');document.body.classList.add('account-dialog-open');countdown=setInterval(updateCountdown,1000);void refresh().then(()=>{if(feedback){state.notice=feedback.notice;if(feedback.error)state.error=feedback.error;render();if(feedback.notice&&state.session?.authenticated)window.dispatchEvent(new Event('account:authenticated'));}});
 }
 window.addEventListener('account:open',event=>{const mode=(event as CustomEvent).detail;if(mode==='login'||mode==='register')open(mode,mode==='register'?registerTrigger:trigger);});
 window.addEventListener('account:assets',()=>open('login',trigger));
@@ -66,22 +86,29 @@ trigger.addEventListener('click',()=>open('login',trigger));registerTrigger.addE
 function close(){dialog.close();}
 document.getElementById('accountClose')!.addEventListener('click',close);
 dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close();}});
-dialog.addEventListener('close',()=>{trigger.setAttribute('aria-expanded','false');registerTrigger.setAttribute('aria-expanded','false');document.body.classList.remove('account-dialog-open');if(countdown)clearInterval(countdown);countdown=null;(activeTrigger.hidden?trigger:activeTrigger).focus();});
+dialog.addEventListener('close',()=>{if(fundingTimer)clearTimeout(fundingTimer);fundingTimer=null;trigger.setAttribute('aria-expanded','false');registerTrigger.setAttribute('aria-expanded','false');document.body.classList.remove('account-dialog-open');if(countdown)clearInterval(countdown);countdown=null;(activeTrigger.hidden?trigger:activeTrigger).focus();});
 back.addEventListener('click',()=>{if(state.busy)return;state.view='overview';state.error='';state.notice='';render();});
-content.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.name==='email'){state.email=input.value;const submit=document.getElementById('accountEmailSubmit') as HTMLButtonElement|null;if(submit)submit.disabled=state.busy||!input.validity.valid;}if(input.name==='code')state.code=input.value;});
+content.addEventListener('input',event=>{const input=event.target as HTMLInputElement;withdrawal.input(input);if(input.name==='fundingHash')state.fundingHash=input.value;if(input.name==='email'){state.email=input.value;const submit=document.getElementById('accountEmailSubmit') as HTMLButtonElement|null;if(submit)submit.disabled=state.busy||!input.validity.valid;}if(input.name==='code')state.code=input.value;});
 content.addEventListener('submit',event=>{
- event.preventDefault();const form=event.target as HTMLFormElement;
+ event.preventDefault();const form=event.target as HTMLFormElement;if(form.dataset.form?.startsWith('withdrawal-')){withdrawal.submit(form);return;}
+ if(form.dataset.form==='funding-check'){const owner=fundingOwner,network=state.fundingNetwork??'ethereum',symbol=state.fundingSymbol??'USDT',hash=state.fundingHash??'';
+  void checkDeposit(network,symbol,hash.trim()).then(()=>{if(owner!==fundingOwner)return;state.notice=tr('funding.queued');render();void refreshFunding();}).catch(()=>{if(owner!==fundingOwner)return;state.fundingError=tr('funding.error');render();});return;}
  if(form.dataset.form==='email')void action(sendCode);
  if(form.dataset.form==='verify')void action(async()=>{await verifyAccountCode(state.challengeId,state.email,state.code,state.authMode);state.session=await getAccountSession();state.code='';state.challengeId='';state.codeExpiresAt='';state.view='overview';render();window.dispatchEvent(new Event('account:authenticated'));});
 });
 content.addEventListener('click',event=>{
  const button=(event.target as Element).closest<HTMLButtonElement>('button');if(!button||button.disabled||state.busy)return;
+ if(isNetwork(button.dataset.fundingNetwork)){state.fundingNetwork=button.dataset.fundingNetwork;state.fundingHash='';state.notice='';render();return;}
+ if(isSymbol(button.dataset.fundingSymbol)){state.fundingSymbol=button.dataset.fundingSymbol;state.fundingHash='';state.notice='';render();return;}
+ if(button.hasAttribute('data-copy-funding')){const owner=fundingOwner,asset=state.funding?.assets.find(a=>a.network===(state.fundingNetwork??'ethereum')&&a.symbol===(state.fundingSymbol??'USDT'));
+  if(asset?.ready&&asset.address)void navigator.clipboard.writeText(asset.address).then(()=>{if(owner!==fundingOwner)return;state.notice=tr('funding.copied');render();}).catch(()=>{if(owner!==fundingOwner)return;state.fundingError=tr('funding.copyFailed');render();});return;}
+ if(button.dataset.w||button.dataset.wCancel||button.dataset.wNetwork||button.dataset.wSymbol){withdrawal.click(button);return;}
  const mode=button.dataset.authMode;if(mode==='login'||mode==='register'){setAuthMode(mode);render('accountEmail');return;}
  if(button.dataset.action==='google'){
   if(!state.session?.googleConfigured){state.error='';state.notice=tr("m9696bfe8a2");render();return;}
   void action(async()=>{const url=await startGoogleAuthentication(state.authMode);window.location.assign(url);});return;
  }
- const view=button.dataset.view;if(view&&Object.hasOwn(titles,view)){state.view=view as AccountView;state.notice='';state.error='';render();}
+ const view=button.dataset.view;if(view&&Object.hasOwn(titles,view)){state.view=view as AccountView;state.notice='';state.error='';render();if(view==='withdraw')void withdrawal.refresh();}
  const filter=button.dataset.filter;if(filter==='all'||filter==='deposit'||filter==='withdraw'){state.filter=filter;render();}
  if(button.dataset.action==='change-email'){state.challengeId='';state.codeExpiresAt='';state.code='';state.notice='';state.error='';render();}
  if(button.dataset.action==='resend')void action(sendCode);

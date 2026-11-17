@@ -1,0 +1,15 @@
+{
+  "admins": ["REPLACE_WITH_ADMIN_USER_ID", "REPLACE_WITH_SECOND_ADMIN_USER_ID"],
+  "policies": [
+    {
+      "network": "ethereum",
+      "symbol": "USDC",
+      "contract": "REPLACE_WITH_VERIFIED_ASSET_CONTRACT",
+      "decimals": 6,
+      "feeUnits": "REPLACE_WITH_FEE_IN_SMALLEST_UNITS",
+      "minUnits": "REPLACE_WITH_MINIMUM_IN_SMALLEST_UNITS",
+      "maxUnits": "REPLACE_WITH_MAXIMUM_IN_SMALLEST_UNITS",
+      "senders": ["REPLACE_WITH_PROJECT_PAYOUT_ADDRESS"]
+    }
+  ]
+}

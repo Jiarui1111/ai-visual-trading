@@ -1,3 +1,8 @@
+import {handleWithdrawalRequest} from './api/withdrawals.ts';
+import type {WithdrawalService} from './withdrawals/service.ts';
+import {handleFundingRequest} from './api/funding.ts';
+import {createFundingApplication} from './funding/application.ts';
+import type {FundingService} from './funding/service.ts';
 import {handleStrategyRequest} from './api/strategy.ts';
 import {StrategyService} from './strategy/service.ts';
 import {StrategyStore} from './strategy/store.ts';
@@ -21,10 +26,13 @@ import { createJudges } from './judgments/factory.ts';
 import { shutdownObservation } from './lifecycle.ts';
 
 const staticFiles: Record<string, { file: string; contentType: string }> = {
+  '/withdrawal-admin.js': {file:'withdrawal-admin.js',contentType:'text/javascript; charset=utf-8'},
+  '/withdrawal-admin.css': {file:'withdrawal-admin.css',contentType:'text/css; charset=utf-8'},
   '/': { file: 'index.html', contentType: 'text/html; charset=utf-8' },
   '/workspace': {file:'index.html',contentType:'text/html; charset=utf-8'},
   '/office': {file:'index.html',contentType:'text/html; charset=utf-8'},
   '/history': {file:'index.html',contentType:'text/html; charset=utf-8'},
+  '/withdrawal-admin': {file:'withdrawal-admin.html',contentType:'text/html; charset=utf-8'},
   '/i18n.css': {file:'i18n.css',contentType:'text/css; charset=utf-8'},
   '/workspace.css': {file:'workspace.css',contentType:'text/css; charset=utf-8'},
   '/index.html': { file: 'index.html', contentType: 'text/html; charset=utf-8' },
@@ -40,11 +48,11 @@ const securityHeaders = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
 };
 
-export function createApplicationServer(publicDirectory: string, observation?: ObservationView, account?:AccountApplication,strategies?:StrategyService): Server {
+export function createApplicationServer(publicDirectory: string, observation?: ObservationView, account?:AccountApplication,strategies?:StrategyService,funding?:FundingService,withdrawals?:WithdrawalService): Server {
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://localhost');
-      const accountResponse=await handleStrategyRequest(request,url,account,strategies)??await handleAccountRequest(request,url,account);
+      const accountResponse=await handleWithdrawalRequest(request,url,account,withdrawals)??await handleFundingRequest(request,url,account,funding)??await handleStrategyRequest(request,url,account,strategies)??await handleAccountRequest(request,url,account);
       if(accountResponse){
         const headers:Record<string,string|string[]>={...securityHeaders,...Object.fromEntries(accountResponse.headers)};
         const cookies=accountResponse.headers.getSetCookie();if(cookies.length)headers['set-cookie']=cookies;
@@ -89,18 +97,20 @@ if (executedDirectly) {
     const account=createAccountApplication(directory,process.env,config.port);
     let registry:StrategyStore;
     try{registry=new StrategyStore(join(directory,'strategies.sqlite'));}catch(error){account.close();throw error;}
+    let funds:ReturnType<typeof createFundingApplication>;
+    try{funds=createFundingApplication(directory,process.env);}catch(error){registry.close();account.close();throw error;}
     const gmgn = new GmgnClient(config.gmgnKey);
     const source = new TrendingMarketSource([new GmgnTrendingSource(gmgn)]);
     const judges = createJudges(config);
     const quotes=new GmgnQuoteSource(gmgn);
     const strategies=new StrategyService(registry,createStrategyRuntimeFactory(directory,{source,evidence:new GmgnEvidenceSource(gmgn),...judges,quotes,intervalMs:config.intervalMs}));
-    const server=createApplicationServer(publicDirectory,undefined,account,strategies);
+    const server=createApplicationServer(publicDirectory,undefined,account,strategies,funds.service,funds.withdrawals);
     let stopping = false;
     const shutdown = async () => {
       if (stopping) return;
       stopping = true;
       logger.log('info', 'server.stopping');
-      try { await shutdownObservation(server, {stop:()=>strategies.close()}, {close:()=>{try{registry.close();}finally{account.close();}}}); }
+      try { await shutdownObservation(server, {stop:async()=>{await Promise.all([strategies.close(),funds.service.stop(),funds.withdrawals.stop()]);}}, {close:()=>{try{funds.store.close();}finally{try{registry.close();}finally{account.close();}}}}); }
       catch { console.error('服务已关闭，但观察记录保存失败。请检查数据目录。'); process.exitCode = 1; }
     };
     server.once('error', (error: NodeJS.ErrnoException) => {
@@ -112,7 +122,7 @@ if (executedDirectly) {
     server.listen(config.port, '127.0.0.1', () => {
       console.log(`AI 可视化交易已启动：http://127.0.0.1:${config.port} · 用户策略工作台`);
       logger.log('info', 'server.started', { port: config.port, intervalSeconds: config.intervalMs / 1000, gmgnConfigured: Boolean(config.gmgnKey.trim()), judgeConfigured: judges.judge.configured, aiProvider: config.aiProvider });
-      strategies.run();
+      strategies.run();funds.service.start();funds.withdrawals.start();
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
