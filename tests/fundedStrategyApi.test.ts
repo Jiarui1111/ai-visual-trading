@@ -9,7 +9,8 @@ test('funded API validates balance, asset, identity and Origin before allocating
  const challenge=identities.requestChallenge('funded@example.com','funded@example.com',Date.now(),'register'),session=identities.verify(challenge.id,'funded@example.com',challenge.code,Date.now(),'register');
  const user=session.user;
  const owner=user.id,receiver='0x'+'1'.repeat(40),contract='0x'+'2'.repeat(40);funding.asset('ethereum',{symbol:'USDC',contract,decimals:6});funding.bind(owner,'ethereum',receiver,100);
- class ReadyFunding extends FundingService {override view(id:string){return funding.view(id,['ethereum:USDC']);}}
+ let depositReady=true;
+ class ReadyFunding extends FundingService {override view(id:string){const v=funding.view(id,['ethereum:USDC']);return {...v,assets:v.assets.map(a=>({...a,canAllocate:Boolean(a.contract&&funding.binding(id,a.network)),ready:a.ready&&depositReady,address:depositReady?a.address:null}))};}}
  const deposits=new ReadyFunding(funding,{networks:[]}),registry=new FundedStrategyStore(funding),service=new StrategyService(registry,createFundedRuntimeFactory(directory,funding,registry,{source:{collect:async()=>({tokens:[],reports:[]})},judge:{configured:false,evaluate:async()=>{throw Error('unused');}},quotes:{collect:async()=>{throw Error('unused');}},intervalMs:60000}));
  const server=createApplicationServer(directory,undefined,account,service,deposits);await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const address=server.address();assert.ok(address&&typeof address!=='string');const origin=`http://127.0.0.1:${address.port}`;account.config.origin=origin;
  const call=(body:unknown,token=session.token,from=origin)=>fetch(origin+'/api/strategy/tasks',{method:'POST',headers:{Cookie:'ai_session='+token,Origin:from,'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -19,7 +20,7 @@ test('funded API validates balance, asset, identity and Origin before allocating
   assert.equal((await call(body)).status,409);
   funding.credit(owner,{id:'deposit',network:'ethereum',symbol:'USDC',contract,receiver,units:'1000000000',transactionHash:'0x'+'a'.repeat(64)});
   assert.equal((await call({...body,network:'solana'})).status,400);
-  const start=await call(body);assert.equal(start.status,201);const data=await start.json();assert.equal(funding.balance(owner,'ethereum','USDC'),'0');
+  depositReady=false;const start=await call(body);assert.equal(start.status,201);const data=await start.json();assert.equal(funding.balance(owner,'ethereum','USDC'),'0');
   assert.equal((await call(body)).status,201);assert.equal(registry.list(owner).length,1);assert.ok(data.task.funding);
   const postSell=(token:string,from:string)=>fetch(origin+'/api/strategy/tasks/'+data.task.id+'/sell',{method:'POST',headers:{Cookie:'ai_session='+token,Origin:from,'Content-Type':'application/json'},body:JSON.stringify({idempotencyKey:'funded-api-sell-0001',positionId:'paper-buy:missing'})});
   assert.equal((await postSell('',origin)).status,401);assert.equal((await postSell(session.token,'https://evil.example')).status,403);assert.equal((await postSell(session.token,origin)).status,409);

@@ -4,7 +4,7 @@ export function isFundingView(value:unknown):value is FundingView {
  if(!isRecord(value)||value.strategyMode!==undefined&&!['paper','funded'].includes(String(value.strategyMode))||!Array.isArray(value.assets)||value.assets.length>4||!Array.isArray(value.records)||value.records.length>50)return false;
  const keys=new Set<string>();
  try{
-  for(const a of value.assets){if(!isRecord(a)||!isNetwork(a.network)||!isSymbol(a.symbol)||![6,18].includes(Number(a.decimals))||typeof a.decimals!=='number'||typeof a.ready!=='boolean'||!units(a.availableUnits)||a.frozenUnits!==undefined&&!units(a.frozenUnits)||typeof a.contract!=='string')return false;
+  for(const a of value.assets){if(!isRecord(a)||!isNetwork(a.network)||!isSymbol(a.symbol)||![6,18].includes(Number(a.decimals))||typeof a.decimals!=='number'||typeof a.ready!=='boolean'||a.canAllocate!==undefined&&typeof a.canAllocate!=='boolean'||!units(a.availableUnits)||a.frozenUnits!==undefined&&!units(a.frozenUnits)||typeof a.contract!=='string')return false;
    if(a.strategyUnits!==undefined&&!units(a.strategyUnits)||a.realizedPnlUnits!==undefined&&(typeof a.realizedPnlUnits!=='string'||! /^-?(?:0|[1-9]\d{0,77})$/.test(a.realizedPnlUnits)))return false;
    const key=a.network+':'+a.symbol;if(keys.has(key))return false;keys.add(key);
    if(a.contract!==''&&normalizeAddress(a.network,a.contract)!==a.contract)return false;

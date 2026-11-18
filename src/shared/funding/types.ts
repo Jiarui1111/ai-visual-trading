@@ -6,7 +6,7 @@ export interface FundingAsset {symbol:FundingSymbol;contract:string;decimals:6|1
 export interface FundingNetworkConfig {id:FundingNetwork;rpcUrl:string;confirmations:number;assets:FundingAsset[];receivers:{userId:string;address:string}[];}
 export interface FundingConfig {networks:FundingNetworkConfig[];}
 export interface DepositEvent {id:string;network:FundingNetwork;symbol:FundingSymbol;contract:string;receiver:string;transactionHash:string;units:string;}
-export interface FundingBalance extends FundingAsset {network:FundingNetwork;address:string|null;availableUnits:string;frozenUnits?:string;strategyUnits?:string;realizedPnlUnits?:string;ready:boolean;}
+export interface FundingBalance extends FundingAsset {network:FundingNetwork;address:string|null;availableUnits:string;frozenUnits?:string;strategyUnits?:string;realizedPnlUnits?:string;ready:boolean;canAllocate?:boolean;}
 export interface FundingRecord extends DepositEvent {createdAt:string;}
 export interface FundingView {assets:FundingBalance[];records:FundingRecord[];strategyMode?:'paper'|'funded';}
 export const isNetwork=(v:unknown):v is FundingNetwork=>FUNDING_NETWORKS.includes(v as FundingNetwork);
@@ -41,3 +41,6 @@ export function parseFundingConfig(value:unknown):FundingConfig {
   return {id,rpcUrl:url.href,confirmations:Number(n.confirmations),assets,receivers};
  });return {networks};
 }
+
+/** Deposit availability and permission to allocate booked funds are independent. */
+export const canAllocateAsset=(asset:FundingBalance):boolean=>asset.canAllocate??asset.ready;

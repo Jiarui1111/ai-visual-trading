@@ -1,3 +1,5 @@
+import {strategyStartReason} from './startState.ts';
+import {canAllocateAsset} from '../../shared/funding/types.ts';
 import {parseUnits,formatUnits} from '../../shared/funding/types.ts';
 import type {WorkspaceConfig} from './api.ts';
 import {normalizeAmountInput} from '../i18n/numberInput.ts';
@@ -57,7 +59,7 @@ function updateFundingForm(){
  if(workspaceConfig?.mode!=='funded')return;
  const asset=fundingInput(),input=document.getElementById('strategyAmount') as HTMLInputElement|null,button=document.querySelector<HTMLButtonElement>('#strategyForm button[type=submit]');
  if(!input||!button)return;let valid=false;
- try{const amount=normalizeAmountInput(input.value);parseStrategyAmount(amount);valid=Boolean(asset?.ready&&BigInt(parseUnits(amount,asset.decimals))<=BigInt(asset.availableUnits));}catch{}
+ const reason=strategyStartReason(asset,input.value);valid=reason===null;const reasonBox=document.getElementById('fundedStartReason');if(reasonBox){reasonBox.textContent=reason?tr(reason):'';reasonBox.hidden=reason===null;}
  button.disabled=busy||!valid;
  const available=document.getElementById('fundedAvailable');if(available)available.textContent=tr('funded.available')+': '+(asset?formatUnits(asset.availableUnits,asset.decimals)+' '+asset.symbol:'—');
 }
@@ -92,7 +94,7 @@ async function refresh(){
  try{
   const nextConfig=await getWorkspace(controller.signal);const nextTasks=nextConfig.tasks;
   if(current!==version||!authorized())return;
-  workspaceConfig=nextConfig;if(!assetDraft&&nextConfig.mode==='funded')assetDraft=nextConfig.assets.find(a=>a.ready&&BigInt(a.availableUnits)>0n)?.network+':'+nextConfig.assets.find(a=>a.ready&&BigInt(a.availableUnits)>0n)?.symbol;if(assetDraft==='undefined:undefined')assetDraft='';
+  workspaceConfig=nextConfig;if(!assetDraft&&nextConfig.mode==='funded')assetDraft=nextConfig.assets.find(a=>canAllocateAsset(a)&&BigInt(a.availableUnits)>0n)?.network+':'+nextConfig.assets.find(a=>canAllocateAsset(a)&&BigInt(a.availableUnits)>0n)?.symbol;if(assetDraft==='undefined:undefined')assetDraft='';
   const previousActive=tasks.find(activeStrategy)?.id;tasks=nextTasks;
   if(previousActive!==tasks.find(activeStrategy)?.id&&page()==='/workspace')viewKey='';
   const selected=page()==='/office'?new URLSearchParams(location.search).get('task')??nextTasks.find(activeStrategy)?.id??nextTasks[0]?.id:nextTasks.find(activeStrategy)?.id;
@@ -116,7 +118,7 @@ root.addEventListener('submit',event=>{
  const form=event.target as HTMLFormElement;if(form.id!=='strategyForm')return;event.preventDefault();
  const input=document.getElementById('strategyAmount') as HTMLInputElement;let amount:string;
  try{amount=normalizeAmountInput(input.value);}catch{failure=tr("m47a4b9cf8e");message();input.focus();return;}
- if(workspaceConfig?.mode==='funded'){const source=fundingInput();try{if(!source?.ready||BigInt(parseUnits(amount,source.decimals))>BigInt(source.availableUnits))throw Error();}catch{failure=tr('funded.insufficient');message();return;}}
+ if(workspaceConfig?.mode==='funded'){const reason=strategyStartReason(fundingInput(),amount);if(reason){failure=tr(reason);message();return;}}
  if(!pendingStart||pendingStart.amount!==amount||pendingStart.asset!==assetDraft)pendingStart={amount,key:crypto.randomUUID(),asset:assetDraft};const pending=pendingStart;
  void mutation(async isCurrent=>{const task=await startTask(pending.amount,pending.key,workspaceConfig?.mode==='funded'?fundingInput():undefined);if(!isCurrent())return;pendingStart=null;tasks=[task,...tasks.filter(t=>t.id!==task.id)];history.pushState(null,'','/office?task='+task.id);notice=tr(workspaceConfig?.mode==='funded'?'funded.mode':'m5eee196f7d');});
 });

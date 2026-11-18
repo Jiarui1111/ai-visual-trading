@@ -10,7 +10,8 @@ export async function verifyFundedStrategy(send:Send,evaluate:(script:string)=>P
  const directory=mkdtempSync(join(tmpdir(),'funded-browser-')),funding=new FundingStore(':memory:');let code='';
  const account=new AccountApplication(new IdentityStore(':memory:','f'.repeat(64)),readIdentityConfig({},8000),async c=>{code=c.code;});
  const receiver='0x'+'7'.repeat(40),contract='0x'+'8'.repeat(40);funding.asset('ethereum',{symbol:'USDC',contract,decimals:6});
- class ReadyFunding extends FundingService {override view(owner:string){return {...funding.view(owner,['ethereum:USDC']),strategyMode:'funded' as const};}}
+ let depositReady=true;
+ class ReadyFunding extends FundingService {override view(owner:string){const v=funding.view(owner,['ethereum:USDC']);return {...v,strategyMode:'funded' as const,assets:v.assets.map(a=>({...a,canAllocate:Boolean(a.contract&&funding.binding(owner,a.network)),ready:a.ready&&depositReady,address:depositReady?a.address:null}))};}}
  const deposits=new ReadyFunding(funding,{networks:[{id:'ethereum',rpcUrl:'https://rpc.example',confirmations:12,assets:[{symbol:'USDC',contract,decimals:6}],receivers:[]}]},async method=>method==='eth_chainId'?'0x1':method==='eth_blockNumber'?'0x64':[]);
  deposits.addressPool.import('ethereum',[receiver],'browser-fixture',Date.now());
  const registry=new FundedStrategyStore(funding);
@@ -27,9 +28,9 @@ export async function verifyFundedStrategy(send:Send,evaluate:(script:string)=>P
   assert.equal(await evaluate('document.querySelector("#strategyForm button[type=submit]").disabled'),true);
   await evaluate('document.getElementById("accountOpen").click()');await wait('document.querySelector("#accountContent [data-view=deposit]")');await evaluate('document.querySelector("#accountContent [data-view=deposit]").click();document.querySelector("[data-funding-symbol=USDC]").click()');await wait('document.querySelector("[data-allocate-funding]")');await evaluate('document.querySelector("[data-allocate-funding]").click()');await wait('document.querySelector(".funding-address")');assert.equal(await evaluate('document.querySelector(".funding-address").textContent'),receiver);
   const owner=await evaluate('(async()=> (await (await fetch("/api/account/session")).json()).user.id)()');funding.credit(owner,{id:'funded-browser-credit',network:'ethereum',symbol:'USDC',contract,receiver,transactionHash:'0x'+'9'.repeat(64),units:'1000000000'});
-  await evaluate('document.getElementById("accountClose").click()');await send('Page.navigate',{url:origin+'/workspace'});await wait('document.getElementById("strategyAsset")?.value==="ethereum:USDC"');
+  depositReady=false;await evaluate('document.getElementById("accountClose").click()');await send('Page.navigate',{url:origin+'/workspace'});await wait('document.getElementById("strategyAsset")?.value==="ethereum:USDC"');
   for(const width of [320,390,1440]){await send('Emulation.setDeviceMetricsOverride',{width,height:width<500?844:1100,deviceScaleFactor:1,mobile:width<500});assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));await shot('funded-setup-'+width);}
-  await evaluate('document.getElementById("strategyAmount").value="1500";document.getElementById("strategyAmount").dispatchEvent(new Event("input",{bubbles:true}))');assert.equal(await evaluate('document.querySelector("#strategyForm button[type=submit]").disabled'),true);
+  await evaluate('document.getElementById("strategyAmount").value="1500";document.getElementById("strategyAmount").dispatchEvent(new Event("input",{bubbles:true}))');assert.equal(await evaluate('document.querySelector("#strategyForm button[type=submit]").disabled'),true);assert.ok(await evaluate('document.getElementById("fundedStartReason").textContent.includes("余额不足")'));
   await evaluate('document.getElementById("strategyAmount").value="1000";document.getElementById("strategyAmount").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("strategyForm").requestSubmit()');await wait('document.getElementById("taskPortfolio")');
   const task=registry.unfinished()[0];assert.ok(task);assert.equal(funding.balance(owner,'ethereum','USDC'),'0');
   const trades=new FundedTradingStore(funding,registry,owner,task.id);const plan=trades.savePreview(run,{...quote,fetchedAt:new Date().toISOString()},Date.now());trades.fill(plan.id,Date.now());

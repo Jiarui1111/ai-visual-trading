@@ -1,4 +1,4 @@
-import {formatUnits,type FundingBalance} from '../../shared/funding/types.ts';
+import {formatUnits,canAllocateAsset,type FundingBalance} from '../../shared/funding/types.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import {escapeHtml as e} from '../render/html.ts';
 import {accountEquity,activeStrategy,type StrategyTask,type StrategyDetail} from '../../shared/strategy.ts';
@@ -23,7 +23,7 @@ export function workspaceView(tasks:StrategyTask[],detail:StrategyDetail|null,fu
 
  if(!funding)return html;
  const asset=funding.assets.find(a=>a.network+':'+a.symbol===funding.selected);
- const source=`<label class="funded-source-label" for="strategyAsset">${th('funded.funds')}</label><select id="strategyAsset" name="asset"><option value="">${th('funded.choose')}</option>${funding.assets.map(a=>`<option value="${a.network}:${a.symbol}"${funding.selected===a.network+':'+a.symbol?' selected':''}${!a.ready?' disabled':''}>${e(a.network.toUpperCase()+' / '+a.symbol+' · '+formatUnits(a.availableUnits,a.decimals))}</option>`).join('')}</select><p id="fundedAvailable">${th('funded.available')}: ${e(asset?formatUnits(asset.availableUnits,asset.decimals)+' '+asset.symbol:'—')}</p>`;
+ const source=`<label class="funded-source-label" for="strategyAsset">${th('funded.funds')}</label><select id="strategyAsset" name="asset"><option value="">${th('funded.choose')}</option>${funding.assets.map(a=>`<option value="${a.network}:${a.symbol}"${funding.selected===a.network+':'+a.symbol?' selected':''}${!canAllocateAsset(a)?' disabled':''}>${e(a.network.toUpperCase()+' / '+a.symbol+' · '+formatUnits(a.availableUnits,a.decimals))}</option>`).join('')}</select><p id="fundedAvailable">${th('funded.available')}: ${e(asset?formatUnits(asset.availableUnits,asset.decimals)+' '+asset.symbol:'—')}</p><p id="fundedStartReason" class="funded-start-reason" role="status" hidden></p>`;
  return html.replace('<form id="strategyForm">','<form id="strategyForm">'+source)
   .replace(th('m529490b3c1'),e(asset?asset.symbol+' / '+asset.network.toUpperCase():tr('funded.choose')))
   .replace(th('mcf692ff866'),th('funded.amount'))
