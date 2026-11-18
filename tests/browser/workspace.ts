@@ -1,3 +1,5 @@
+import {verifyPortfolio} from './portfolio.ts';
+import type {PaperAccountSnapshot} from '../../src/shared/paperTrading.ts';
 import {verifyWithdrawals} from './withdrawals.ts';
 import {WithdrawalService} from '../../src/server/withdrawals/service.ts';
 import type {WithdrawalConfig} from '../../src/server/withdrawals/config.ts';
@@ -48,6 +50,7 @@ try{
  const port=readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0];
  const target=await(await fetch(`http://127.0.0.1:${port}/json/new?about:blank`,{method:'PUT'})).json();
  ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise<void>(r=>ws!.addEventListener('open',()=>r(),{once:true}));
+ let portfolioAccount:PaperAccountSnapshot|null=null;let portfolioOwner='';let failPortfolioReads=false;
  let next=0,reads=0,held:string|null=null,failStart=false,failDetail=false,holdStart=false,heldStart:string|null=null,heldPayload:any=null;const startKeys:string[]=[],pending=new Map<number,{resolve:(v:any)=>void;reject:(e:unknown)=>void}>(),errors:unknown[]=[];
  const send=(method:string,params:Record<string,unknown>={})=>new Promise<any>((resolve,reject)=>{const id=++next;pending.set(id,{resolve,reject});ws!.send(JSON.stringify({id,method,params}));});
  ws.addEventListener('message',event=>{
@@ -56,12 +59,19 @@ try{
   else if(m.method==='Fetch.requestPaused'){
    const request=m.params.request,id=m.params.requestId,url=new URL(request.url);
    if(url.pathname==='/api/account/session'&&++reads===2){held=id;return;}
+   if(failPortfolioReads&&request.method==='GET'&&url.pathname.startsWith('/api/strategy/')){
+    void send('Fetch.fulfillRequest',{requestId:id,responseCode:503,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify({error:'strategy_unavailable'})).toString('base64')});return;
+   }
    if(url.pathname==='/api/strategy/tasks'&&request.method==='POST'){
     startKeys.push(JSON.parse(request.postData).idempotencyKey);
     if(holdStart){holdStart=false;heldStart=id;heldPayload=JSON.parse(request.postData);return;}
     if(failStart){failStart=false;void send('Fetch.fulfillRequest',{requestId:id,responseCode:503,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify({error:'strategy_unavailable'})).toString('base64')});return;}
    }
    if(failDetail&&request.method==='GET'&&/^\/api\/strategy\/tasks\/[a-f0-9-]{36}$/.test(url.pathname)){void send('Fetch.fulfillRequest',{requestId:id,responseCode:503,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify({error:'strategy_unavailable'})).toString('base64')});return;}
+   if(portfolioAccount&&request.method==='GET'&&/^\/api\/strategy\/tasks\/[a-f0-9-]{36}$/.test(url.pathname)){
+    const payload=strategies.detail(portfolioOwner,url.pathname.split('/').at(-1)!);payload.snapshot.paperAccount=portfolioAccount;
+    void send('Fetch.fulfillRequest',{requestId:id,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify(payload)).toString('base64')});return;
+   }
    if(url.origin==='https://accounts.google.com'){
     void send('Fetch.fulfillRequest',{requestId:id,responseCode:302,responseHeaders:[{name:'Location',value:origin+'/api/account/google/callback?state='+url.searchParams.get('state')+'&code=isolated-code'}]});return;
    }
@@ -85,6 +95,7 @@ try{
  await send('Fetch.fulfillRequest',{requestId:held,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify(guest)).toString('base64')});await delay(200);
  assert.ok(await evaluate('Boolean(document.getElementById("strategyAmount"))'),'late guest response replaced authenticated workspace');assert.equal(scans,0);
  const fundingOwner=await evaluate('(async()=> (await (await fetch("/api/account/session")).json()).user.id)()');
+ portfolioOwner=fundingOwner;
  fundingConfig.networks.push({id:'ethereum',rpcUrl:'https://rpc.example',confirmations:12,assets:[{symbol:'USDC',contract:assetContract,decimals:6}],receivers:[{userId:fundingOwner,address:receive}]});await funding.tick();fundingHeight=120;await funding.tick();
  await verifyFunding(send,evaluate,wait,shot,receive);
  withdrawalConfig.admins.push(fundingOwner);await verifyWithdrawals(send,evaluate,wait,shot,origin,()=>withdrawalCode,async()=>{payoutReady=true;await withdrawals.tick();});
@@ -103,6 +114,7 @@ try{
  await evaluate('document.getElementById("runSelect").value="";document.getElementById("runSelect").dispatchEvent(new Event("change",{bubbles:true}))');await wait('document.querySelector(".paper-ledger")');
  await verifyOfficeLanguages(send,evaluate,wait);assert.equal(scans,1);
  await shot('workspace-office-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));await viewport(1440);await shot('workspace-office-desktop');
+ await verifyPortfolio(send,evaluate,wait,shot,value=>{portfolioAccount=value;},value=>{failPortfolioReads=value;});
  // Losing detail data must not erase a successfully loaded current task or stop controls.
  failDetail=true;await send('Page.navigate',{url:origin+'/workspace'});await wait('document.querySelector(".ws-error")');
  assert.equal(await evaluate('Boolean(document.getElementById("strategyForm"))'),false,'detail failure hid existing task and offered a second start');

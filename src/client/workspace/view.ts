@@ -28,3 +28,4 @@ export function equityChart(detail:StrategyDetail):string{
  const line=values.map((v,i)=>`${i/(values.length-1)*1000},${140-(v-min)/range*110}`).join(' ');
  return `<div class="task-equity-chart"><div><span>${(th("mfdef34c049"))}</span><small>${(e(date(points.at(-1)!.time)))}</small></div><svg viewBox="0 0 1000 160" role="img" aria-label="${(th("m9e7340a4e6"))}" preserveAspectRatio="none"><polyline points="${(line)}" fill="none" stroke="currentColor" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><footer><span>$${(money(min))}</span><span>$${(money(max))}</span></footer></div>`;
 }
+export {officePortfolio,officeMetrics} from './portfolio.ts';

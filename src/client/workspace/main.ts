@@ -9,7 +9,7 @@ import {getAccountSession} from '../account/api.ts';
 import {landingView} from '../landing/view.ts';
 import {renderObservation} from '../observation/render.ts';
 import {escapeHtml as e} from '../render/html.ts';
-import {workspaceView,historyView,metrics,status,taskActions,equityChart} from './view.ts';
+import {workspaceView,historyView,metrics,status,taskActions,equityChart,officePortfolio,officeMetrics} from './view.ts';
 import {getTasks,getTask,getScan,startTask,stopTask,AuthenticationRequired} from './api.ts';
 const root=document.getElementById('productApp')!;
 const stopDialog=document.getElementById('strategyStopDialog') as HTMLDialogElement;
@@ -39,18 +39,26 @@ function nav(){
  document.body.classList.toggle('signed-in',authorized());
 }
 function message(){const box=document.getElementById('workspaceMessage');if(box){box.innerHTML=`${failure?`<p class="ws-error" role="alert">${e(trText(failure))}</p>`:''}${notice?`<p class="ws-notice" role="status">${e(trText(notice))}</p>`:''}`;}}
+function organizeOffice(){
+ const office=document.querySelector('#privateOffice .private-office')!;
+ for(const [selector,key] of [['#paperAccountPanel','office.details'],['.detail-panel','office.analysis']] as const){
+  const panel=office.querySelector(selector);if(!panel)continue;
+  const disclosure=document.createElement('details');disclosure.className='office-disclosure';
+  const summary=document.createElement('summary');summary.textContent=tr(key);disclosure.append(summary,panel);office.append(disclosure);
+ }
+}
 function render(){
- nav();
+ nav();root.classList.toggle('office-terminal',page()==='/office'&&authorized());
  if(page()==='/'){viewKey='landing';root.innerHTML=landingView(authorized());return;}
  if(!authorized()){
   viewKey='guest';root.innerHTML=`<section class="workspace-gate"><span class="strategy-symbol">✦</span><h1>${(th("m97e0d75da0"))}</h1><p>${(th("m745affee3c"))}</p><div><button class="ws-primary" data-auth="register">${(th("m3505fbbdaa"))}</button><button class="ws-secondary" data-auth="login">${(th("m2b0abae625"))}</button></div></section>`;return;
  }
  if(page()==='/office'&&detail){
   const key='office:'+detail.task.id;
-  if(viewKey!==key){root.innerHTML=`<div id="workspaceMessage"></div><section class="workspace-heading"><div><span class="ws-eyebrow">YOUR LIVE OFFICE</span><h1>${(th("m27201543de"))}<span>${(th("m490f2aa4b7"))}</span></h1></div><div id="taskOfficeActions"></div></section><div id="taskOfficeStatus"></div><div id="taskMetrics"></div><section class="equity-panel" id="taskEquity"></section><div id="privateOffice"></div>`;document.getElementById('privateOffice')!.append((document.getElementById('officeTemplate') as HTMLTemplateElement).content.cloneNode(true));viewKey=key;}
+  if(viewKey!==key){root.innerHTML=`<div id="workspaceMessage"></div><section class="workspace-heading"><div><span class="ws-eyebrow">YOUR LIVE OFFICE</span><h1>${(th("m27201543de"))}<span>${(th("m490f2aa4b7"))}</span></h1></div><div id="taskOfficeActions"></div></section><div id="taskOfficeStatus"></div><div class="office-overview-label"><span>${th("office.live")}</span><small>${th("office.virtual")}</small></div><div id="taskMetrics"></div><div id="taskPortfolio"></div><details class="office-disclosure"><summary>${th("office.curve")}</summary><section class="equity-panel" id="taskEquity"></section></details><div id="privateOffice"></div>`;document.getElementById('privateOffice')!.append((document.getElementById('officeTemplate') as HTMLTemplateElement).content.cloneNode(true));organizeOffice();viewKey=key;}
   document.getElementById('taskOfficeActions')!.innerHTML=activeStrategy(detail.task)&&detail.task.state!=='stopping'?`<button class="ws-stop" data-stop-task="${(e(detail.task.id))}">${(th("mfbc8aea48b"))}</button>`:`<button class="ws-secondary" data-navigate="/workspace">${(th("mde7efab05d"))}</button>`;
   document.getElementById('taskOfficeStatus')!.innerHTML=`<div class="office-task-banner">${(status(detail.task))}<span>${(th("m51a05fe3ca"))} ${(e(detail.task.id.slice(0,8)))}</span><span>${(detail.task.state==='stopping'?tr("m949f099d73"):detail.task.state==='stopped'?tr("m88f50b6605"):tr("m81caaafb21"))}</span></div>`;
-  document.getElementById('taskMetrics')!.innerHTML=metrics(detail);document.getElementById('taskEquity')!.innerHTML=equityChart(detail);
+  document.getElementById('taskPortfolio')!.innerHTML=officePortfolio(detail);document.getElementById('taskMetrics')!.innerHTML=officeMetrics(detail);document.getElementById('taskEquity')!.innerHTML=equityChart(detail);
   renderObservation(detail.snapshot,scan??detail.snapshot.latestRun,selection);document.querySelector('.original-language-note')?.remove();const original=document.createElement('p');original.className='original-language-note';original.textContent=tr('locale.original');document.getElementById('privateOffice')!.prepend(original);for(const id of ['eventTitle','eventDescription','activityList'])document.getElementById(id)?.setAttribute('dir','auto');message();return;
  }
  if(page()==='/office'){
@@ -79,7 +87,7 @@ async function refresh(){
  }catch(error){
   if(current!==version||controller.signal.aborted)return;
   if(error instanceof AuthenticationRequired){acceptIdentity(null);render();window.dispatchEvent(new Event('account:refresh'));auth('login');}
-  else{failure=error instanceof Error?error.message:tr("mdaca0cb843");if(!document.getElementById('workspaceMessage'))render();message();}
+  else{failure=error instanceof Error?error.message:tr("mdaca0cb843");if(!document.getElementById('workspaceMessage')||page()==='/office'&&detail)render();message();}
  }finally{if(current===version&&!disposed&&authorized()){request=null;timer=setTimeout(()=>{void refresh();},5000);}}
 }
 async function mutation(work:(isCurrent:()=>boolean)=>Promise<void>){
