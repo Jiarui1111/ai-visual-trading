@@ -1,11 +1,13 @@
+import {AddressPool} from './addressPool.ts';
 import {isRecord} from '../../shared/judgmentValidation.ts';
 import type {FundingConfig,FundingView,FundingNetworkConfig,FundingNetwork,FundingSymbol} from '../../shared/funding/types.ts';
 import {FundingStore} from './store.ts';import {fundingRpc,rpcHeight,type FundingRpc} from './rpc.ts';import {scanAddress} from './scanner.ts';import {evmDeposits} from './receipts.ts';
 import {logger} from '../logging/logger.ts';
 export class FundingService {
- private store:FundingStore;private config:FundingConfig;private rpc:FundingRpc;private ready:string[]=[];
+ readonly addressPool:AddressPool;private store:FundingStore;private config:FundingConfig;private rpc:FundingRpc;private ready:string[]=[];
  private active:Promise<void>|null=null;private timer:ReturnType<typeof setTimeout>|null=null;private stopping=false;
- constructor(store:FundingStore,config:FundingConfig,rpc:FundingRpc=fundingRpc){this.store=store;this.config=config;this.rpc=rpc;}
+ constructor(store:FundingStore,config:FundingConfig,rpc:FundingRpc=fundingRpc){this.store=store;this.addressPool=new AddressPool(store);this.config=config;this.rpc=rpc;}
+ async allocate(owner:string,network:FundingNetwork){const n=this.config.networks.find(n=>n.id===network);if(!n)throw Error('funding_not_configured');const prior=this.store.binding(owner,network);if(prior)return prior;this.addressPool.attempt(owner,Date.now());const chain=rpcHeight(await this.rpc('eth_chainId',[],n));if(chain!==(network==='ethereum'?1:56))throw Error('funding_wrong_network');const height=rpcHeight(await this.rpc('eth_blockNumber',[],n));return this.addressPool.allocate(owner,network,height,Date.now());}
  view(owner:string):FundingView{return this.store.view(owner,this.ready);}
  submit(owner:string,network:FundingNetwork,symbol:FundingSymbol,hash:string):void{
   const asset=this.view(owner).assets.find(a=>a.network===network&&a.symbol===symbol&&a.ready);if(!asset)throw Error('funding_not_configured');
