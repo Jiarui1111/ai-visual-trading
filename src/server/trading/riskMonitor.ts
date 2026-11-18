@@ -1,18 +1,18 @@
 import type {ObservationRun} from '../../shared/observation.ts';
 import type {PaperAccountSnapshot,PaperFill} from '../../shared/paperTrading.ts';
 import {PAPER_EXIT_POLICY} from '../../shared/paperPolicy.ts';
-import type {PaperAccountStore} from '../storage/paperAccountStore.ts';
+import type {TradingAccountRepository} from './repository.ts';
 import type {PaperQuoteSource} from '../sources/gmgn/quote.ts';
 import {UpstreamError} from '../sources/http.ts';
 import {PaperTradingError} from './policy.ts';
 import {logger as defaultLogger,type Logger} from '../logging/logger.ts';
 
 export class PaperRiskMonitor {
- private store:PaperAccountStore;private quotes:PaperQuoteSource;private enabled:boolean;private now:()=>number;private logger:Logger;
+ private store:TradingAccountRepository;private quotes:PaperQuoteSource;private enabled:boolean;private now:()=>number;private logger:Logger;
  private exiting=false;
  private started=false;private stopped=false;private timer:ReturnType<typeof setTimeout>|null=null;
  private active:Promise<boolean>|null=null;private controller:AbortController|null=null;
- constructor(options:{store:PaperAccountStore;quotes:PaperQuoteSource;autoExecution:boolean;now?:()=>number;logger?:Logger}) {
+ constructor(options:{store:TradingAccountRepository;quotes:PaperQuoteSource;autoExecution:boolean;now?:()=>number;logger?:Logger}) {
   this.store=options.store;this.quotes=options.quotes;this.enabled=options.autoExecution;this.now=options.now??Date.now;this.logger=options.logger??defaultLogger;
  }
  accountSnapshot():PaperAccountSnapshot {
@@ -22,7 +22,7 @@ export class PaperRiskMonitor {
  enter(run:ObservationRun,signal:AbortSignal):PaperFill|null {
   if(this.exiting||!this.enabled||!this.started||this.stopped||signal.aborted)return null;
   if(run.status!=='completed'||run.paperEntry?.status!=='preview')throw new PaperTradingError('paper_invalid_proposal');
-  return this.store.fill(run.paperEntry.plan.id,this.now());
+  return this.store.fill(run.paperEntry.plan.id,this.now(),run);
  }
  requestExit():void {this.exiting=true;}
  start():void {if(this.started||this.stopped)return;this.started=true;void this.loop();}

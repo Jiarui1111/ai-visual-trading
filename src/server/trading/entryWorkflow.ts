@@ -3,13 +3,13 @@ import type { PaperEntryResult } from '../../shared/paperTrading.ts';
 import { isObservationRun } from '../../shared/observationValidation.ts';
 import { mandatoryEvidence } from '../../shared/aiEvidence.ts';
 import type { PaperQuoteSource } from '../sources/gmgn/quote.ts';
-import type { PaperAccountStore } from '../storage/paperAccountStore.ts';
+import type {TradingAccountRepository} from './repository.ts';
 import { UpstreamError } from '../sources/http.ts';
 import { PaperTradingError,PAPER_POLICY } from './policy.ts';
 
 export class PaperEntryWorkflow {
-  private store: PaperAccountStore; private quotes: PaperQuoteSource; private now: () => number;
-  constructor(store: PaperAccountStore,quotes: PaperQuoteSource,now: () => number = Date.now) {this.store=store;this.quotes=quotes;this.now=now;}
+  private store: TradingAccountRepository; private quotes: PaperQuoteSource; private now: () => number;
+  constructor(store: TradingAccountRepository,quotes: PaperQuoteSource,now: () => number = Date.now) {this.store=store;this.quotes=quotes;this.now=now;}
   async prepare(run: ObservationRun,signal: AbortSignal): Promise<PaperEntryResult> {
     if(signal.aborted) throw new PaperTradingError('cancelled');
     if(run.decision.status!=='proposed') return {status:'blocked',code:'paper_no_proposal',reason:'本轮没有可计算仓位的拟交易意向'};
