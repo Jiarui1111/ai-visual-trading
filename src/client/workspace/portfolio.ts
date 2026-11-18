@@ -37,8 +37,8 @@ export function officeMetrics(detail:StrategyDetail,now=Date.now()):string {
  const a=detail.snapshot.paperAccount;if(!a)return '';
  const equity=accountEquity(a,now),pnl=equity===null?null:equity-a.initialCashMicros;
  const values=[
-  [tr('m55356004e0'),equity===null?'—':cash(equity),tr('m7fca038cfb'),''],
-  [tr('m9cb8bddb5f'),cash(a.cashMicros),tr(detail.fundedAccount?'funded.mode':'office.virtual'),''],
+  [tr(detail.fundedAccount?.settledAt?'funded.finalValue':'m55356004e0'),equity===null?'—':cash(equity),tr('m7fca038cfb'),''],
+  [tr(detail.fundedAccount?.settledAt?'funded.currentFunds':detail.fundedAccount?'funded.cash':'m9cb8bddb5f'),cash(detail.fundedAccount?.settledAt?0:a.cashMicros),tr(detail.fundedAccount?'funded.mode':'office.virtual'),''],
   [tr('m66a40ce004'),pnl===null?'—':signed(pnl),pnl===null?tr('office.unpriced'):(pnl/a.initialCashMicros*100).toLocaleString(getLocale(),{maximumFractionDigits:2})+'%',pnl===null?'':tone(pnl)],
   [tr('md946d426cc'),a.position?equity===null?'—':cash(equity-a.cashMicros):cash(0),a.position?.symbol??tr('office.flat'),''],
  ];

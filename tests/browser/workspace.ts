@@ -1,3 +1,4 @@
+import {verifyFundedStrategy} from './fundedStrategy.ts';
 import {verifyPortfolio} from './portfolio.ts';
 import type {PaperAccountSnapshot} from '../../src/shared/paperTrading.ts';
 import {verifyWithdrawals} from './withdrawals.ts';
@@ -143,6 +144,7 @@ try{
   await evaluate('document.querySelectorAll("#mobileNavigation a")[2].click()');assert.equal(await evaluate('document.getElementById("productApp").textContent.includes("333.33")'),false,'old owner amount leaked into new history');
   await evaluate('document.querySelectorAll("#mobileNavigation a")[0].click()');await wait('document.getElementById("strategyAmount")');if(priorTask)strategies.stop(owner,priorTask.id);
  }
+ await verifyFundedStrategy(send,evaluate,wait,shot);
  assert.equal(errors.length,0);console.log('PASS browser: registration/session race/start retry/private office/stop/history/logout/Google identity/320px/390px/desktop. Artifacts: '+artifacts);
 }finally{
  ws?.close();chrome.kill('SIGTERM');await new Promise<void>(r=>{if(chrome.exitCode!==null)r();else chrome.once('exit',()=>r());});

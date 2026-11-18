@@ -6,3 +6,10 @@ test('funded setup selects real funding source and discloses internal settlement
  assert.match(html,/strategyAsset/);assert.match(html,/USDC/);assert.match(html,/内部记账/);assert.match(html,/停止/);
  assert.doesNotMatch(html,/虚拟资金|虚拟资金及其收益不能提现/);
 });
+import {officeMetrics} from '../src/client/workspace/portfolio.ts';
+import {paperAccount} from './fixtures/paper.ts';
+import type {StrategyDetail} from '../src/shared/strategy.ts';
+test('settled funded overview separates historical closing value from current strategy funds',()=>{
+ const detail={task:{id:'task',state:'stopped'},snapshot:{paperAccount},fundedAccount:{kind:'funded',control:'stop',taskId:'task',funding:{network:'ethereum',symbol:'USDC',decimals:6},account:paperAccount,allocatedUnits:'1000000000',settledAt:new Date().toISOString()}} as StrategyDetail;
+ const html=officeMetrics(detail);assert.match(html,/结束净值/);assert.match(html,/当前策略资金/);assert.doesNotMatch(html,/当前可用现金|虚拟资金/);
+});

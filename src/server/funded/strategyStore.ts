@@ -9,7 +9,7 @@ import {microsToUnits} from './amounts.ts';
 import {FundedLedger} from './ledger.ts';
 export class FundedStrategyStore {
  readonly ledger:FundedLedger;readonly funding:FundingStore;
- constructor(funding:FundingStore){this.funding=funding;fundedSchema(funding.db);this.ledger=new FundedLedger(funding.db);}
+ constructor(funding:FundingStore){this.funding=funding;fundedSchema(funding.db);this.ledger=new FundedLedger(funding.db,funding.ledger);}
  create(_owner:string,_amount:number,_key:string,_now:number):{task:FundedTask;created:boolean}{throw new AccountError('funded_asset_required');}
  start(owner:string,input:FundedStartInput,now:number):{task:FundedTask;created:boolean}{
   if(!isNetwork(input.network)||!isSymbol(input.symbol))throw new AccountError('funded_invalid_asset');
@@ -47,6 +47,7 @@ export class FundedStrategyStore {
    const task=this.get(owner,id),old=this.funding.db.prepare('SELECT * FROM funded_controls WHERE owner=? AND key=?').get(owner,key);
    if(old){if(old.task_id!==id||old.control!==control)throw new AccountError('idempotency_conflict',409);return task;}
    if(task.settledAt||task.control==='stop')return task;
+   if(control==='sell'&&Number(this.funding.db.prepare("SELECT COUNT(*) AS n FROM funded_controls WHERE owner=? AND control='sell' AND json_extract(payload,'$.createdAt')>?").get(owner,now-60000)!.n)>=30)throw new AccountError('rate_limited',429);
    const position=this.funding.db.prepare("SELECT id FROM funded_positions WHERE task_id=? AND state='open'").get(id);
    if(control==='sell'&&!position)throw new AccountError('funded_position_missing',409);
    const next={...task,control,state:control==='stop'?'stopping' as const:task.state};

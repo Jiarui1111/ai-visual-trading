@@ -10,11 +10,13 @@ export interface StrategyRuntime {
  start():void;requestStop():void;settled():boolean;snapshot():ObservationSnapshot;getRun(id:string):ObservationRun|null;close():Promise<void>;
 }
 export class StrategyService {
+ private history?:StrategyService;
  private store:Pick<StrategyStore,'create'|'get'|'list'|'unfinished'|'update'|'sample'|'equity'>;private factory:(task:StrategyTask)=>StrategyRuntime;private now:()=>number;
  private engines=new Map<string,StrategyRuntime>();private timer:ReturnType<typeof setTimeout>|null=null;
  private closed=false;private ticking:Promise<void>|null=null;private samples=new Map<string,number>();
- constructor(store:StrategyService['store'],factory:(task:StrategyTask)=>StrategyRuntime,now:()=>number=Date.now){this.store=store;this.factory=factory;this.now=now;}
- list(owner:string):StrategyTask[]{return this.store.list(owner);}
+ constructor(store:StrategyService['store'],factory:(task:StrategyTask)=>StrategyRuntime,now:()=>number=Date.now,history?:StrategyService){this.store=store;this.factory=factory;this.now=now;this.history=history;}
+ list(owner:string):StrategyTask[]{return [...this.store.list(owner),...(this.history?.list(owner).filter(t=>!activeStrategy(t))??[])].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,30);}
+ private historical(owner:string,id:string){return this.history?.list(owner).some(t=>t.id===id&&!activeStrategy(t));}
  get funded():boolean{return this.store instanceof FundedStrategyStore;}
  start(owner:string,amount:unknown,key:string,asset?:Pick<FundedStartInput,'network'|'symbol'>):StrategyTask{
   if(this.closed)throw new AccountError('strategy_unavailable',503);
@@ -35,7 +37,7 @@ export class StrategyService {
  stop(owner:string,id:string):StrategyTask{
   if(this.closed)throw new AccountError('strategy_unavailable',503);
   const task=this.store.get(owner,id);if(!activeStrategy(task))return task;
-  const updated=this.store instanceof FundedStrategyStore?this.store.requestControl(owner,id,'stop','stop-'+id,this.now()):this.store.update(task,'stopping',this.now());this.engines.get(id)?.requestStop();return updated;
+  const updated=this.store instanceof FundedStrategyStore?this.store.requestControl(owner,id,'stop','stop-'+id,this.now()):this.store.update(task,'stopping',this.now());const engine=this.engines.get(id);engine?.requestStop();if(!engine&&this.store instanceof FundedStrategyStore&&this.store.ledger.balance(id).cost===0n)return this.store.settle(owner,id,this.now());return updated;
  }
  sell(owner:string,id:string,key:string):StrategyTask{if(!(this.store instanceof FundedStrategyStore))throw new AccountError('funded_mode_required',409);return this.store.requestControl(owner,id,'sell',key,this.now());}
  private result(task:StrategyTask,engine:StrategyRuntime):StrategyDetail{
@@ -43,11 +45,13 @@ export class StrategyService {
   if(this.store instanceof FundedStrategyStore&&snapshot.paperAccount){const t=this.store.get(task.ownerId,task.id);detail.task=t;detail.fundedAccount={kind:'funded',control:t.control,taskId:t.id,funding:t.funding,account:snapshot.paperAccount,allocatedUnits:microsToUnits(BigInt(t.amountMicros),t.funding.decimals),settledAt:t.settledAt};}return detail;
  }
  detail(owner:string,id:string):StrategyDetail{
+  if(this.historical(owner,id))return this.history!.detail(owner,id);
   const task=this.store.get(owner,id);let engine=this.engines.get(id);
   if(!engine){if(activeStrategy(task))throw new AccountError('strategy_unavailable',503);engine=this.factory(task);try{return this.result(task,engine);}finally{void engine.close();}}
   return this.result(task,engine);
  }
  getRun(owner:string,id:string,runId:string):ObservationRun|null{
+  if(this.historical(owner,id))return this.history!.getRun(owner,id,runId);
   const task=this.store.get(owner,id);const existing=this.engines.get(id);if(existing)return existing.getRun(runId);
   if(activeStrategy(task))throw new AccountError('strategy_unavailable',503);
   const engine=this.factory(task);try{return engine.getRun(runId);}finally{void engine.close();}
@@ -73,5 +77,5 @@ export class StrategyService {
    }catch{logger.log('error','strategy.check.failed',{runId:task.id,code:'strategy_check_failed'});}
   }
  }
- async close():Promise<void>{this.closed=true;if(this.timer)clearTimeout(this.timer);await this.ticking;const results=await Promise.allSettled([...this.engines.values()].map(e=>e.close()));this.engines.clear();if(results.some(r=>r.status==='rejected'))throw Error('strategy_shutdown_failed');}
+ async close():Promise<void>{this.closed=true;if(this.timer)clearTimeout(this.timer);await this.ticking;await this.history?.close();const results=await Promise.allSettled([...this.engines.values()].map(e=>e.close()));this.engines.clear();if(results.some(r=>r.status==='rejected'))throw Error('strategy_shutdown_failed');}
 }

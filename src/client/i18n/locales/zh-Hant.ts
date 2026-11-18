@@ -655,4 +655,7 @@ export default {
   "funded.allocate": "取得專屬收款地址",
   "funded.reserved": "策略佔用",
   "funded.settled": "本次運行已結算，結餘已退回錢包可用餘額。",
+  "funded.cash": "策略可用現金",
+  "funded.finalValue": "結束淨值",
+  "funded.currentFunds": "目前策略資金",
 } as Record<string,string>;

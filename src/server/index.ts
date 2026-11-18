@@ -118,7 +118,8 @@ if (executedDirectly) {
     const funded=enabled==='true'?new FundedStrategyStore(funds.store):null;
     if(funded&&registry.unfinished().length)throw Error('funded_legacy_tasks_active');
     if(!funded&&funds.store.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='funded_tasks'").get()&&funds.store.db.prepare("SELECT id FROM funded_tasks WHERE state NOT IN ('stopped','failed') LIMIT 1").get())throw Error('funded_mode_required');
-    const strategies=new StrategyService(funded??registry,funded?createFundedRuntimeFactory(directory,funds.store,funded,dependencies):createStrategyRuntimeFactory(directory,dependencies));
+    const historyService=funded?new StrategyService(registry,createStrategyRuntimeFactory(directory,dependencies)):undefined;
+    const strategies=new StrategyService(funded??registry,funded?createFundedRuntimeFactory(directory,funds.store,funded,dependencies):createStrategyRuntimeFactory(directory,dependencies),Date.now,historyService);
     const server=createApplicationServer(publicDirectory,undefined,account,strategies,funds.service,funds.withdrawals);
     let stopping = false;
     const shutdown = async () => {

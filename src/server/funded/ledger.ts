@@ -1,9 +1,11 @@
+import type {FundingLedger} from '../funding/ledger.ts';
+import {microsToUnits} from './amounts.ts';
 import type {DatabaseSync} from 'node:sqlite';
 export interface StrategyBalance {cash:bigint;cost:bigint;pnl:bigint;released:bigint;version:number;}
 /** Called inside the owning funded transaction. All values are micro-units. */
 export class FundedLedger {
- private db:DatabaseSync;
- constructor(db:DatabaseSync){this.db=db;}
+ private db:DatabaseSync;private wallet?:Pick<FundingLedger,'balance'>;
+ constructor(db:DatabaseSync,wallet?:Pick<FundingLedger,'balance'>){this.db=db;this.wallet=wallet;}
  balance(taskId:string):StrategyBalance{
   const result={cash:0n,cost:0n,pnl:0n,released:0n,version:0};
   for(const row of this.db.prepare('SELECT * FROM funded_events WHERE task_id=? ORDER BY rowid').all(taskId)){
@@ -23,6 +25,10 @@ export class FundedLedger {
  reconcile(taskId:string):void{
   const t=this.db.prepare('SELECT payload FROM funded_tasks WHERE id=?').get(taskId);if(!t)throw Error('funded_task_missing');
   const task=JSON.parse(String(t.payload)),b=this.balance(taskId);
+  const checkWallet=(id:string,delta:string)=>{const r=this.db.prepare('SELECT * FROM funding_entries WHERE id=?').get(id);if(!r||r.owner!==task.ownerId||r.network!==task.funding.network||r.symbol!==task.funding.symbol||r.available_delta!==delta||r.frozen_delta!=='0'||r.spent_delta!=='0')throw Error('funded_ledger_inconsistent');};
+  checkWallet('strategy:allocate:'+taskId,'-'+microsToUnits(BigInt(task.amountMicros),task.funding.decimals));
+  if(this.db.prepare("SELECT id FROM funded_events WHERE task_id=? AND kind='release'").get(taskId))checkWallet('strategy:release:'+taskId,microsToUnits(b.released,task.funding.decimals));
+  this.wallet?.balance(task.ownerId,task.funding.network,task.funding.symbol);
   if(b.cash+b.cost+b.released!==BigInt(task.amountMicros)+b.pnl)throw Error('funded_ledger_inconsistent');
   const rows=this.db.prepare("SELECT payload FROM funded_positions WHERE task_id=? AND state='open'").all(taskId);
   if(rows.length>1||rows.reduce((s,r)=>s+BigInt(JSON.parse(String(r.payload)).costMicros),0n)!==b.cost)throw Error('funded_ledger_inconsistent');

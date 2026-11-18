@@ -47,7 +47,7 @@ function evidence(candidate: CandidateObservation): string {
 }
 
 export function renderObservation(snapshot: ObservationSnapshot, run: ObservationRun | null,
-  selection: { role: RoleId | null; candidate: string | null; runId: string }): void {
+  selection: { role: RoleId | null; candidate: string | null; runId: string }, funded=false): void {
   element('modeLabel').textContent = snapshot.paperAccount?.autoExecution?tr("m30dfc86f70"):tr("m8b0bad1956");
   element('paperAccountPanel').hidden = !snapshot.paperAccount;
   element('paperAccountContent').innerHTML = snapshot.paperAccount ? paperAccountMarkup(snapshot.paperAccount, Boolean(selection.runId)) : '';
@@ -73,7 +73,7 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
   const alert = element('observationAlert');
   alert.hidden = false;
   alert.textContent = run?.error ? `${run.error.code} · ${run.error.message}`
-    : tr("mc1544a5415",{"0":(snapshot.intervalSeconds / 60),"1":(snapshot.judgeConfigured ? tr("mde8184da1e") : tr("m80a57e03f0")),"2":(run?.status === 'partial' ? tr("m88bec8371c") : ''),"3":(snapshot.paperAccount?.autoExecution?tr("m50bb501ea7"):tr("mbb20028df0"))});
+    : tr("mc1544a5415",{"0":(snapshot.intervalSeconds / 60),"1":(snapshot.judgeConfigured ? tr("mde8184da1e") : tr("m80a57e03f0")),"2":(run?.status === 'partial' ? tr("m88bec8371c") : ''),"3":(snapshot.paperAccount?.autoExecution?tr(funded?'funded.mode':'m50bb501ea7'):tr("mbb20028df0"))});
   alert.classList.toggle('error', Boolean(run?.error));
   element('observationMeta').textContent = run ? `${displayTime(run.startedAt)} · ${run.ruleVersion}` : tr("mc147f57a44");
   element('observationStats').innerHTML = [

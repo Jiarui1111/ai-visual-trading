@@ -655,4 +655,7 @@ export const sourceMessages:Record<string,string>={
   "funded.allocate": "获取专属收款地址",
   "funded.reserved": "策略占用",
   "funded.settled": "本次运行已结算，结余已退回钱包可用余额。",
+  "funded.cash": "策略可用现金",
+  "funded.finalValue": "结束净值",
+  "funded.currentFunds": "当前策略资金",
 };

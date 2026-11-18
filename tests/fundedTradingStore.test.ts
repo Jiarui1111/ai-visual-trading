@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {fundedFixture} from './fundedStrategyStore.test.ts';
+import {fundedFixture} from './fixtures/funded.ts';
 import {paperEntryFixture} from './fixtures/paper.ts';import {reviewNow} from './fixtures/ai.ts';
 import {FundedTradingStore} from '../src/server/funded/tradingStore.ts';
 import {isPaperAccount} from '../src/shared/paperTradingValidation.ts';

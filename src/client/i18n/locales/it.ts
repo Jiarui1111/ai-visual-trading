@@ -655,4 +655,7 @@ export default {
   "funded.allocate": "Get your deposit address",
   "funded.reserved": "Allocated to strategies",
   "funded.settled": "This run is settled. Remaining funds have returned to the available wallet balance.",
+  "funded.cash": "Strategy cash",
+  "funded.finalValue": "Closing equity",
+  "funded.currentFunds": "Current strategy funds",
 } as Record<string,string>;
