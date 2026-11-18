@@ -4,9 +4,9 @@
 <body class="product-page">
 <header class="product-header"><a class="product-brand" href="/" data-navigate="/"><span class="product-mark">✦</span><span><span data-i18n="ma6e8c190cc">AI 可视化交易</span><small>YOUR TRADING OFFICE</small></span></a><nav id="desktopNavigation" aria-label="主导航" data-i18n-aria-label="m9bae680405"><a href="/#how-it-works"><span data-i18n="maf6400cb51">产品介绍</span></a></nav><div class="account-entry-actions"><button id="accountOpen" class="account-trigger" type="button" aria-haspopup="dialog" aria-controls="accountDialog" aria-expanded="false"><span data-i18n="seed.login">登录</span></button><button id="accountRegister" class="account-trigger account-register-trigger" type="button" aria-haspopup="dialog" aria-controls="accountDialog" aria-expanded="false"><span data-i18n="mc4fb62202b">注册</span></button></div></header>
 <main id="productApp" class="product-main"><div class="app-loading" role="status"><span data-i18n="m1301ac26a1">正在准备你的工作空间…</span></div></main>
-<footer class="product-footer"><span><span data-i18n="m9d073a756e">✦ AI 可视化交易</span></span><span><span data-i18n="m8ca4ee4753">策略有迹可循 · 当前使用模拟资金</span></span><span>BUILT FOR CLARITY</span></footer>
+<footer class="product-footer"><span><span data-i18n="m9d073a756e">✦ AI 可视化交易</span></span><span><span data-i18n="m8ca4ee4753">策略有迹可循 · 当前使用虚拟资金</span></span><span>BUILT FOR CLARITY</span></footer>
 <nav id="mobileNavigation" class="mobile-navigation" aria-label="手机导航" data-i18n-aria-label="md4d72cf314" hidden></nav>
-<template id="officeTemplate"><div class="private-office"><div class="office-mini-header"><span id="modeLabel"><span data-i18n="mbe6940544c">模拟交易</span></span><div><small id="clockLabel"><span data-i18n="m1e61a9b37c">最近扫描</span></small> <strong id="clock">—</strong></div></div>
+<template id="officeTemplate"><div class="private-office"><div class="office-mini-header"><span id="modeLabel"><span data-i18n="mbe6940544c">策略交易</span></span><div><small id="clockLabel"><span data-i18n="m1e61a9b37c">最近扫描</span></small> <strong id="clock">—</strong></div></div>
     <section class="topline" aria-label="账户概要" data-i18n-aria-label="m3b3002f65e">
       <span id="deskStatus"><span data-i18n="mf620185b8c">正在连接后台</span></span>
       <span><span id="topValueLabel"><span data-i18n="mc70e3bb74f">候选数量</span></span> <strong id="topEquity">—</strong></span>
@@ -65,13 +65,13 @@
       <div class="observation-stats" id="observationStats"></div>
     </section>
 
-    <section class="performance" id="paperAccountPanel" aria-label="模拟现金账户" data-i18n-aria-label="m3afe8b7ca5" hidden>
-      <div class="panel-title-row"><h2><span data-i18n="m9ee75c455d">模拟账户</span> <span>PAPER ACCOUNT</span></h2></div>
+    <section class="performance" id="paperAccountPanel" aria-label="策略现金账户" data-i18n-aria-label="m3afe8b7ca5" hidden>
+      <div class="panel-title-row"><h2><span data-i18n="m9ee75c455d">策略账户</span> <span>STRATEGY ACCOUNT</span></h2></div>
       <div id="paperAccountContent" class="paper-account-content"></div>
     </section>
 
-    <section class="performance" id="accountPanel" aria-label="模拟账户走势" data-i18n-aria-label="maee56d31fd" hidden>
-      <div class="panel-title-row"><div><span class="section-kicker">02 / ACCOUNT PERFORMANCE</span><h2><span data-i18n="maee56d31fd">模拟账户走势</span></h2></div><span class="panel-meta"><span data-i18n="md4b433f79b">起始资金</span> <span id="openingBalance">—</span> <span data-i18n="m76de5f6047">· 含模拟手续费</span></span></div>
+    <section class="performance" id="accountPanel" aria-label="策略账户走势" data-i18n-aria-label="maee56d31fd" hidden>
+      <div class="panel-title-row"><div><span class="section-kicker">02 / ACCOUNT PERFORMANCE</span><h2><span data-i18n="maee56d31fd">策略账户走势</span></h2></div><span class="panel-meta"><span data-i18n="md4b433f79b">起始资金</span> <span id="openingBalance">—</span> <span data-i18n="m76de5f6047">· 含手续费</span></span></div>
       <div class="performance-content"><div class="equity-chart" id="equityChart"></div><div class="balance-stat"><span>ACCOUNT EQUITY</span><strong id="balanceBig">—</strong><small id="balanceDelta">—</small></div></div>
     </section>
 
@@ -91,7 +91,7 @@
       </section>
     </div>
 
-<footer class="footer"><span><span data-i18n="m5e19a8807e">你的策略，独立运行</span></span><span id="modeDescription"><span data-i18n="m45897de526">模拟交易 · 不使用真实资金</span></span></footer></div></template>
+<footer class="footer"><span><span data-i18n="m5e19a8807e">你的策略，独立运行</span></span><span id="modeDescription"><span data-i18n="m45897de526">策略交易 · 不使用真实资金</span></span></footer></div></template>
   <dialog id="accountDialog" class="account-drawer" aria-labelledby="accountTitle">
     <header class="account-drawer-header"><button id="accountBack" class="account-back" type="button" aria-label="返回资产总览" data-i18n-aria-label="m33885c95f7" hidden>‹</button><h2 id="accountTitle" tabindex="-1"><span data-i18n="m84ff538db4">登录账户</span></h2><button id="accountClose" class="account-close" type="button" aria-label="关闭账户面板" data-i18n-aria-label="mb09e5eacea">×</button></header>
     <div id="accountContent" class="account-drawer-content"></div>

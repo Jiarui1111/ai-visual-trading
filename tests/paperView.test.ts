@@ -42,12 +42,12 @@ test('paper account displays net valuation, realized profit and filled intent wi
   store.paper.exits.fail('timeout',reviewNow+30000);
   assert.match(paperAccountMarkup(store.paper.snapshot(),false,reviewNow+30000),/上次净退出估值（历史）/);
   const stale=paperAccountMarkup(store.paper.snapshot(),false,reviewNow+60001);assert.match(stale,/估值不可用/);assert.doesNotMatch(stale,/预计净退出价值/);
-  const filled=paperEntryMarkup({status:'filled',reason:'已模拟成交',plan,fill});assert.match(filled,/已模拟成交/);assert.doesNotMatch(filled,/未成交/);
+  const filled=paperEntryMarkup({status:'filled',reason:'已模拟成交',plan,fill});assert.match(filled,/已成交/);assert.doesNotMatch(filled,/未成交/);
   const {decisionMarkup}=await import('../src/client/observation/decision.ts');
   assert.doesNotMatch(decisionMarkup({...run,paperEntry:{status:'filled',reason:'filled',plan,fill}}),/未计算金额、未提交订单、未产生收益/);
   store.paper.exits.sell(fill.id,{...quote,pricePicoUsd:'3000000000000'},reviewNow);
   const sold=paperAccountMarkup(store.paper.snapshot(),false,reviewNow);assert.match(sold,/已实现净盈亏/);assert.match(sold,/止盈/);
-  const {paperOrdersMarkup}=await import('../src/client/observation/paper.ts');assert.match(paperOrdersMarkup(store.paper.snapshot(),false),/模拟卖出/);assert.match(paperOrdersMarkup(store.paper.snapshot(),false),/止盈/);
-  assert.doesNotMatch(paperOrdersMarkup(store.paper.snapshot(),true),/模拟卖出/);
+  const {paperOrdersMarkup}=await import('../src/client/observation/paper.ts');assert.match(paperOrdersMarkup(store.paper.snapshot(),false),/卖出/);assert.match(paperOrdersMarkup(store.paper.snapshot(),false),/止盈/);
+  assert.doesNotMatch(paperOrdersMarkup(store.paper.snapshot(),true),/卖出/);
  }finally{store.close();}
 });

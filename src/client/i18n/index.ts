@@ -1,3 +1,4 @@
+import {legacyCopy} from './legacyCopy.ts';
 import {dictionaries} from './dictionaries.ts';
 import {sourceMessages} from './source.ts';
 import {isLocale,type Locale} from './locales.ts';
@@ -13,7 +14,7 @@ export function tr(key:string,params:Record<string,unknown>={}):string{
 export function th(key:string,params:Record<string,unknown>={}):string{return escapeHtml(tr(key,params));}
 let aliases:Map<string,string>|null=null;
 export function trText(value:string):string {
- if(!aliases){aliases=new Map();for(const values of [sourceMessages,...Object.values(dictionaries)])for(const [key,text] of Object.entries(values??{}))if(!aliases.has(text))aliases.set(text,key);}
+ if(!aliases){aliases=new Map();for(const values of [legacyCopy,sourceMessages,...Object.values(dictionaries)])for(const [key,text] of Object.entries(values??{}))if(!aliases.has(text))aliases.set(text,key);}
  const key=aliases.get(value);return key?tr(key):value;
 }
 export function formatNumber(value:number,options:Intl.NumberFormatOptions={}):string{return new Intl.NumberFormat(locale,{numberingSystem:'latn',...options}).format(value);}

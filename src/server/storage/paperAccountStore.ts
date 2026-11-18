@@ -95,7 +95,7 @@ export class PaperAccountStore {
       if (Number(update.changes) !== 1) throw new PaperTradingError('paper_account_changed');
       this.db.prepare("INSERT INTO paper_ledger(id,kind,delta_micros,fee_micros,balance_after_micros,order_id) VALUES(?,'buy',?,?,?,?)").run(fill.id,-fill.debitMicros,fill.feeMicros,cashAfter,fill.id);
       if(current) {
-        run.paperEntry={status:'filled',reason:'已模拟成交，持仓交由 RISK 监控',plan:saved.plan,fill};
+        run.paperEntry={status:'filled',reason:'已成交，持仓交由 RISK 监控',plan:saved.plan,fill};
         this.db.prepare('UPDATE observation_runs SET payload=? WHERE id=?').run(JSON.stringify(run),run.id);
       }
       this.exits.setRisk({status:'blocked',checkedAt:fill.createdAt,code:'awaiting_first_quote'});

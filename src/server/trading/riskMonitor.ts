@@ -54,13 +54,13 @@ export class PaperRiskMonitor {
    const assessment=this.store.exits.assess(quote,this.now(),this.exiting);
    if(assessment.reason!=='hold'&&this.enabled){this.store.exits.sell(context.position.id,quote,this.now(),this.exiting);}
    const sold=assessment.reason!=='hold'&&this.enabled;
-   this.logger.log('info','agent.event',{role:'RISK',status:'completed',title:sold?'模拟持仓已退出':'持仓检查已完成',description:`${context.token.id} · ${assessment.reason}${!this.enabled?' · 自动成交关闭':''}`,candidateId:context.token.id});
+   this.logger.log('info','agent.event',{role:'RISK',status:'completed',title:sold?'持仓已退出':'持仓检查已完成',description:`${context.token.id} · ${assessment.reason}${!this.enabled?' · 自动成交关闭':''}`,candidateId:context.token.id});
    return true;
   }catch(error){
    if(this.stopped||controller.signal.aborted)return false;
    const code=error instanceof PaperTradingError||error instanceof UpstreamError?error.code:'paper_risk_failed';
    this.store.exits.fail(code,this.now());
-   this.logger.log('error','agent.event',{role:'RISK',status:'error',title:'持仓检查失败，未模拟卖出',description:code,code});return false;
+   this.logger.log('error','agent.event',{role:'RISK',status:'error',title:'持仓检查失败，未卖出',description:code,code});return false;
   }finally{this.controller=null;}
  }
 }

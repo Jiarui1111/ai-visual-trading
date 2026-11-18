@@ -3,7 +3,7 @@ import type {StrategyTask,StrategyDetail} from '../../shared/strategy.ts';
 import {isObservationRun,isObservationSnapshot} from '../../shared/observationValidation.ts';
 import {isRecord} from '../../shared/judgmentValidation.ts';
 export class AuthenticationRequired extends Error{}
-const messages:Record<string,string>={invalid_strategy_amount:'请输入 $1–$1,000,000 的模拟金额，最多两位小数。',strategy_already_running:'你已有运行中的任务，请先查看或停止该任务。',idempotency_conflict:'运行金额已变化，请刷新确认当前任务。',strategy_capacity:'当前运行名额已满，请稍后再试。',rate_limited:'启动次数过多，请稍后再试。',strategy_not_found:'该运行不存在或不属于当前账户。',strategy_unavailable:'运行服务暂不可用，已开始的任务请勿重复创建。',invalid_origin:'访问地址不一致，请使用服务配置的地址。'};
+const messages:Record<string,string>={invalid_strategy_amount:'请输入 $1–$1,000,000 的运行金额，最多两位小数。',strategy_already_running:'你已有运行中的任务，请先查看或停止该任务。',idempotency_conflict:'运行金额已变化，请刷新确认当前任务。',strategy_capacity:'当前运行名额已满，请稍后再试。',rate_limited:'启动次数过多，请稍后再试。',strategy_not_found:'该运行不存在或不属于当前账户。',strategy_unavailable:'运行服务暂不可用，已开始的任务请勿重复创建。',invalid_origin:'访问地址不一致，请使用服务配置的地址。'};
 async function request(path:string,body?:unknown,signal?:AbortSignal):Promise<unknown>{
  const response=await fetch(path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});
  if(response.status===401)throw new AuthenticationRequired(tr("m18b4f39557"));

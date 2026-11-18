@@ -11,7 +11,7 @@ test('account drawer exposes email login and clearly labels local delivery witho
 });
 test('authenticated funding states never expose addresses, fake money or enabled payout controls',()=>{
  const state=emptyAccountState();state.session={authenticated:true,user:{id:'user-a',email:'a@example.com',createdAt:new Date().toISOString()},delivery:'local',funding:unavailableFunding()};
- const home=accountView(state);assert.match(home,/模拟账户/);assert.match(home,/data-navigate="\/office"/);assert.match(home,/data-view="deposit"/);assert.doesNotMatch(home,/1,000|1000/);
+ const home=accountView(state);assert.match(home,/策略账户/);assert.match(home,/data-navigate="\/office"/);assert.match(home,/data-view="deposit"/);assert.doesNotMatch(home,/1,000|1000/);
  state.view='deposit';assert.match(accountView(state),/收款信息暂不可用/);assert.doesNotMatch(accountView(state),/data-address|<img/);
  state.view='withdraw';assert.match(accountView(state),/disabled/);assert.match(accountView(state),/未开放提现/);
  state.view='records';assert.match(accountView(state),/暂无资金记录/);

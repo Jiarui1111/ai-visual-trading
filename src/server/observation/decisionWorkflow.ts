@@ -77,7 +77,7 @@ export async function decideObservation(run: ObservationRun, options: Options): 
     return { status: 'proposed', reason: '已形成拟交易意向；尚未计算订单金额，不执行买卖', judgment,
       proposal: { id: randomUUID(), tokenId: selected.token.id, createdAt: new Date(decidedAt).toISOString(), policyVersion: judgment.policyVersion,
         sizeFactor: proposalSizeFactor(selected), socialStatus: 'unverified', execution: 'disabled',
-        limitations: [...(judgment.assessment ? ['千问分数为模型估计，阈值仅用于观察实验，未经校准'] : []), '社交正文与账号历史未核验', '持仓集中度为 GMGN 平台口径，未验证排除池地址',
+        limitations: [...(judgment.assessment ? ['千问分数为模型估计，阈值仅用于观察评估，未经校准'] : []), '社交正文与账号历史未核验', '持仓集中度为 GMGN 平台口径，未验证排除池地址',
           ...(selected.evidence!.normalized.devHolderRate === null ? ['开发者持仓数据缺失'] : []),
           '尚未计算交易金额、费用及退出条件；不是订单授权'] } };
   } catch (error) {

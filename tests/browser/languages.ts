@@ -21,7 +21,7 @@ export async function verifyLanguages(send:Send,evaluate:(s:string)=>Promise<any
   if(['de','ar','zh-Hant'].includes(locale.code)){await shot('language-'+locale.code+'-desktop');await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await shot('language-'+locale.code+'-mobile');}
   if(!['zh-Hans','zh-Hant','ja'].includes(locale.code))assert.equal(await evaluate('/\\p{Script=Han}/u.test(document.getElementById("productApp").innerText)'),false,locale.code+' untranslated workspace');
  }
- await choose('zh-Hant');assert.match(await evaluate('document.querySelector(".paper-mode").textContent'),/模擬/);
+ await choose('zh-Hant');assert.match(await evaluate('document.querySelector(".paper-mode").textContent'),/策略/);
  await choose('en');assert.match(await evaluate('document.querySelector(".workspace-heading h1").textContent'),/workspace/i);
  // Account modal can change language without losing user-entered form values or closing the modal.
  await evaluate('document.getElementById("accountOpen").click()');await wait('document.querySelector("#accountContent [data-view=profile]")');

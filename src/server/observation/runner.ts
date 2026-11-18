@@ -149,10 +149,10 @@ export class ObservationRunner {
         run.decision.status === 'proposed' ? '已形成拟交易意向（未下单）' : run.decision.status === 'no_trade' ? '本轮不交易' : '等待审查完成，暂停选币', run.decision.reason,
         run.decision.status === 'proposed' ? run.decision.proposal.tokenId : undefined);
       if (run.decision.status === 'proposed' && this.paperEntry) {
-        event('SIZE','running','正在计算模拟仓位','重新读取 GMGN 主池报价，检查现金预算、流动性、费用与滑点。',run.decision.proposal.tokenId);
+        event('SIZE','running','正在计算仓位','重新读取 GMGN 主池报价，检查现金预算、流动性、费用与滑点。',run.decision.proposal.tokenId);
         run.paperEntry = await this.paperEntry.prepare(run,controller.signal);
-        event('SIZE',run.paperEntry.status === 'preview' ? 'completed' : 'blocked',run.paperEntry.status === 'preview' ? '模拟仓位预览已保存' : '模拟仓位计算未完成',run.paperEntry.reason,run.decision.proposal.tokenId);
-        event('FILLS','blocked','模拟成交尚未执行',this.riskMonitor?.accountSnapshot().autoExecution?'等待本轮扫描完整保存后复核成交条件。':'自动模拟成交关闭；当前只保存仓位预览。',run.decision.proposal.tokenId);
+        event('SIZE',run.paperEntry.status === 'preview' ? 'completed' : 'blocked',run.paperEntry.status === 'preview' ? '仓位预览已保存' : '仓位计算未完成',run.paperEntry.reason,run.decision.proposal.tokenId);
+        event('FILLS','blocked','成交尚未执行',this.riskMonitor?.accountSnapshot().autoExecution?'等待本轮扫描完整保存后复核成交条件。':'自动成交关闭；当前只保存仓位预览。',run.decision.proposal.tokenId);
       }
       if (run.status === 'running') run.status = allSourcesReady ? 'completed' : 'partial';
     } catch (error) {
@@ -161,7 +161,7 @@ export class ObservationRunner {
       run.error = { code: controller.signal.aborted ? 'cancelled' : error instanceof UpstreamError ? error.code : 'scan_failed',
         message: controller.signal.aborted ? '服务正在停止，本轮扫描中断。' : '本轮扫描失败；没有用示例数据替代，后台会在下一周期重试。' };
       run.decision = { status: 'blocked', reason: run.error.message };
-      if (run.paperEntry) run.paperEntry = { status:'blocked', code:run.error.code, reason:'本轮中断，模拟仓位预览不再有效' };
+      if (run.paperEntry) run.paperEntry = { status:'blocked', code:run.error.code, reason:'本轮中断，仓位预览不再有效' };
       run.sources = run.sources?.map((report) => report.state === 'pending' ? { ...report, state: 'failed', completedAt: time(), errorCode: run.error!.code } : report);
       event('CRAWLER', 'error', '扫描未完成', `${run.error.code} · ${run.error.message}`);
     } finally {
@@ -177,12 +177,12 @@ export class ObservationRunner {
         const fill=this.riskMonitor.enter(run,controller.signal);
         if(fill) {
           // fill() saved this result in the same transaction as cash and position.
-          run.paperEntry={status:'filled',reason:'已模拟成交，持仓交由 RISK 监控',plan:run.paperEntry.plan,fill};
-          event('FILLS','completed','模拟买入已成交','现金、费用和持仓已在同一事务记录；等待独立 RISK 检查。',fill.tokenId);
+          run.paperEntry={status:'filled',reason:'已成交，持仓交由 RISK 监控',plan:run.paperEntry.plan,fill};
+          event('FILLS','completed','买入已成交','现金、费用和持仓已在同一事务记录；等待独立 RISK 检查。',fill.tokenId);
         }
       }catch(error) {
         // Never overwrite an already committed fill with a failed/no-trade scan.
-        this.logger.log('error','agent.event',{runId:run.id,role:'FILLS',status:'error',title:'模拟成交或事件保存未完成',description:error instanceof UpstreamError ? error.code : 'paper_fill_failed'});
+        this.logger.log('error','agent.event',{runId:run.id,role:'FILLS',status:'error',title:'成交或事件保存未完成',description:error instanceof UpstreamError ? error.code : 'paper_fill_failed'});
       }
     }
     return true;
