@@ -1,3 +1,4 @@
+import type {TradingAccountRepository} from '../trading/repository.ts';
 import { PaperAccountStore } from './paperAccountStore.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
@@ -7,11 +8,11 @@ import type { ObservationRun, RunSummary } from '../../shared/observation.ts';
 
 export class ObservationStore {
   private db: DatabaseSync;
-  readonly paper: PaperAccountStore;
+  readonly paper: TradingAccountRepository;
   private owner = randomUUID();
   private closed = false;
 
-  constructor(path: string, initialCashMicros?:number) {
+  constructor(path: string, initialCashMicros?:number, repository?:TradingAccountRepository) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(path);
     try {
@@ -31,7 +32,7 @@ export class ObservationStore {
         this.db.prepare('INSERT OR REPLACE INTO runtime_lock(id,pid,owner) VALUES(1,?,?)').run(process.pid, this.owner);
         this.db.exec('COMMIT');
       } catch (error) { this.db.exec('ROLLBACK'); throw error; }
-      this.paper = new PaperAccountStore(this.db,initialCashMicros);
+      this.paper = repository??new PaperAccountStore(this.db,initialCashMicros);
       for (const row of this.db.prepare("SELECT payload FROM observation_runs WHERE status='running'").all()) {
         const run = JSON.parse(String(row.payload)) as ObservationRun;
         run.status = 'interrupted';

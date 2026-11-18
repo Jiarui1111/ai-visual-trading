@@ -12,12 +12,12 @@ import {PaperRiskMonitor} from '../trading/riskMonitor.ts';
 import {PaperEntryWorkflow} from '../trading/entryWorkflow.ts';
 import {stopWorkers} from '../lifecycle.ts';
 import type {StrategyRuntime} from './service.ts';
-interface Dependencies {source:MarketSource;evidence?:TokenEvidenceSource;quotes:PaperQuoteSource;judge:MarketJudge;chainJudge?:ChainJudge;picker?:CandidatePicker;intervalMs:number;}
+export interface Dependencies {accountFactory?:(task:StrategyTask)=>import('../trading/repository.ts').TradingAccountRepository;source:MarketSource;evidence?:TokenEvidenceSource;quotes:PaperQuoteSource;judge:MarketJudge;chainJudge?:ChainJudge;picker?:CandidatePicker;intervalMs:number;}
 export function createStrategyRuntimeFactory(directory:string,dependencies:Dependencies):(task:StrategyTask)=>StrategyRuntime {
  return task=>{
   // Registry IDs are server-generated; never derive storage paths from email or request data.
   if(!/^[a-f0-9-]{36}$/.test(task.id))throw Error('invalid_strategy_id');
-  const store=new ObservationStore(join(directory,'strategies',task.id,'office.sqlite'),task.amountMicros);
+  const store=new ObservationStore(join(directory,'strategies',task.id,'office.sqlite'),task.amountMicros,dependencies.accountFactory?.(task));
   const risk=new PaperRiskMonitor({store:store.paper,quotes:dependencies.quotes,autoExecution:true});
   const runner=new ObservationRunner({store,...dependencies,paperEntry:new PaperEntryWorkflow(store.paper,dependencies.quotes),riskMonitor:risk});
   let started=false,stopping=false,settled=false,closed=false;

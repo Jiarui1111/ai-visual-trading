@@ -1,3 +1,5 @@
+import {FundedStrategyStore} from './funded/strategyStore.ts';
+import {createFundedRuntimeFactory} from './funded/runtime.ts';
 import {localDocumentRedirect} from './identity/localOrigin.ts';
 import {handleWithdrawalRequest} from './api/withdrawals.ts';
 import type {WithdrawalService} from './withdrawals/service.ts';
@@ -109,7 +111,13 @@ if (executedDirectly) {
     const source = new TrendingMarketSource([new GmgnTrendingSource(gmgn)]);
     const judges = createJudges(config);
     const quotes=new GmgnQuoteSource(gmgn);
-    const strategies=new StrategyService(registry,createStrategyRuntimeFactory(directory,{source,evidence:new GmgnEvidenceSource(gmgn),...judges,quotes,intervalMs:config.intervalMs}));
+    const enabled=process.env.FUNDED_STRATEGIES_ENABLED;
+    if(enabled!==undefined&&!['true','false'].includes(enabled))throw Error('funded_invalid_mode');
+    const dependencies={source,evidence:new GmgnEvidenceSource(gmgn),...judges,quotes,intervalMs:config.intervalMs};
+    const funded=enabled==='true'?new FundedStrategyStore(funds.store):null;
+    if(funded&&registry.unfinished().length)throw Error('funded_legacy_tasks_active');
+    if(!funded&&funds.store.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='funded_tasks'").get()&&funds.store.db.prepare("SELECT id FROM funded_tasks WHERE state NOT IN ('stopped','failed') LIMIT 1").get())throw Error('funded_mode_required');
+    const strategies=new StrategyService(funded??registry,funded?createFundedRuntimeFactory(directory,funds.store,funded,dependencies):createStrategyRuntimeFactory(directory,dependencies));
     const server=createApplicationServer(publicDirectory,undefined,account,strategies,funds.service,funds.withdrawals);
     let stopping = false;
     const shutdown = async () => {
