@@ -111,11 +111,10 @@ if (executedDirectly) {
     const source = new TrendingMarketSource([new GmgnTrendingSource(gmgn)]);
     const judges = createJudges(config);
     const quotes=new GmgnQuoteSource(gmgn);
-    const enabled=process.env.FUNDED_STRATEGIES_ENABLED;
-    if(enabled!==undefined&&!['true','false'].includes(enabled))throw Error('funded_invalid_mode');
+    const enabled=config.fundedStrategiesEnabled;
     const dependencies={source,evidence:new GmgnEvidenceSource(gmgn),...judges,quotes,intervalMs:config.intervalMs};
-    funds.service.strategyMode=enabled==='true'?'funded':'paper';
-    const funded=enabled==='true'?new FundedStrategyStore(funds.store):null;
+    funds.service.strategyMode=enabled?'funded':'paper';
+    const funded=enabled?new FundedStrategyStore(funds.store):null;
     if(funded&&registry.unfinished().length)throw Error('funded_legacy_tasks_active');
     if(!funded&&funds.store.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='funded_tasks'").get()&&funds.store.db.prepare("SELECT id FROM funded_tasks WHERE state NOT IN ('stopped','failed') LIMIT 1").get())throw Error('funded_mode_required');
     const historyService=funded?new StrategyService(registry,createStrategyRuntimeFactory(directory,dependencies)):undefined;
@@ -136,14 +135,14 @@ if (executedDirectly) {
     process.once('SIGINT', () => { void shutdown(); });
     process.once('SIGTERM', () => { void shutdown(); });
     server.listen(config.port, '127.0.0.1', () => {
-      console.log(`AI 可视化交易已启动：${account.config.origin} · 用户策略工作台`);
-      logger.log('info', 'server.started', { port: config.port, intervalSeconds: config.intervalMs / 1000, gmgnConfigured: Boolean(config.gmgnKey.trim()), judgeConfigured: judges.judge.configured, aiProvider: config.aiProvider });
+      console.log(`AI 可视化交易已启动：${account.config.origin} · ${strategies.funded?'资金策略工作台':'虚拟策略工作台'}`);
+      logger.log('info', 'server.started', { status:strategies.funded?'funded':'paper', port: config.port, intervalSeconds: config.intervalMs / 1000, gmgnConfigured: Boolean(config.gmgnKey.trim()), judgeConfigured: judges.judge.configured, aiProvider: config.aiProvider });
       strategies.run();funds.service.start();funds.withdrawals.start();
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     console.error(message === 'database_in_use' ? '观察数据目录正在被另一个服务使用。请停止已有服务后再启动。'
-      : message.startsWith('PAPER_AUTO_EXECUTION must') || message.startsWith('PORT must') || message.startsWith('SCAN_INTERVAL_SECONDS must') || message.startsWith('AI_PROVIDER must') || message.startsWith('DASHSCOPE_MODEL must') ? message : '无法初始化观察服务，请检查数据目录权限与配置。');
+      : message.startsWith('FUNDED_STRATEGIES_ENABLED must') || message.startsWith('PAPER_AUTO_EXECUTION must') || message.startsWith('PORT must') || message.startsWith('SCAN_INTERVAL_SECONDS must') || message.startsWith('AI_PROVIDER must') || message.startsWith('DASHSCOPE_MODEL must') ? message : '无法初始化观察服务，请检查数据目录权限与配置。');
     process.exitCode = 1;
   }
 }

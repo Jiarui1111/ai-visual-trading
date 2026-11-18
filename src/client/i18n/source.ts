@@ -660,4 +660,6 @@ export const sourceMessages:Record<string,string>={
   "funded.currentFunds": "当前策略资金",
   "funded.positionChanged": "持仓已变化，请刷新后重新确认卖出。",
   "funded.ledgerBlocked": "账本核验失败，已暂停新增交易，请联系支持。",
+  "product.tagline": "策略有迹可循 · AI 协同交易",
+  "product.settlement": "交易按行情在内部账本结算，不在链上持有代币。策略运行不保证收益。",
 };

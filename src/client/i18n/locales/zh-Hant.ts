@@ -660,4 +660,6 @@ export default {
   "funded.currentFunds": "目前策略資金",
   "funded.positionChanged": "持倉已變更，請重新整理後再次確認賣出。",
   "funded.ledgerBlocked": "帳本核驗失敗，已暫停新增交易，請聯絡支援。",
+  "product.tagline": "策略有跡可循 · AI 協同交易",
+  "product.settlement": "交易依行情在內部帳本結算，不在鏈上持有代幣。策略運行不保證收益。",
 } as Record<string,string>;

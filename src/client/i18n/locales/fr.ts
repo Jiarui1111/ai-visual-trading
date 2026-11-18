@@ -660,4 +660,6 @@ export default {
   "funded.currentFunds": "Current strategy funds",
   "funded.positionChanged": "The position changed. Refresh and confirm the sale again.",
   "funded.ledgerBlocked": "Ledger verification failed. New trades are paused; contact support.",
+  "product.tagline": "Traceable strategies · AI trading teams",
+  "product.settlement": "Trades settle internally using market quotes; no on-chain tokens are held. Strategy returns are not guaranteed.",
 } as Record<string,string>;

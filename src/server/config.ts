@@ -1,6 +1,8 @@
 import { resolve } from 'node:path';
 
 export function readRuntimeConfig(environment: NodeJS.ProcessEnv, projectDirectory: string) {
+  const funded=environment.FUNDED_STRATEGIES_ENABLED??'true';
+  if(!['true','false'].includes(funded))throw new Error('FUNDED_STRATEGIES_ENABLED must be true or false');
   const paperAutoExecution=environment.PAPER_AUTO_EXECUTION??'false';
   if(!['true','false'].includes(paperAutoExecution))throw new Error('PAPER_AUTO_EXECUTION must be true or false');
   const port = Number(environment.PORT ?? 8000);
@@ -11,7 +13,7 @@ export function readRuntimeConfig(environment: NodeJS.ProcessEnv, projectDirecto
   if (aiProvider !== 'bailian' && aiProvider !== 'jev') throw new Error('AI_PROVIDER must be bailian or jev');
   const bailianModel = environment.DASHSCOPE_MODEL?.trim() || 'qwen3.5-flash';
   if (!['qwen3.5-flash', 'qwen3.5-flash-2026-02-23'].includes(bailianModel)) throw new Error('DASHSCOPE_MODEL must be a supported qwen3.5-flash version');
-  return { paperAutoExecution:paperAutoExecution==='true', aiProvider: aiProvider as 'bailian' | 'jev', bailianModel, bailianKey: environment.DASHSCOPE_API_KEY ?? '', port, intervalMs: seconds * 1000,
+  return { fundedStrategiesEnabled:funded==='true', paperAutoExecution:paperAutoExecution==='true', aiProvider: aiProvider as 'bailian' | 'jev', bailianModel, bailianKey: environment.DASHSCOPE_API_KEY ?? '', port, intervalMs: seconds * 1000,
     databasePath: resolve(projectDirectory, environment.DATA_DIRECTORY ?? 'data', 'office.sqlite'),
     typesafeKey: environment.TYPESAFE_API_KEY ?? '', gmgnKey: environment.GMGN_API_KEY ?? '' };
 }

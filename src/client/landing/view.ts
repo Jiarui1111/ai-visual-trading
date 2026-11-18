@@ -9,5 +9,5 @@ export function landingView(authenticated:boolean):string {
  </section>
  <section id="how-it-works" class="how-section"><div class="section-intro"><span class="ws-eyebrow">FROM IDEA TO ACTION</span><h2>${(th("m78b9303c90"))}</h2><p>${(th("m1a224da23c"))}</p></div><div class="steps-grid">${([['01',tr("mf45b0ef9dd"),tr("m0bd5457815"),'◎'],['02',tr("mffcc8d723e"),tr("m62abebab59"),'✦'],['03',tr("m48735d7c70"),tr("mdba60e9344"),'↗']].map(([num,title,description,icon])=>`<article class="step-card"><div><span class="step-icon">${icon}</span><small>${num}</small></div><h3>${title}</h3><p>${description}</p></article>`).join(''))}</div></section>
  <section class="landing-principles"><div><span class="ws-eyebrow">BUILT TO BE UNDERSTOOD</span><h2>${(th("m1a625b0884"))}<br>${(th("m1962725eb0"))}</h2></div><div><p>${(th("m66f0785dfa"))}</p><span>${(th("m9b71ec7926"))}</span><span>${(th("mccf2bb9541"))}</span><span>${(th("md64cdbc503"))}</span></div></section>
- <div class="landing-bottom"><span>${(th("m7372be8489"))}</span><button data-${(authenticated?'navigate="/workspace"':'auth="register"')}>${(th("m7865ed1af6"))}</button></div>`;
+ <div class="landing-bottom"><span>${(th('product.settlement'))}</span><button data-${(authenticated?'navigate="/workspace"':'auth="register"')}>${(th("m7865ed1af6"))}</button></div>`;
 }
