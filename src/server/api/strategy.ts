@@ -1,10 +1,12 @@
+import type {FundingService} from '../funding/service.ts';
+import {isNetwork,isSymbol} from '../../shared/funding/types.ts';
 import type {IncomingMessage} from 'node:http';
 import {AccountError} from '../../shared/account.ts';
 import {STRATEGY_LIMITS} from '../../shared/strategy.ts';
 import type {AccountApplication} from '../identity/application.ts';
 import type {StrategyService} from '../strategy/service.ts';
 import {requestUser,readBody} from './accountHttp.ts';
-export async function handleStrategyRequest(request:IncomingMessage,url:URL,app?:AccountApplication,service?:StrategyService):Promise<Response|null>{
+export async function handleStrategyRequest(request:IncomingMessage,url:URL,app?:AccountApplication,service?:StrategyService,funding?:FundingService):Promise<Response|null>{
  const path=url.pathname;
  const legacy=path==='/api/observation'||path.startsWith('/api/observation/')||path==='/api/scenarios'||path.startsWith('/api/scenarios/');
  if(!path.startsWith('/api/strategy/')&&!(legacy&&app))return null;
@@ -15,7 +17,7 @@ export async function handleStrategyRequest(request:IncomingMessage,url:URL,app?
   if(!service)throw new AccountError('strategy_unavailable',503);
   const method=request.method??'GET';
   if(method==='GET'){
-   if(path==='/api/strategy/tasks')return json({tasks:service.list(user.id),limits:STRATEGY_LIMITS});
+   if(path==='/api/strategy/tasks')return json({tasks:service.list(user.id),limits:STRATEGY_LIMITS,mode:service.funded?'funded':'paper',assets:service.funded?funding?.view(user.id).assets??[]:[]});
    const match=/^\/api\/strategy\/tasks\/([a-f0-9-]{36})(?:\/scans\/([a-f0-9-]{36}))?$/.exec(path);
    if(!match)throw new AccountError('strategy_not_found',404);
    if(match[2]){const run=service.getRun(user.id,match[1],match[2]);if(!run)throw new AccountError('strategy_not_found',404);return json(run);}
@@ -26,8 +28,11 @@ export async function handleStrategyRequest(request:IncomingMessage,url:URL,app?
   const body=await readBody(request);
   if(path==='/api/strategy/tasks'){
    if(typeof body.idempotencyKey!=='string')throw new AccountError('invalid_idempotency_key');
+   if(service.funded){if(!isNetwork(body.network)||!isSymbol(body.symbol))throw new AccountError('funded_invalid_asset');if(!funding?.view(user.id).assets.some(a=>a.network===body.network&&a.symbol===body.symbol&&a.ready))throw new AccountError('funded_asset_unavailable',503);return json({task:service.start(user.id,body.amount,body.idempotencyKey,{network:body.network,symbol:body.symbol})},201);}
    return json({task:service.start(user.id,body.amount,body.idempotencyKey)},201);
   }
+  const sell=/^\/api\/strategy\/tasks\/([a-f0-9-]{36})\/sell$/.exec(path);
+  if(sell){if(typeof body.idempotencyKey!=='string')throw new AccountError('invalid_idempotency_key');return json({task:service.sell(user.id,sell[1],body.idempotencyKey)});}
   const stop=/^\/api\/strategy\/tasks\/([a-f0-9-]{36})\/stop$/.exec(path);
   if(stop)return json({task:service.stop(user.id,stop[1])});
   throw new AccountError('strategy_not_found',404);

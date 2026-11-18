@@ -1,3 +1,5 @@
+import {parseUnits,formatUnits} from '../../shared/funding/types.ts';
+import type {WorkspaceConfig} from './api.ts';
 import {normalizeAmountInput} from '../i18n/numberInput.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type {AccountSession,AuthenticationPurpose} from '../../shared/account.ts';
@@ -10,15 +12,18 @@ import {landingView} from '../landing/view.ts';
 import {renderObservation} from '../observation/render.ts';
 import {escapeHtml as e} from '../render/html.ts';
 import {workspaceView,historyView,metrics,status,taskActions,equityChart,officePortfolio,officeMetrics} from './view.ts';
-import {getTasks,getTask,getScan,startTask,stopTask,AuthenticationRequired} from './api.ts';
+import {getWorkspace,getTask,getScan,startTask,stopTask,sellTask,AuthenticationRequired} from './api.ts';
 const root=document.getElementById('productApp')!;
 const stopDialog=document.getElementById('strategyStopDialog') as HTMLDialogElement;
+const sellDialog=document.getElementById('strategySellDialog') as HTMLDialogElement;
+let sellId='',pendingSell:{task:string;key:string}|null=null;
+let workspaceConfig:WorkspaceConfig|null=null,assetDraft='';
 const accountDialog=document.getElementById('accountDialog') as HTMLDialogElement;
 let session:AccountSession|null=null,tasks:StrategyTask[]=[],detail:StrategyDetail|null=null,scan:ObservationRun|null=null;
 let timer:ReturnType<typeof setTimeout>|null=null,request:AbortController|null=null,version=0,busy=false,disposed=false;
 let identityEpoch=0;
 let actionFailure=false,amountDraft='1000';
-let notice='',failure='',stopId='',viewKey='',pendingStart:{amount:string;key:string}|null=null;
+let notice='',failure='',stopId='',viewKey='',pendingStart:{amount:string;key:string;asset:string}|null=null;
 const selection:{role:RoleId|null;candidate:string|null;runId:string}={role:null,candidate:null,runId:''};
 const page=()=>location.pathname;
 const authorized=()=>Boolean(session?.authenticated);
@@ -26,7 +31,7 @@ function auth(mode:AuthenticationPurpose){window.dispatchEvent(new CustomEvent('
 function invalidate(){version++;request?.abort();request=null;if(timer)clearTimeout(timer);timer=null;}
 function acceptIdentity(next:AccountSession|null):boolean {
  const changed=session?.user?.id!==next?.user?.id;session=next;
- if(changed){identityEpoch++;invalidate();tasks=[];detail=null;scan=null;viewKey='';selection.runId='';selection.candidate=null;selection.role=null;pendingStart=null;amountDraft='1000';failure='';notice='';actionFailure=false;if(stopDialog.open)stopDialog.close();stopId='';}
+ if(changed){identityEpoch++;invalidate();tasks=[];detail=null;scan=null;viewKey='';selection.runId='';selection.candidate=null;selection.role=null;pendingStart=null;amountDraft='1000';failure='';notice='';actionFailure=false;if(stopDialog.open)stopDialog.close();stopId='';if(sellDialog.open)sellDialog.close();sellId='';pendingSell=null;workspaceConfig=null;assetDraft='';}
  return changed;
 }
 function navigate(path:string){invalidate();history.pushState(null,'',path);viewKey='';detail=null;scan=null;selection.runId='';selection.candidate=null;selection.role=null;failure='';actionFailure=false;notice='';render();void refresh();window.scrollTo({top:0});}
@@ -47,19 +52,30 @@ function organizeOffice(){
   const summary=document.createElement('summary');summary.textContent=tr(key);disclosure.append(summary,panel);office.append(disclosure);
  }
 }
+function fundingInput(){return workspaceConfig?.mode==='funded'?workspaceConfig.assets.find(a=>a.network+':'+a.symbol===assetDraft):undefined;}
+function updateFundingForm(){
+ if(workspaceConfig?.mode!=='funded')return;
+ const asset=fundingInput(),input=document.getElementById('strategyAmount') as HTMLInputElement|null,button=document.querySelector<HTMLButtonElement>('#strategyForm button[type=submit]');
+ if(!input||!button)return;let valid=false;
+ try{const amount=normalizeAmountInput(input.value);parseStrategyAmount(amount);valid=Boolean(asset?.ready&&BigInt(parseUnits(amount,asset.decimals))<=BigInt(asset.availableUnits));}catch{}
+ button.disabled=busy||!valid;
+ const available=document.getElementById('fundedAvailable');if(available)available.textContent=tr('funded.available')+': '+(asset?formatUnits(asset.availableUnits,asset.decimals)+' '+asset.symbol:'—');
+}
 function render(){
- nav();root.classList.toggle('office-terminal',page()==='/office'&&authorized());
+ nav();const footer=document.querySelector('.product-footer>span:nth-child(2)');if(footer)footer.textContent=tr(workspaceConfig?.mode==='funded'?'funded.mode':'m8ca4ee4753');root.classList.toggle('office-terminal',page()==='/office'&&authorized());
  if(page()==='/'){viewKey='landing';root.innerHTML=landingView(authorized());return;}
  if(!authorized()){
   viewKey='guest';root.innerHTML=`<section class="workspace-gate"><span class="strategy-symbol">✦</span><h1>${(th("m97e0d75da0"))}</h1><p>${(th("m745affee3c"))}</p><div><button class="ws-primary" data-auth="register">${(th("m3505fbbdaa"))}</button><button class="ws-secondary" data-auth="login">${(th("m2b0abae625"))}</button></div></section>`;return;
  }
+ if(!workspaceConfig){root.innerHTML=`<div id="workspaceMessage"></div><div class="app-loading" role="status">${th('m1301ac26a1')}</div>`;message();return;}
  if(page()==='/office'&&detail){
   const key='office:'+detail.task.id;
-  if(viewKey!==key){root.innerHTML=`<div id="workspaceMessage"></div><section class="workspace-heading"><div><span class="ws-eyebrow">YOUR LIVE OFFICE</span><h1>${(th("m27201543de"))}<span>${(th("m490f2aa4b7"))}</span></h1></div><div id="taskOfficeActions"></div></section><div id="taskOfficeStatus"></div><div class="office-overview-label"><span>${th("office.live")}</span><small>${th("office.virtual")}</small></div><div id="taskMetrics"></div><div id="taskPortfolio"></div><details class="office-disclosure"><summary>${th("office.curve")}</summary><section class="equity-panel" id="taskEquity"></section></details><div id="privateOffice"></div>`;document.getElementById('privateOffice')!.append((document.getElementById('officeTemplate') as HTMLTemplateElement).content.cloneNode(true));organizeOffice();viewKey=key;}
+  if(viewKey!==key){root.innerHTML=`<div id="workspaceMessage"></div><section class="workspace-heading"><div><span class="ws-eyebrow">YOUR LIVE OFFICE</span><h1>${(th("m27201543de"))}<span>${(th("m490f2aa4b7"))}</span></h1></div><div id="taskOfficeActions"></div></section><div id="taskOfficeStatus"></div><div class="office-overview-label"><span>${th("office.live")}</span><small>${th(detail.fundedAccount?"funded.mode":"office.virtual")}</small></div><div id="taskMetrics"></div><div id="taskPortfolio"></div><details class="office-disclosure"><summary>${th("office.curve")}</summary><section class="equity-panel" id="taskEquity"></section></details><div id="privateOffice"></div>`;document.getElementById('privateOffice')!.append((document.getElementById('officeTemplate') as HTMLTemplateElement).content.cloneNode(true));organizeOffice();viewKey=key;}
   document.getElementById('taskOfficeActions')!.innerHTML=activeStrategy(detail.task)&&detail.task.state!=='stopping'?`<button class="ws-stop" data-stop-task="${(e(detail.task.id))}">${(th("mfbc8aea48b"))}</button>`:`<button class="ws-secondary" data-navigate="/workspace">${(th("mde7efab05d"))}</button>`;
   document.getElementById('taskOfficeStatus')!.innerHTML=`<div class="office-task-banner">${(status(detail.task))}<span>${(th("m51a05fe3ca"))} ${(e(detail.task.id.slice(0,8)))}</span><span>${(detail.task.state==='stopping'?tr("m949f099d73"):detail.task.state==='stopped'?tr("m88f50b6605"):tr("m81caaafb21"))}</span></div>`;
   document.getElementById('taskPortfolio')!.innerHTML=officePortfolio(detail);document.getElementById('taskMetrics')!.innerHTML=officeMetrics(detail);document.getElementById('taskEquity')!.innerHTML=equityChart(detail);
-  renderObservation(detail.snapshot,scan??detail.snapshot.latestRun,selection);document.querySelector('.original-language-note')?.remove();const original=document.createElement('p');original.className='original-language-note';original.textContent=tr('locale.original');document.getElementById('privateOffice')!.prepend(original);for(const id of ['eventTitle','eventDescription','activityList'])document.getElementById(id)?.setAttribute('dir','auto');message();return;
+  renderObservation(detail.snapshot,scan??detail.snapshot.latestRun,selection);document.querySelector('.original-language-note')?.remove();const original=document.createElement('p');original.className='original-language-note';original.textContent=tr('locale.original');document.getElementById('privateOffice')!.prepend(original);if(detail.fundedAccount){document.getElementById('paperAccountPanel')!.hidden=true;const wrapper=document.getElementById('paperAccountPanel')!.closest('details');if(wrapper)wrapper.hidden=true;document.getElementById('modeDescription')!.textContent=tr('funded.disclosure');document.getElementById('observationAlert')!.textContent=tr('funded.disclosure');}
+  for(const id of ['eventTitle','eventDescription','activityList'])document.getElementById(id)?.setAttribute('dir','auto');message();return;
  }
  if(page()==='/office'){
   const current=tasks.find(activeStrategy);viewKey='office-empty';
@@ -67,15 +83,16 @@ function render(){
  }
  const key=page();
  // Preserve partially entered amount while polling an empty workspace.
- if(viewKey===key&&!tasks.some(activeStrategy)&&document.getElementById('strategyForm')){message();return;}
- root.innerHTML='<div id="workspaceMessage"></div>'+(page()==='/history'?historyView(tasks):workspaceView(tasks,detail));viewKey=key;const amountInput=document.getElementById('strategyAmount') as HTMLInputElement|null;if(amountInput)amountInput.value=amountDraft;message();
+ if(viewKey===key&&workspaceConfig.mode!=='funded'&&!tasks.some(activeStrategy)&&document.getElementById('strategyForm')){message();return;}
+ root.innerHTML='<div id="workspaceMessage"></div>'+(page()==='/history'?historyView(tasks):workspaceView(tasks,detail,workspaceConfig.mode==='funded'?{assets:workspaceConfig.assets,selected:assetDraft}:undefined));viewKey=key;const amountInput=document.getElementById('strategyAmount') as HTMLInputElement|null;if(amountInput)amountInput.value=amountDraft;updateFundingForm();message();
 }
 async function refresh(){
  if(disposed||!authorized()||page()==='/'||busy)return;
  const current=++version;request?.abort();if(timer)clearTimeout(timer);const controller=new AbortController();request=controller;
  try{
-  const nextTasks=await getTasks(controller.signal);
+  const nextConfig=await getWorkspace(controller.signal);const nextTasks=nextConfig.tasks;
   if(current!==version||!authorized())return;
+  workspaceConfig=nextConfig;if(!assetDraft&&nextConfig.mode==='funded')assetDraft=nextConfig.assets.find(a=>a.ready&&BigInt(a.availableUnits)>0n)?.network+':'+nextConfig.assets.find(a=>a.ready&&BigInt(a.availableUnits)>0n)?.symbol;if(assetDraft==='undefined:undefined')assetDraft='';
   const previousActive=tasks.find(activeStrategy)?.id;tasks=nextTasks;
   if(previousActive!==tasks.find(activeStrategy)?.id&&page()==='/workspace')viewKey='';
   const selected=page()==='/office'?new URLSearchParams(location.search).get('task')??nextTasks.find(activeStrategy)?.id??nextTasks[0]?.id:nextTasks.find(activeStrategy)?.id;
@@ -99,10 +116,11 @@ root.addEventListener('submit',event=>{
  const form=event.target as HTMLFormElement;if(form.id!=='strategyForm')return;event.preventDefault();
  const input=document.getElementById('strategyAmount') as HTMLInputElement;let amount:string;
  try{amount=normalizeAmountInput(input.value);}catch{failure=tr("m47a4b9cf8e");message();input.focus();return;}
- if(!pendingStart||pendingStart.amount!==amount)pendingStart={amount,key:crypto.randomUUID()};const pending=pendingStart;
- void mutation(async isCurrent=>{const task=await startTask(pending.amount,pending.key);if(!isCurrent())return;pendingStart=null;tasks=[task,...tasks.filter(t=>t.id!==task.id)];history.pushState(null,'','/office?task='+task.id);notice=tr("m5eee196f7d");});
+ if(workspaceConfig?.mode==='funded'){const source=fundingInput();try{if(!source?.ready||BigInt(parseUnits(amount,source.decimals))>BigInt(source.availableUnits))throw Error();}catch{failure=tr('funded.insufficient');message();return;}}
+ if(!pendingStart||pendingStart.amount!==amount||pendingStart.asset!==assetDraft)pendingStart={amount,key:crypto.randomUUID(),asset:assetDraft};const pending=pendingStart;
+ void mutation(async isCurrent=>{const task=await startTask(pending.amount,pending.key,workspaceConfig?.mode==='funded'?fundingInput():undefined);if(!isCurrent())return;pendingStart=null;tasks=[task,...tasks.filter(t=>t.id!==task.id)];history.pushState(null,'','/office?task='+task.id);notice=tr("m5eee196f7d");});
 });
-root.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.id==='strategyAmount'){amountDraft=input.value;root.querySelectorAll('[data-amount]').forEach(b=>b.classList.toggle('selected',(b as HTMLElement).dataset.amount===input.value));const hint=document.getElementById('smallAmountHint');if(hint){try{hint.hidden=Number(normalizeAmountInput(input.value))>=170;}catch{hint.hidden=true;}}}});
+root.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.id==='strategyAmount'){amountDraft=input.value;updateFundingForm();root.querySelectorAll('[data-amount]').forEach(b=>b.classList.toggle('selected',(b as HTMLElement).dataset.amount===input.value));const hint=document.getElementById('smallAmountHint');if(hint){try{hint.hidden=Number(normalizeAmountInput(input.value))>=170;}catch{hint.hidden=true;}}}});
 function globalClick(event:MouseEvent){
  const target=event.target instanceof Element?event.target.closest<HTMLElement>('button,a'):null;if(!target)return;
  if(target.dataset.navigate){event.preventDefault();if(!busy){if(accountDialog.open)accountDialog.close();navigate(target.dataset.navigate);}return;}
@@ -111,13 +129,16 @@ function globalClick(event:MouseEvent){
  if(busy)return;
  if(target.dataset.amount){const input=document.getElementById('strategyAmount') as HTMLInputElement;input.value=target.dataset.amount;input.dispatchEvent(new Event('input',{bubbles:true}));return;}
  if(target.dataset.openTask){navigate('/office?task='+encodeURIComponent(target.dataset.openTask));return;}
+ if(target.dataset.sellTask){sellId=target.dataset.sellTask;sellDialog.showModal();return;}
  if(target.dataset.stopTask){stopId=target.dataset.stopTask;stopDialog.showModal();return;}
  const role=target.dataset.role;if(role&&roles.some(r=>r.id===role)){selection.role=role as RoleId;render();}
  const candidate=target.dataset.candidate;if(candidate){selection.candidate=candidate;selection.role=null;render();}
  if(target.id==='refreshObservation')void refresh();
 }
 document.addEventListener('click',globalClick);
-root.addEventListener('change',event=>{const select=event.target as HTMLSelectElement;if(select.id==='runSelect'){selection.runId=select.value;selection.role=null;selection.candidate=null;void refresh();}});
+root.addEventListener('change',event=>{const select=event.target as HTMLSelectElement;if(select.id==='strategyAsset'){assetDraft=select.value;viewKey='';render();return;}if(select.id==='runSelect'){selection.runId=select.value;selection.role=null;selection.candidate=null;void refresh();}});
+document.getElementById('cancelStrategySell')!.addEventListener('click',()=>sellDialog.close());
+document.getElementById('confirmStrategySell')!.addEventListener('click',()=>{if(busy)return;const id=sellId;if(!pendingSell||pendingSell.task!==id)pendingSell={task:id,key:crypto.randomUUID()};const pending=pendingSell;sellDialog.close();void mutation(async isCurrent=>{await sellTask(id,pending.key);if(!isCurrent())return;pendingSell=null;notice=tr('funded.pending');});});
 document.getElementById('cancelStrategyStop')!.addEventListener('click',()=>stopDialog.close());
 document.getElementById('confirmStrategyStop')!.addEventListener('click',()=>{if(busy)return;const id=stopId;stopDialog.close();void mutation(async isCurrent=>{await stopTask(id);if(!isCurrent())return;notice=tr("m1ab4ae210f");});});
 window.addEventListener('account:session',event=>{

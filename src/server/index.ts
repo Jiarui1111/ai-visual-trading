@@ -60,7 +60,7 @@ export function createApplicationServer(publicDirectory: string, observation?: O
         const target=localDocumentRedirect(request.headers.host,request.method??'GET',url.pathname,url.search,account.config.origin);
         if(target){response.writeHead(307,{...securityHeaders,Location:target,'Cache-Control':'no-store'});response.end();return;}
       }
-      const accountResponse=await handleWithdrawalRequest(request,url,account,withdrawals)??await handleFundingRequest(request,url,account,funding)??await handleStrategyRequest(request,url,account,strategies)??await handleAccountRequest(request,url,account);
+      const accountResponse=await handleWithdrawalRequest(request,url,account,withdrawals)??await handleFundingRequest(request,url,account,funding)??await handleStrategyRequest(request,url,account,strategies,funding)??await handleAccountRequest(request,url,account);
       if(accountResponse){
         const headers:Record<string,string|string[]>={...securityHeaders,...Object.fromEntries(accountResponse.headers)};
         const cookies=accountResponse.headers.getSetCookie();if(cookies.length)headers['set-cookie']=cookies;
@@ -114,6 +114,7 @@ if (executedDirectly) {
     const enabled=process.env.FUNDED_STRATEGIES_ENABLED;
     if(enabled!==undefined&&!['true','false'].includes(enabled))throw Error('funded_invalid_mode');
     const dependencies={source,evidence:new GmgnEvidenceSource(gmgn),...judges,quotes,intervalMs:config.intervalMs};
+    funds.service.strategyMode=enabled==='true'?'funded':'paper';
     const funded=enabled==='true'?new FundedStrategyStore(funds.store):null;
     if(funded&&registry.unfinished().length)throw Error('funded_legacy_tasks_active');
     if(!funded&&funds.store.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='funded_tasks'").get()&&funds.store.db.prepare("SELECT id FROM funded_tasks WHERE state NOT IN ('stopped','failed') LIMIT 1").get())throw Error('funded_mode_required');

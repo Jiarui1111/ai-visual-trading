@@ -19,7 +19,7 @@ export class AddressPool {
  allocate(owner:string,network:FundingNetwork,afterHeight:number,now:number):Binding{
   if(!isNetwork(network)||!/^[a-zA-Z0-9_-]{1,100}$/.test(owner)||!Number.isSafeInteger(afterHeight)||afterHeight<0)throw Error('funding_invalid_owner');
   return transaction(this.funding.db,()=>{const old=this.funding.binding(owner,network);if(old)return old;
-   const next=this.funding.db.prepare('SELECT address FROM funding_address_pool WHERE network=? AND owner IS NULL ORDER BY rowid LIMIT 1').get(network);if(!next)throw Error('funding_address_pool_empty');
+   const next=this.funding.db.prepare('SELECT address FROM funding_address_pool WHERE network=? AND owner IS NULL AND NOT EXISTS (SELECT 1 FROM funding_bindings b WHERE b.network=funding_address_pool.network AND b.address=funding_address_pool.address) ORDER BY rowid LIMIT 1').get(network);if(!next)throw Error('funding_address_pool_empty');
    this.funding.db.prepare('INSERT INTO funding_bindings(owner,network,address,after_height) VALUES(?,?,?,?)').run(owner,network,next.address!,afterHeight);
    this.funding.db.prepare('UPDATE funding_address_pool SET owner=?,after_height=?,created=? WHERE network=? AND address=? AND owner IS NULL').run(owner,afterHeight,now,network,next.address!);return this.funding.binding(owner,network)!;
   });

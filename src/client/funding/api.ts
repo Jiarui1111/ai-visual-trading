@@ -1,3 +1,5 @@
 import {isFundingView} from '../../shared/funding/validation.ts';import type {FundingNetwork,FundingSymbol,FundingView} from '../../shared/funding/types.ts';
 export async function getFunding():Promise<FundingView>{const response=await fetch('/api/funding',{credentials:'same-origin',signal:AbortSignal.timeout(15000)});if(!response.ok)throw Error('funding_unavailable');const value:unknown=await response.json();if(!isFundingView(value))throw Error('funding_invalid_response');return value;}
 export async function checkDeposit(network:FundingNetwork,symbol:FundingSymbol,hash:string):Promise<void>{const r=await fetch('/api/funding/deposits',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({network,symbol,hash}),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('funding_unavailable');}
+
+export async function allocateAddress(network:FundingNetwork):Promise<void>{const r=await fetch('/api/funding/addresses',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({network}),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('funding_unavailable');}

@@ -40,7 +40,7 @@ export class StrategyService {
  sell(owner:string,id:string,key:string):StrategyTask{if(!(this.store instanceof FundedStrategyStore))throw new AccountError('funded_mode_required',409);return this.store.requestControl(owner,id,'sell',key,this.now());}
  private result(task:StrategyTask,engine:StrategyRuntime):StrategyDetail{
   const snapshot=engine.snapshot();const detail:StrategyDetail={task,snapshot,equity:this.store.equity(task.id)};
-  if(this.store instanceof FundedStrategyStore&&snapshot.paperAccount){const t=this.store.get(task.ownerId,task.id);detail.task=t;detail.fundedAccount={kind:'funded',taskId:t.id,funding:t.funding,account:snapshot.paperAccount,allocatedUnits:microsToUnits(BigInt(t.amountMicros),t.funding.decimals),settledAt:t.settledAt};}return detail;
+  if(this.store instanceof FundedStrategyStore&&snapshot.paperAccount){const t=this.store.get(task.ownerId,task.id);detail.task=t;detail.fundedAccount={kind:'funded',control:t.control,taskId:t.id,funding:t.funding,account:snapshot.paperAccount,allocatedUnits:microsToUnits(BigInt(t.amountMicros),t.funding.decimals),settledAt:t.settledAt};}return detail;
  }
  detail(owner:string,id:string):StrategyDetail{
   const task=this.store.get(owner,id);let engine=this.engines.get(id);

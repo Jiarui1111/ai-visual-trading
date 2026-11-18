@@ -1,3 +1,5 @@
+import {FundedLedger} from '../funded/ledger.ts';
+import {microsToUnits} from '../funded/amounts.ts';
 import {FundingLedger} from './ledger.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync,chmodSync} from 'node:fs';import {dirname} from 'node:path';
@@ -49,7 +51,10 @@ export class FundingStore {
  checked(id:number,done=false):void{this.db.prepare('UPDATE funding_jobs SET checked=?,done=? WHERE id=?').run(Date.now(),done?1:0,id);}
  view(owner:string,ready:string[]):FundingView {
  const assets=FUNDING_NETWORKS.flatMap(network=>(['USDT','USDC'] as const).map(symbol=>{const asset=this.db.prepare('SELECT * FROM funding_assets WHERE network=? AND symbol=?').get(network,symbol);const binding=this.binding(owner,network),enabled=Boolean(asset&&binding&&ready.includes(network+':'+symbol));
- return {network,symbol,contract:asset?String(asset.contract):'',decimals:(asset?Number(asset.decimals):6) as 6|18,address:enabled?binding!.address:null,availableUnits:this.balance(owner,network,symbol),frozenUnits:this.ledger.balance(owner,network,symbol).frozenUnits,ready:enabled};}));
+ const tasks=this.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='funded_tasks'").get()?this.db.prepare('SELECT id,payload FROM funded_tasks WHERE owner=?').all(owner):[];
+ let reserved=0n,pnl=0n;for(const row of tasks){const t=JSON.parse(String(row.payload));if(t.funding.network===network&&t.funding.symbol===symbol){const ledger=new FundedLedger(this.db);ledger.reconcile(String(row.id));const b=ledger.balance(String(row.id));reserved+=b.cash+b.cost;pnl+=b.pnl;}}
+ const decimals=(asset?Number(asset.decimals):6) as 6|18;
+ return {network,symbol,strategyUnits:microsToUnits(reserved,decimals),realizedPnlUnits:(pnl<0n?'-':'')+microsToUnits(pnl<0n?-pnl:pnl,decimals),contract:asset?String(asset.contract):'',decimals:(asset?Number(asset.decimals):6) as 6|18,address:enabled?binding!.address:null,availableUnits:this.balance(owner,network,symbol),frozenUnits:this.ledger.balance(owner,network,symbol).frozenUnits,ready:enabled};}));
  return {assets,records:this.db.prepare('SELECT payload FROM funding_deposits WHERE owner=? ORDER BY rowid DESC LIMIT 50').all(owner).map(r=>JSON.parse(String(r.payload)))};
  }
  close():void{this.db.close();}

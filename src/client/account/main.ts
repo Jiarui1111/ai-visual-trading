@@ -1,7 +1,7 @@
 import {WithdrawalController} from '../withdrawals/main.ts';
 import {accountIcon} from './icons.ts';
 import {FundingLoader} from '../funding/loader.ts';
-import {getFunding,checkDeposit} from '../funding/api.ts';
+import {getFunding,checkDeposit,allocateAddress} from '../funding/api.ts';
 import {isNetwork,isSymbol} from '../../shared/funding/types.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type {AuthenticationPurpose} from '../../shared/account.ts';
@@ -98,6 +98,7 @@ content.addEventListener('submit',event=>{
 });
 content.addEventListener('click',event=>{
  const button=(event.target as Element).closest<HTMLButtonElement>('button');if(!button||button.disabled||state.busy)return;
+ if(button.hasAttribute('data-allocate-funding')){const owner=fundingOwner,network=state.fundingNetwork??'ethereum';button.disabled=true;void allocateAddress(network).then(()=>{if(owner===fundingOwner)void refreshFunding();}).catch(()=>{if(owner!==fundingOwner)return;state.fundingError=tr('funding.unavailable');render();});return;}
  if(isNetwork(button.dataset.fundingNetwork)){state.fundingNetwork=button.dataset.fundingNetwork;state.fundingHash='';state.notice='';render();return;}
  if(isSymbol(button.dataset.fundingSymbol)){state.fundingSymbol=button.dataset.fundingSymbol;state.fundingHash='';state.notice='';render();return;}
  if(button.hasAttribute('data-copy-funding')){const owner=fundingOwner,asset=state.funding?.assets.find(a=>a.network===(state.fundingNetwork??'ethereum')&&a.symbol===(state.fundingSymbol??'USDT'));

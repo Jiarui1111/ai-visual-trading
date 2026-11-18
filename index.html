@@ -97,5 +97,6 @@
     <div id="accountContent" class="account-drawer-content"></div>
   </dialog>
 <dialog id="strategyStopDialog" class="strategy-stop-dialog" aria-labelledby="strategyStopTitle"><h2 id="strategyStopTitle"><span data-i18n="m134eea4fd3">停止这次运行？</span></h2><p><span data-i18n="m676b771966">停止后不再寻找新机会或买入。已有持仓会继续尝试按有效报价退出，完成退出后才显示已停止。</span></p><div><button id="cancelStrategyStop" class="ws-secondary" type="button"><span data-i18n="md3132dc0ec">继续运行</span></button><button id="confirmStrategyStop" class="ws-danger" type="button"><span data-i18n="ma230671d50">确认停止</span></button></div></dialog>
+<dialog id="strategySellDialog" class="strategy-stop-dialog" aria-labelledby="strategySellTitle"><h2 id="strategySellTitle" data-i18n="funded.sell">卖出持仓</h2><p data-i18n="funded.confirmSell">卖出当前持仓？成交后策略会继续运行。报价暂不可用时，会保留退出请求并重试。</p><div><button id="cancelStrategySell" class="ws-secondary" type="button" data-i18n="w.cancel">取消</button><button id="confirmStrategySell" class="ws-primary" type="button" data-i18n="funded.sell">卖出持仓</button></div></dialog>
 <script type="module" src="/app.js"></script>
 </body></html>
