@@ -1,3 +1,4 @@
+import {localDocumentRedirect} from './identity/localOrigin.ts';
 import {handleWithdrawalRequest} from './api/withdrawals.ts';
 import type {WithdrawalService} from './withdrawals/service.ts';
 import {handleFundingRequest} from './api/funding.ts';
@@ -52,6 +53,11 @@ export function createApplicationServer(publicDirectory: string, observation?: O
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://localhost');
+      const page=staticFiles[url.pathname];
+      if(account&&page?.contentType==='text/html; charset=utf-8'){
+        const target=localDocumentRedirect(request.headers.host,request.method??'GET',url.pathname,url.search,account.config.origin);
+        if(target){response.writeHead(307,{...securityHeaders,Location:target,'Cache-Control':'no-store'});response.end();return;}
+      }
       const accountResponse=await handleWithdrawalRequest(request,url,account,withdrawals)??await handleFundingRequest(request,url,account,funding)??await handleStrategyRequest(request,url,account,strategies)??await handleAccountRequest(request,url,account);
       if(accountResponse){
         const headers:Record<string,string|string[]>={...securityHeaders,...Object.fromEntries(accountResponse.headers)};
@@ -120,7 +126,7 @@ if (executedDirectly) {
     process.once('SIGINT', () => { void shutdown(); });
     process.once('SIGTERM', () => { void shutdown(); });
     server.listen(config.port, '127.0.0.1', () => {
-      console.log(`AI 可视化交易已启动：http://127.0.0.1:${config.port} · 用户策略工作台`);
+      console.log(`AI 可视化交易已启动：${account.config.origin} · 用户策略工作台`);
       logger.log('info', 'server.started', { port: config.port, intervalSeconds: config.intervalMs / 1000, gmgnConfigured: Boolean(config.gmgnKey.trim()), judgeConfigured: judges.judge.configured, aiProvider: config.aiProvider });
       strategies.run();funds.service.start();funds.withdrawals.start();
     });
