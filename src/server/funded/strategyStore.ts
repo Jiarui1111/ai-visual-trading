@@ -41,15 +41,18 @@ export class FundedStrategyStore {
   if(state==='stopped'||state==='failed')throw new AccountError('funded_settlement_required',409);
   return this.save({...current,state:current.control==='stop'?'stopping':state,error});
  }
- requestControl(owner:string,id:string,control:'sell'|'stop',key:string,now:number):FundedTask{
+ requestControl(owner:string,id:string,control:'sell'|'stop',key:string,now:number,positionId?:string):FundedTask{
   if(!/^[a-zA-Z0-9_-]{12,100}$/.test(key))throw new AccountError('invalid_idempotency_key');
+  if(control==='stop')key='system:stop:'+id;
+  if(control==='sell'&&(typeof positionId!=='string'||!positionId||positionId.length>300))throw new AccountError('funded_position_required');
   return transaction(this.funding.db,()=>{
    const task=this.get(owner,id),old=this.funding.db.prepare('SELECT * FROM funded_controls WHERE owner=? AND key=?').get(owner,key);
-   if(old){if(old.task_id!==id||old.control!==control)throw new AccountError('idempotency_conflict',409);return task;}
+   if(old){if(old.task_id!==id||old.control!==control||control==='sell'&&JSON.parse(String(old.payload)).positionId!==positionId)throw new AccountError('idempotency_conflict',409);return task;}
    if(task.settledAt||task.control==='stop')return task;
    if(control==='sell'&&Number(this.funding.db.prepare("SELECT COUNT(*) AS n FROM funded_controls WHERE owner=? AND control='sell' AND json_extract(payload,'$.createdAt')>?").get(owner,now-60000)!.n)>=30)throw new AccountError('rate_limited',429);
    const position=this.funding.db.prepare("SELECT id FROM funded_positions WHERE task_id=? AND state='open'").get(id);
    if(control==='sell'&&!position)throw new AccountError('funded_position_missing',409);
+   if(control==='sell'&&position!.id!==positionId)throw new AccountError('funded_position_changed',409);
    const next={...task,control,state:control==='stop'?'stopping' as const:task.state};
    this.funding.db.prepare('INSERT INTO funded_controls VALUES(?,?,?,?,?)').run(owner,key,id,control,JSON.stringify({positionId:position?.id??null,createdAt:now}));return this.save(next);
   });
@@ -61,12 +64,12 @@ export class FundedStrategyStore {
  }
  settle(owner:string,id:string,now:number):FundedTask{
   return transaction(this.funding.db,()=>{
-   const t=this.get(owner,id);if(t.settledAt)return t;this.ledger.reconcile(id);const b=this.ledger.balance(id);
+   const t=this.get(owner,id);this.ledger.reconcile(id);if(t.settledAt)return t;const b=this.ledger.balance(id);
    if(t.control!=='stop'||b.cost!==0n)throw new AccountError('funded_settlement_blocked',409);
    const units=microsToUnits(b.cash,t.funding.decimals);
    this.funding.ledger.move('strategy:release:'+id,owner,t.funding.network,t.funding.symbol,BigInt(units),0n,0n);
-   this.ledger.move(id,'release','release',-b.cash,0n,0n,b.cash,{units},now);this.ledger.reconcile(id);
-   return this.save({...t,state:'stopped',finishedAt:new Date(now).toISOString(),settledAt:new Date(now).toISOString(),error:null});
+   this.ledger.move(id,'release','release',-b.cash,0n,0n,b.cash,{units},now);
+   const settled=this.save({...t,state:'stopped',finishedAt:new Date(now).toISOString(),settledAt:new Date(now).toISOString(),error:null});this.ledger.reconcile(id);return settled;
   });
  }
  sample(id:string,equity:number,now:number):void{this.funding.db.prepare('INSERT OR IGNORE INTO funded_equity VALUES(?,?,?)').run(id,now,equity);this.funding.db.prepare('DELETE FROM funded_equity WHERE task_id=? AND time NOT IN (SELECT time FROM funded_equity WHERE task_id=? ORDER BY time DESC LIMIT 240)').run(id,id);}

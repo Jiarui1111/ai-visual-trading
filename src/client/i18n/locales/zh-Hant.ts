@@ -658,4 +658,6 @@ export default {
   "funded.cash": "策略可用現金",
   "funded.finalValue": "結束淨值",
   "funded.currentFunds": "目前策略資金",
+  "funded.positionChanged": "持倉已變更，請重新整理後再次確認賣出。",
+  "funded.ledgerBlocked": "帳本核驗失敗，已暫停新增交易，請聯絡支援。",
 } as Record<string,string>;

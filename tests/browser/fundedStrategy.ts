@@ -40,11 +40,23 @@ export async function verifyFundedStrategy(send:Send,evaluate:(script:string)=>P
    await send('Emulation.setDeviceMetricsOverride',{width:320,height:844,deviceScaleFactor:1,mobile:true});assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),locale+' funded overflow');
   }
   assert.equal(await evaluate('document.getElementById("taskPortfolio").innerText.includes("虚拟资金")'),false);
-  await evaluate('document.querySelector(".position-sell").click()');await wait('document.getElementById("strategySellDialog").open');await evaluate('document.getElementById("confirmStrategySell").click()');await wait('document.querySelector(".position-sell")?.disabled');
+  await evaluate('document.querySelector("#desktopNavigation a").click()');await wait('document.querySelector(".strategy-summary")?.innerText.includes("USDC")');
+  assert.equal(await evaluate('document.getElementById("productApp").innerText.includes("虚拟资金")'),false);assert.ok(await evaluate('document.getElementById("productApp").innerText.includes("USDC")'));
+  await evaluate('document.querySelector("[data-open-task]").click()');await wait('document.querySelector(".position-sell")');
+
+  await evaluate('document.querySelector(".position-sell").click()');await wait('document.getElementById("strategySellDialog").open');
+  const previous=trades.snapshot().position!;trades.exits.sell(previous.id,{...quote,pricePicoUsd:'3000000000000',fetchedAt:new Date().toISOString()},Date.now());
+  const replacementRun=structuredClone(run);replacementRun.id='browser-replacement-run';if(replacementRun.decision.status!=='proposed')throw Error('fixture');replacementRun.decision.proposal.id='browser-replacement-proposal';
+  const replacementPlan=trades.savePreview(replacementRun,{...quote,fetchedAt:new Date().toISOString()},Date.now()),replacement=trades.fill(replacementPlan.id,Date.now());
+  await evaluate('document.getElementById("refreshObservation").click()');await wait(`document.querySelector('.position-sell')?.dataset.sellPosition===${JSON.stringify(replacement.id)}`);
+  await evaluate('document.getElementById("confirmStrategySell").click()');await wait('document.querySelector(".ws-error")?.textContent.includes("持仓已变化")');
+  assert.equal(trades.snapshot().position?.id,replacement.id);assert.equal(registry.get(owner,task.id).control,'run');
+  await evaluate('document.querySelector(".position-sell").click();document.getElementById("confirmStrategySell").click()');await wait('document.querySelector(".position-sell")?.disabled');
   assert.equal(registry.get(owner,task.id).control,'sell');
   const risk=new PaperRiskMonitor({store:trades,autoExecution:true,quotes:{collect:async()=>({...quote,fetchedAt:new Date().toISOString()})}});await risk.checkOnce();await risk.stop();
   await evaluate('document.getElementById("refreshObservation").click()');await wait('document.querySelector(".live-trades-list .sell")');assert.equal(registry.get(owner,task.id).control,'run');
-  await evaluate('document.querySelector("#taskOfficeActions [data-stop-task]").click();document.getElementById("confirmStrategyStop").click()');await wait('document.getElementById("taskOfficeStatus")?.textContent.includes("已停止")');assert.equal(funding.balance(owner,'ethereum','USDC'),'999523816');
+  const cashBeforeRelease=trades.snapshot().cashMicros;
+  await evaluate('document.querySelector("#taskOfficeActions [data-stop-task]").click();document.getElementById("confirmStrategyStop").click()');await wait('document.getElementById("taskOfficeStatus")?.textContent.includes("已停止")');assert.equal(funding.balance(owner,'ethereum','USDC'),String(cashBeforeRelease));
   await shot('funded-settlement');console.log('PASS funded browser: address assignment, real wallet allocation, exact internal buy/sell, manual exit, settlement, insufficient balance and mobile layouts.');
  }catch(error){await shot('funded-failure');console.log('Funded browser DOM:',await evaluate('document.getElementById("productApp").innerText'));throw error;}finally{await new Promise<void>(r=>server.close(()=>r()));await service.close();await deposits.stop();funding.close();account.close();rmSync(directory,{recursive:true,force:true});}
 }

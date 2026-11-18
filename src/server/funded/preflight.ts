@@ -1,3 +1,5 @@
+import {readFundingBalance} from '../funding/ledger.ts';
+import {isNetwork,isSymbol} from '../../shared/funding/types.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {FundedLedger} from './ledger.ts';
 export function inspectFundedMigration(legacyPath:string,fundingPath:string):{ready:boolean;activeLegacy:number;activeFunded:number;issues:string[]}{
@@ -8,9 +10,9 @@ export function inspectFundedMigration(legacyPath:string,fundingPath:string):{re
   const activeFunded=hasFunded?Number(funds.prepare("SELECT COUNT(*) AS n FROM funded_tasks WHERE state NOT IN ('stopped','failed')").get()!.n):0;
   if(hasFunded)for(const row of funds.prepare('SELECT id FROM funded_tasks').all()){try{new FundedLedger(funds).reconcile(String(row.id));}catch{issues.push('funded_ledger_inconsistent');break;}}
   // Replay wallet movements read-only, including signed strategy allocations/releases.
-  for(const row of funds.prepare('SELECT * FROM funding_cash').all()){
-   let a=0n,f=0n,s=0n;for(const e of funds.prepare('SELECT * FROM funding_entries WHERE owner=? AND network=? AND symbol=? ORDER BY rowid').all(row.owner!,row.network!,row.symbol!)){a+=BigInt(String(e.available_delta));f+=BigInt(String(e.frozen_delta));s+=BigInt(String(e.spent_delta));if(a<0n||f<0n||s<0n||a.toString()!==e.available_after||f.toString()!==e.frozen_after||s.toString()!==e.spent_after)throw Error('funding_ledger_inconsistent');}
-   if(a.toString()!==row.available||f.toString()!==row.frozen||s.toString()!==row.spent)throw Error('funding_ledger_inconsistent');
+  for(const row of funds.prepare('SELECT owner,network,symbol FROM funding_cash UNION SELECT owner,network,symbol FROM funding_entries').all()){
+   if(typeof row.owner!=='string'||!isNetwork(row.network)||!isSymbol(row.symbol))throw Error('funding_ledger_inconsistent');
+   readFundingBalance(funds,row.owner,row.network,row.symbol);
   }
   return {ready:issues.length===0,activeLegacy,activeFunded,issues};
  }finally{funds?.close();legacy.close();}

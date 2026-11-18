@@ -39,7 +39,7 @@ export class StrategyService {
   const task=this.store.get(owner,id);if(!activeStrategy(task))return task;
   const updated=this.store instanceof FundedStrategyStore?this.store.requestControl(owner,id,'stop','stop-'+id,this.now()):this.store.update(task,'stopping',this.now());const engine=this.engines.get(id);engine?.requestStop();if(!engine&&this.store instanceof FundedStrategyStore&&this.store.ledger.balance(id).cost===0n)return this.store.settle(owner,id,this.now());return updated;
  }
- sell(owner:string,id:string,key:string):StrategyTask{if(!(this.store instanceof FundedStrategyStore))throw new AccountError('funded_mode_required',409);return this.store.requestControl(owner,id,'sell',key,this.now());}
+ sell(owner:string,id:string,key:string,positionId:string):StrategyTask{if(!(this.store instanceof FundedStrategyStore))throw new AccountError('funded_mode_required',409);return this.store.requestControl(owner,id,'sell',key,this.now(),positionId);}
  private result(task:StrategyTask,engine:StrategyRuntime):StrategyDetail{
   const snapshot=engine.snapshot();const detail:StrategyDetail={task,snapshot,equity:this.store.equity(task.id)};
   if(this.store instanceof FundedStrategyStore&&snapshot.paperAccount){const t=this.store.get(task.ownerId,task.id);detail.task=t;detail.fundedAccount={kind:'funded',control:t.control,taskId:t.id,funding:t.funding,account:snapshot.paperAccount,allocatedUnits:microsToUnits(BigInt(t.amountMicros),t.funding.decimals),settledAt:t.settledAt};}return detail;
@@ -74,7 +74,8 @@ export class StrategyService {
      const failed=snapshot.latestRun?.status==='failed'||account?.risk?.status==='error';
      this.store.update(task,failed?'blocked':'running',this.now(),failed?'upstream_unavailable':null);
     }
-   }catch{logger.log('error','strategy.check.failed',{runId:task.id,code:'strategy_check_failed'});}
+   }catch(error){if(this.store instanceof FundedStrategyStore){const code=error instanceof Error&&['funded_ledger_inconsistent','funding_ledger_inconsistent'].includes(error.message)?'funded_ledger_inconsistent':'funded_account_unavailable';this.store.update(task,'blocked',this.now(),code);}
+    logger.log('error','strategy.check.failed',{runId:task.id,code:'strategy_check_failed'});}
   }
  }
  async close():Promise<void>{this.closed=true;if(this.timer)clearTimeout(this.timer);await this.ticking;await this.history?.close();const results=await Promise.allSettled([...this.engines.values()].map(e=>e.close()));this.engines.clear();if(results.some(r=>r.status==='rejected'))throw Error('strategy_shutdown_failed');}

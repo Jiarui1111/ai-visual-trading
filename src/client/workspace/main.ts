@@ -16,7 +16,7 @@ import {getWorkspace,getTask,getScan,startTask,stopTask,sellTask,AuthenticationR
 const root=document.getElementById('productApp')!;
 const stopDialog=document.getElementById('strategyStopDialog') as HTMLDialogElement;
 const sellDialog=document.getElementById('strategySellDialog') as HTMLDialogElement;
-let sellId='',pendingSell:{task:string;key:string}|null=null;
+let sellId='',sellPosition='',pendingSell:{task:string;position:string;key:string}|null=null;
 let workspaceConfig:WorkspaceConfig|null=null,assetDraft='';
 const accountDialog=document.getElementById('accountDialog') as HTMLDialogElement;
 let session:AccountSession|null=null,tasks:StrategyTask[]=[],detail:StrategyDetail|null=null,scan:ObservationRun|null=null;
@@ -31,7 +31,7 @@ function auth(mode:AuthenticationPurpose){window.dispatchEvent(new CustomEvent('
 function invalidate(){version++;request?.abort();request=null;if(timer)clearTimeout(timer);timer=null;}
 function acceptIdentity(next:AccountSession|null):boolean {
  const changed=session?.user?.id!==next?.user?.id;session=next;
- if(changed){identityEpoch++;invalidate();tasks=[];detail=null;scan=null;viewKey='';selection.runId='';selection.candidate=null;selection.role=null;pendingStart=null;amountDraft='1000';failure='';notice='';actionFailure=false;if(stopDialog.open)stopDialog.close();stopId='';if(sellDialog.open)sellDialog.close();sellId='';pendingSell=null;workspaceConfig=null;assetDraft='';}
+ if(changed){identityEpoch++;invalidate();tasks=[];detail=null;scan=null;viewKey='';selection.runId='';selection.candidate=null;selection.role=null;pendingStart=null;amountDraft='1000';failure='';notice='';actionFailure=false;if(stopDialog.open)stopDialog.close();stopId='';if(sellDialog.open)sellDialog.close();sellId='';sellPosition='';pendingSell=null;workspaceConfig=null;assetDraft='';}
  return changed;
 }
 function navigate(path:string){invalidate();history.pushState(null,'',path);viewKey='';detail=null;scan=null;selection.runId='';selection.candidate=null;selection.role=null;failure='';actionFailure=false;notice='';render();void refresh();window.scrollTo({top:0});}
@@ -79,7 +79,7 @@ function render(){
  }
  if(page()==='/office'){
   const current=tasks.find(activeStrategy);viewKey='office-empty';
-  root.innerHTML='<div id="workspaceMessage"></div>'+(current?`<section class="workspace-gate"><span class="strategy-symbol">◇</span><h1>${(th("m9b5aedf810"))}</h1><p>${(th("m8b0e0edcc1"))}</p>${(status(current))}<div>${(current.state!=='stopping'?`<button class="ws-stop" data-stop-task="${(e(current.id))}">${(th("m56fe21dfdf"))}</button>`:'')}<button class="ws-secondary" data-navigate="/workspace">${(th("mde7efab05d"))}</button></div></section>`:`<section class="workspace-gate"><span class="strategy-symbol">◇</span><h1>${(th("m751e8e5877"))}</h1><p>${(th("m770db608e8"))}</p><button class="ws-primary" data-navigate="/workspace">${(th("m8918a18e71"))}</button></section>`);message();return;
+  root.innerHTML='<div id="workspaceMessage"></div>'+(current?`<section class="workspace-gate"><span class="strategy-symbol">◇</span><h1>${(th("m9b5aedf810"))}</h1><p>${(th("m8b0e0edcc1"))}</p>${(status(current))}${current.error==='funded_ledger_inconsistent'?`<p class="ws-error" role="alert">${th('funded.ledgerBlocked')}</p>`:''}<div>${(current.state!=='stopping'?`<button class="ws-stop" data-stop-task="${(e(current.id))}">${(th("m56fe21dfdf"))}</button>`:'')}<button class="ws-secondary" data-navigate="/workspace">${(th("mde7efab05d"))}</button></div></section>`:`<section class="workspace-gate"><span class="strategy-symbol">◇</span><h1>${(th("m751e8e5877"))}</h1><p>${(th("m770db608e8"))}</p><button class="ws-primary" data-navigate="/workspace">${(th("m8918a18e71"))}</button></section>`);message();return;
  }
  const key=page();
  // Preserve partially entered amount while polling an empty workspace.
@@ -129,7 +129,7 @@ function globalClick(event:MouseEvent){
  if(busy)return;
  if(target.dataset.amount){const input=document.getElementById('strategyAmount') as HTMLInputElement;input.value=target.dataset.amount;input.dispatchEvent(new Event('input',{bubbles:true}));return;}
  if(target.dataset.openTask){navigate('/office?task='+encodeURIComponent(target.dataset.openTask));return;}
- if(target.dataset.sellTask){sellId=target.dataset.sellTask;sellDialog.showModal();return;}
+ if(target.dataset.sellTask){sellId=target.dataset.sellTask;sellPosition=target.dataset.sellPosition??'';if(!sellPosition)return;sellDialog.showModal();return;}
  if(target.dataset.stopTask){stopId=target.dataset.stopTask;stopDialog.showModal();return;}
  const role=target.dataset.role;if(role&&roles.some(r=>r.id===role)){selection.role=role as RoleId;render();}
  const candidate=target.dataset.candidate;if(candidate){selection.candidate=candidate;selection.role=null;render();}
@@ -138,7 +138,7 @@ function globalClick(event:MouseEvent){
 document.addEventListener('click',globalClick);
 root.addEventListener('change',event=>{const select=event.target as HTMLSelectElement;if(select.id==='strategyAsset'){assetDraft=select.value;viewKey='';render();return;}if(select.id==='runSelect'){selection.runId=select.value;selection.role=null;selection.candidate=null;void refresh();}});
 document.getElementById('cancelStrategySell')!.addEventListener('click',()=>sellDialog.close());
-document.getElementById('confirmStrategySell')!.addEventListener('click',()=>{if(busy)return;const id=sellId;if(!pendingSell||pendingSell.task!==id)pendingSell={task:id,key:crypto.randomUUID()};const pending=pendingSell;sellDialog.close();void mutation(async isCurrent=>{await sellTask(id,pending.key);if(!isCurrent())return;pendingSell=null;notice=tr('funded.pending');});});
+document.getElementById('confirmStrategySell')!.addEventListener('click',()=>{if(busy)return;const id=sellId;if(!pendingSell||pendingSell.task!==id||pendingSell.position!==sellPosition)pendingSell={task:id,position:sellPosition,key:crypto.randomUUID()};const pending=pendingSell;sellDialog.close();void mutation(async isCurrent=>{await sellTask(id,pending.key,pending.position);if(!isCurrent())return;pendingSell=null;notice=tr('funded.pending');});});
 document.getElementById('cancelStrategyStop')!.addEventListener('click',()=>stopDialog.close());
 document.getElementById('confirmStrategyStop')!.addEventListener('click',()=>{if(busy)return;const id=stopId;stopDialog.close();void mutation(async isCurrent=>{await stopTask(id);if(!isCurrent())return;notice=tr("m1ab4ae210f");});});
 window.addEventListener('account:session',event=>{

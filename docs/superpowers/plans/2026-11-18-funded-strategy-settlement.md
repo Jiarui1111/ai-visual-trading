@@ -1,6 +1,6 @@
 # Funded Strategy Settlement Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Execution method is subject to the user's selection after reviewing this plan.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking. Execution method is subject to the user's selection after reviewing this plan.
 
 **Goal:** Connect confirmed deposits, internal strategy transactions and manual external withdrawals through an auditable, atomic account ledger.
 
@@ -64,7 +64,7 @@ Define `TradingAccountRepository` in `src/server/trading/repository.ts` using th
 Define `FundedStrategyStore` methods:
 - `start(owner:string,input:FundedStartInput,now:number):{task:FundedTask;created:boolean}`.
 - `get(owner:string,id:string):FundedTask`, `list(owner:string):FundedTask[]`, `unfinished():FundedTask[]`.
-- `requestControl(owner:string,id:string,control:'sell'|'stop',key:string,now:number):FundedTask`.
+- `requestControl(owner:string,id:string,control:'sell'|'stop',key:string,now:number,positionId?:string):FundedTask`.
 - `completeSell(id:string,positionId:string,now:number):void` resumes only if no stop request superseded it.
 - `settle(owner:string,id:string,now:number):FundedTask` requires stop, no position and quiescent execution.
 - Registry state/sample methods used by the existing service have the same signatures as `StrategyStore`; share them through an explicit registry interface.
@@ -79,11 +79,11 @@ Use prefixed funded tables keyed by task ID; never reuse the legacy single-accou
 
 **Interfaces:** `unitsToMicros(units:string,decimals:6|18):{micros:bigint;remainderUnits:bigint}`, `microsToUnits(micros:bigint,decimals:6|18):string`. `FundedLedger` accepts the existing funding `DatabaseSync`; `balance(taskId:string)` returns exact cash, cost and signed realized P&L; `reconcile(taskId:string):void` throws on any mismatch.
 
-- [ ] Write tests: `microsToUnits(1000000000n,18)` equals `'1000000000000000000000'`; converting `'1000000000001'` at 18 decimals yields `1n` micro and `1n` remainder. Reject signed/decimal/malformed native units. Replayed identical events do nothing; conflicting event IDs throw. Negative cash, cross-task events and precision loss fail.
-- [ ] Run `node --experimental-strip-types --test tests/fundedLedger.test.ts`; confirm expected missing-function/behavior failures.
-- [ ] Implement additive schema and BigInt-only ledger. Retain native-unit wallet dust. Record movement kind, task/order IDs, time, before/after amounts; reconciliation includes wallet allocation/release and trade P&L. Reject out-of-range values before converting to the existing safe-integer calculation types.
-- [ ] Run the focused tests, then `npm run check`; inspect all failures.
-- [ ] Commit: `feat: add exact funded strategy ledger`.
+- [x] Write tests: `microsToUnits(1000000000n,18)` equals `'1000000000000000000000'`; converting `'1000000000001'` at 18 decimals yields `1n` micro and `1n` remainder. Reject signed/decimal/malformed native units. Replayed identical events do nothing; conflicting event IDs throw. Negative cash, cross-task events and precision loss fail.
+- [x] Run `node --experimental-strip-types --test tests/fundedLedger.test.ts`; confirm expected missing-function/behavior failures.
+- [x] Implement additive schema and BigInt-only ledger. Retain native-unit wallet dust. Record movement kind, task/order IDs, time, before/after amounts; reconciliation includes wallet allocation/release and trade P&L. Reject out-of-range values before converting to the existing safe-integer calculation types.
+- [x] Run the focused tests, then `npm run check`; inspect all failures.
+- [x] Commit: `feat: add exact funded strategy ledger`.
 
 ### Task 2: Atomic allocation, registry and final release
 
@@ -91,12 +91,12 @@ Use prefixed funded tables keyed by task ID; never reuse the legacy single-accou
 
 **Interfaces:** Implement the `FundedStrategyStore` contracts above over the same database connection used by `FundingStore`. Allocation decreases wallet available and creates funded task/cash atomically. `settle` zeroes strategy cash, returns it to original wallet asset and records an immutable release once.
 
-- [ ] Write literal-balance tests: deposit 1,000, allocate 1,000 => wallet 0 / strategy 1,000. Second allocation and a competing 1,000 withdrawal fail. Reverse the ordering: existing withdrawal freeze prevents allocation. Repeat start key returns same task; key with another asset/amount conflicts.
-- [ ] Write release tests: unpriced/open position cannot settle; flat stop returns exactly remaining cash; duplicate settlement adds nothing; another user cannot stop/read/settle the task. Invalid asset configuration and unavailable funding reject start. Run against two connections to one temporary SQLite database.
-- [ ] Run `node --experimental-strip-types --test tests/fundedStrategyStore.test.ts`; verify failures before implementation.
-- [ ] Implement task creation, limits, controls, allocation and release in single database transactions. Stop controls are monotonic. Do not represent strategy allocations as completed withdrawals or increase the existing `spent` counter for trades.
-- [ ] Run focused tests and `npm run check`.
-- [ ] Commit: `feat: allocate funded strategy capital atomically`.
+- [x] Write literal-balance tests: deposit 1,000, allocate 1,000 => wallet 0 / strategy 1,000. Second allocation and a competing 1,000 withdrawal fail. Reverse the ordering: existing withdrawal freeze prevents allocation. Repeat start key returns same task; key with another asset/amount conflicts.
+- [x] Write release tests: unpriced/open position cannot settle; flat stop returns exactly remaining cash; duplicate settlement adds nothing; another user cannot stop/read/settle the task. Invalid asset configuration and unavailable funding reject start. Run against two connections to one temporary SQLite database.
+- [x] Run `node --experimental-strip-types --test tests/fundedStrategyStore.test.ts`; verify failures before implementation.
+- [x] Implement task creation, limits, controls, allocation and release in single database transactions. Stop controls are monotonic. Do not represent strategy allocations as completed withdrawals or increase the existing `spent` counter for trades.
+- [x] Run focused tests and `npm run check`.
+- [x] Commit: `feat: allocate funded strategy capital atomically`.
 
 ### Task 3: Funded buy/sell repository
 
@@ -104,12 +104,12 @@ Use prefixed funded tables keyed by task ID; never reuse the legacy single-accou
 
 **Interfaces:** `FundedTradingStore(funding:FundingStore,registry:FundedStrategyStore,owner:string,taskId:string)` implements `TradingAccountRepository`; legacy `PaperAccountStore` continues to satisfy it. Reuse `buildBuyPlan` and `evaluateExit`, with funded snapshot/preview IDs stored per task.
 
-- [ ] Write tests using fixture quotes and independently checked balances: entry price for 2 USD is 2.01; exit price for 2 USD is 1.99. Assert fees at 30 bps, exact quantity/cash changes, net sale proceeds and signed P&L. Buy budget includes fee. Do not calculate expected results with the production amount helpers.
-- [ ] Add stale/future quote rejection, insufficient cash, duplicate proposal/fill/sale, mismatched pool and task ownership tests. Stop or sell control before fill must block entry. Concurrent auto/manual exits close one position once. Force a transaction failure after cash mutation and verify no partial position/order remains.
-- [ ] Run `node --experimental-strip-types --test tests/fundedTradingStore.test.ts`; confirm failures.
-- [ ] Implement funded repository transactions and replace concrete legacy types with the repository interface. Preserve market evidence validation and policy values; no chain transaction submission.
-- [ ] Reopen the database after committed buy and sale; replay IDs and verify unchanged balances and preserved closed-position history. Run `npm run check`.
-- [ ] Commit: `feat: execute internal trades against funded strategy accounts`.
+- [x] Write tests using fixture quotes and independently checked balances: entry price for 2 USD is 2.01; exit price for 2 USD is 1.99. Assert fees at 30 bps, exact quantity/cash changes, net sale proceeds and signed P&L. Buy budget includes fee. Do not calculate expected results with the production amount helpers.
+- [x] Add stale/future quote rejection, insufficient cash, duplicate proposal/fill/sale, mismatched pool and task ownership tests. Stop or sell control before fill must block entry. Concurrent auto/manual exits close one position once. Force a transaction failure after cash mutation and verify no partial position/order remains.
+- [x] Run `node --experimental-strip-types --test tests/fundedTradingStore.test.ts`; confirm failures.
+- [x] Implement funded repository transactions and replace concrete legacy types with the repository interface. Preserve market evidence validation and policy values; no chain transaction submission.
+- [x] Reopen the database after committed buy and sale; replay IDs and verify unchanged balances and preserved closed-position history. Run `npm run check`.
+- [x] Commit: `feat: execute internal trades against funded strategy accounts`.
 
 ### Task 4: Persistent runtime controls, recovery and composition
 
@@ -117,12 +117,12 @@ Use prefixed funded tables keyed by task ID; never reuse the legacy single-accou
 
 **Interfaces:** `createFundedRuntimeFactory(directory:string,funding:FundingStore,registry:FundedStrategyStore,dependencies:Dependencies):(task:FundedTask)=>StrategyRuntime`; export the current runtime dependencies type. Runtime accepts a separate funded trading repository; observations cannot initialize its cash. Funded detail includes validated `fundedAccount`.
 
-- [ ] Write tests with delayed quote promises: sell control blocks entry, sells only targeted current position and resumes scanning; stop supersedes sell and never resumes. Timeout retains exit request and position. Persisted requests survive process restart.
-- [ ] Add crash/reopen tests after allocation, buy, sale and release; no duplicate cash or new 1,000 default. Failed initialization releases only when flat and execution is quiescent. An inconsistent ledger blocks new trading with visible error. Restore does not launch legacy tasks as funded.
-- [ ] Run `node --experimental-strip-types --test tests/fundedRuntime.test.ts`; confirm failures.
-- [ ] Implement composition under explicit `FUNDED_STRATEGIES_ENABLED=true` (default false). No active legacy run may coexist with a funded run for the same user. Runtime reads authoritative database controls at write boundaries, rather than only in-memory flags. Preserve old mode when disabled, clearly labeled.
-- [ ] Validate funded detail and selected asset at client/API boundaries. Run `npm run check`, including existing lifecycle and legacy runtime tests.
-- [ ] Commit: `feat: recover funded strategies and persist exit controls`.
+- [x] Write tests with delayed quote promises: sell control blocks entry, sells only targeted current position and resumes scanning; stop supersedes sell and never resumes. Timeout retains exit request and position. Persisted requests survive process restart.
+- [x] Add crash/reopen tests after allocation, buy, sale and release; no duplicate cash or new 1,000 default. Failed initialization releases only when flat and execution is quiescent. An inconsistent ledger blocks new trading with visible error. Restore does not launch legacy tasks as funded.
+- [x] Run `node --experimental-strip-types --test tests/fundedRuntime.test.ts`; confirm failures.
+- [x] Implement composition under explicit `FUNDED_STRATEGIES_ENABLED=true` (default false). No active legacy run may coexist with a funded run for the same user. Runtime reads authoritative database controls at write boundaries, rather than only in-memory flags. Preserve old mode when disabled, clearly labeled.
+- [x] Validate funded detail and selected asset at client/API boundaries. Run `npm run check`, including existing lifecycle and legacy runtime tests.
+- [x] Commit: `feat: recover funded strategies and persist exit controls`.
 
 ### Task 5: Independent public receiving address pool
 
@@ -130,25 +130,25 @@ Use prefixed funded tables keyed by task ID; never reuse the legacy single-accou
 
 **Interfaces:** `AddressPool(funding:FundingStore)`; `import(network:FundingNetwork,addresses:string[],actor:string,now:number):{added:number}`; `allocate(owner:string,network:FundingNetwork,afterHeight:number,now:number):Binding`. `FundingService.allocate(owner:string,network:FundingNetwork):Promise<Binding>` obtains validated head before the database transaction; binding and claim commit together before response.
 
-- [ ] Write tests for two users/two networks, concurrent same-user allocation, duplicate/invalid address import, exhausted pool and no reuse after assignment. A bound address's old cursor/height never resets. A deposited event after the saved initial height is credited once after restart; events before the boundary are not silently credited.
-- [ ] Run `node --experimental-strip-types --test tests/fundingAddressPool.test.ts`; confirm failures.
-- [ ] Implement allocation from public addresses, import existing unique bindings and preserve funding scans. Fixed configured bindings remain supported. Address pool readiness must not depend on static `receivers.length`; asset readiness and a user's allocated address are separate checks.
-- [ ] Add authenticated POST allocation endpoint with strict Origin/network validation and rate limiting. Import CLI uses explicit file path and dry-run default, validates all input before writes, and never accepts keys or seeds. No RPC URL or identity data in logs.
-- [ ] Run focused tests, funding API/service regressions and `npm run check`.
-- [ ] Commit: `feat: assign independent deposit addresses from a public pool`.
+- [x] Write tests for two users/two networks, concurrent same-user allocation, duplicate/invalid address import, exhausted pool and no reuse after assignment. A bound address's old cursor/height never resets. A deposited event after the saved initial height is credited once after restart; events before the boundary are not silently credited.
+- [x] Run `node --experimental-strip-types --test tests/fundingAddressPool.test.ts`; confirm failures.
+- [x] Implement allocation from public addresses, import existing unique bindings and preserve funding scans. Fixed configured bindings remain supported. Address pool readiness must not depend on static `receivers.length`; asset readiness and a user's allocated address are separate checks.
+- [x] Add authenticated POST allocation endpoint with strict Origin/network validation and rate limiting. Import CLI uses explicit file path and dry-run default, validates all input before writes, and never accepts keys or seeds. No RPC URL or identity data in logs.
+- [x] Run focused tests, funding API/service regressions and `npm run check`.
+- [x] Commit: `feat: assign independent deposit addresses from a public pool`.
 
 ### Task 6: Funded strategy API and mobile user flow
 
 **Files:** Modify `src/server/api/strategy.ts`, `src/client/workspace/{api,main,view,portfolio}.ts`, `src/client/workspace/styles.css`, `src/client/account` funding view modules, `src/client/i18n/source.ts` and catalogs; create `tests/fundedStrategyApi.test.ts`, `tests/fundedStrategyView.test.ts`.
 
-**Interfaces:** Start POST accepts `FundedStartInput` only in funded mode; add `POST /api/strategy/tasks/:id/sell` with `{idempotencyKey:string}`. Stop continues existing endpoint semantics; funded stop control is idempotent. UI reads server-provided mode/assets/available balances and validated funded detail, not local default capital.
+**Interfaces:** Start POST accepts `FundedStartInput` only in funded mode; add `POST /api/strategy/tasks/:id/sell` with `{idempotencyKey:string;positionId:string}`. Stop continues existing endpoint semantics; funded stop control is idempotent. UI reads server-provided mode/assets/available balances and validated funded detail, not local default capital.
 
-- [ ] Write API tests: unauthenticated 401, another owner's task denied, foreign Origin 403, invalid network/symbol/amount/key rejected, zero wallet disallows start, repeated sell produces one persistent control. Responses do not expose internal DB paths or another user's address.
-- [ ] Write view tests: wallet 1,000 can allocate at most 1,000; insufficient available balance disables start; selecting asset preserves other balances; funded screens do not say virtual/nonwithdrawable. Display internal settlement/no on-chain token ownership and release-on-stop terms. Legacy screens retain virtual disclosures. Malicious symbol/email remains escaped.
-- [ ] Run both new test files and observe failures.
-- [ ] Implement funding source selection, current wallet/strategy allocation and correct fee confirmation; show sell separately from stop. Sell disables during requested exit, stop remains available to supersede it. Reuse identity race guards; polling/language changes must preserve input and prevent duplicate submission.
-- [ ] Add native simplified/traditional Chinese and English labels, explicit English fallbacks in remaining catalogs. Preserve strict catalog keys/placeholders and RTL. Run `npm run check`.
-- [ ] Commit: `feat: connect funded account controls to the trading workspace`.
+- [x] Write API tests: unauthenticated 401, another owner's task denied, foreign Origin 403, invalid network/symbol/amount/key rejected, zero wallet disallows start, repeated sell produces one persistent control. Responses do not expose internal DB paths or another user's address.
+- [x] Write view tests: wallet 1,000 can allocate at most 1,000; insufficient available balance disables start; selecting asset preserves other balances; funded screens do not say virtual/nonwithdrawable. Display internal settlement/no on-chain token ownership and release-on-stop terms. Legacy screens retain virtual disclosures. Malicious symbol/email remains escaped.
+- [x] Run both new test files and observe failures.
+- [x] Implement funding source selection, current wallet/strategy allocation and correct fee confirmation; show sell separately from stop. Sell disables during requested exit, stop remains available to supersede it. Reuse identity race guards; polling/language changes must preserve input and prevent duplicate submission.
+- [x] Add native simplified/traditional Chinese and English labels, explicit English fallbacks in remaining catalogs. Preserve strict catalog keys/placeholders and RTL. Run `npm run check`.
+- [x] Commit: `feat: connect funded account controls to the trading workspace`.
 
 ### Task 7: Migration preflight, end-to-end accounting and security review
 
@@ -156,13 +156,13 @@ Use prefixed funded tables keyed by task ID; never reuse the legacy single-accou
 
 **Interfaces:** Preflight is read-only by default, explicitly given database paths; reports counts/inconsistencies and active legacy task IDs without modifying balances. Migration backup/apply is an explicit offline operation; never convert legacy balances to funded cash. Document exact startup/shutdown sequence and rollback restrictions after funded settlements exist.
 
-- [ ] Write preflight tests: nonempty legacy activity blocks switch, stopped legacy balances are not imported, missing/corrupt input fails without writes. Verify databases reopen unchanged on a failed migration.
-- [ ] Write isolated end-to-end tests: confirmed deposit -> allocation -> buy -> manual sale -> stop -> exact wallet return -> withdrawal freeze -> external receipt verification. Repeat event/request IDs; assert all ledger totals. Loss and profit both affect released balance; unrealized value cannot fund withdrawal. Cover restart after each committed boundary.
-- [ ] Run new tests to observe failures, then implement preflight/reporting and complete integration gaps. Never connect live market/RPC/email for these checks.
-- [ ] Add browser flows at 320/390/1440px and RTL, including empty address pool, insufficient funds, rejected start with draft retention, delayed sell, quote expiry/read failure, cancel confirmation, identity switch and finished settlement. Capture screenshots in the existing temporary artifact directory.
-- [ ] Run `npm run check`, `npm run test:browser`, `npm audit --omit=dev` and `git diff --check`; inspect every result. Perform the security-review skill checklist on API/database/config changes and one independent whole-change code review. Fix Critical/Important findings with focused regressions; document remaining limitations.
-- [ ] Record verification evidence, exact mode configuration and remaining deployment inputs (public address pool, RPC, email, withdrawal sender policies). Commit: `test: verify funded settlement recovery and operational controls`.
-- [ ] Push the reviewed commits to the current feature branch. Leave private configs, live balances and mode enablement unchanged unless separately instructed after review.
+- [x] Write preflight tests: nonempty legacy activity blocks switch, stopped legacy balances are not imported, missing/corrupt input fails without writes. Verify databases reopen unchanged on a failed migration.
+- [x] Write isolated end-to-end tests: confirmed deposit -> allocation -> buy -> manual sale -> stop -> exact wallet return -> withdrawal freeze -> external receipt verification. Repeat event/request IDs; assert all ledger totals. Loss and profit both affect released balance; unrealized value cannot fund withdrawal. Cover restart after each committed boundary.
+- [x] Run new tests to observe failures, then implement preflight/reporting and complete integration gaps. Never connect live market/RPC/email for these checks.
+- [x] Add browser flows at 320/390/1440px and RTL, including empty address pool, insufficient funds, rejected start with draft retention, delayed sell, quote expiry/read failure, cancel confirmation, identity switch and finished settlement. Capture screenshots in the existing temporary artifact directory.
+- [x] Run `npm run check`, `npm run test:browser`, `npm audit --omit=dev` and `git diff --check`; inspect every result. Perform the security-review skill checklist on API/database/config changes and one independent whole-change code review. Fix Critical/Important findings with focused regressions; document remaining limitations.
+- [x] Record verification evidence, exact mode configuration and remaining deployment inputs (public address pool, RPC, email, withdrawal sender policies). Commit: `test: verify funded settlement recovery and operational controls`.
+- [x] Push the reviewed commits to the current feature branch. Leave private configs, live balances and mode enablement unchanged unless separately instructed after review.
 
 ## Self-review and handoff
 
@@ -171,3 +171,5 @@ Use prefixed funded tables keyed by task ID; never reuse the legacy single-accou
 - No implementation step requires an unprovided receiving private key, a live deposit or an external payout.
 - The plan preserves fee/slippage and the approved release-on-stop behavior; it does not enable the funded mode as a side effect of installing the code.
 - Recommended execution: native in this session, task by task, with one independent final review and dedicated security checks. This keeps tightly related ledger/runtime interfaces consistent while retaining independent review before use.
+
+Implementation completed with a single final-review fix pass. Sell requests additionally bind the displayed position ID; stop uses a server-only idempotency namespace. Final evidence and deferred polish items are recorded in `docs/verification/2026-11-18-funded-settlement.md`. Mode enablement and live configuration remain unchanged.

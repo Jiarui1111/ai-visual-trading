@@ -658,4 +658,6 @@ export const sourceMessages:Record<string,string>={
   "funded.cash": "策略可用现金",
   "funded.finalValue": "结束净值",
   "funded.currentFunds": "当前策略资金",
+  "funded.positionChanged": "持仓已变化，请刷新后重新确认卖出。",
+  "funded.ledgerBlocked": "账本核验失败，已暂停新增交易，请联系支持。",
 };

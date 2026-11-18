@@ -17,7 +17,7 @@ export async function handleStrategyRequest(request:IncomingMessage,url:URL,app?
   if(!service)throw new AccountError('strategy_unavailable',503);
   const method=request.method??'GET';
   if(method==='GET'){
-   if(path==='/api/strategy/tasks')return json({tasks:service.list(user.id),limits:STRATEGY_LIMITS,mode:service.funded?'funded':'paper',assets:service.funded?funding?.view(user.id).assets??[]:[]});
+   if(path==='/api/strategy/tasks'){let assets:ReturnType<FundingService['view']>['assets']=[],fundingError:string|undefined;if(service.funded){try{assets=funding?.view(user.id).assets??[];}catch{fundingError='funded_ledger_inconsistent';}}return json({tasks:service.list(user.id),limits:STRATEGY_LIMITS,mode:service.funded?'funded':'paper',assets,...(fundingError?{fundingError}:{})});}
    const match=/^\/api\/strategy\/tasks\/([a-f0-9-]{36})(?:\/scans\/([a-f0-9-]{36}))?$/.exec(path);
    if(!match)throw new AccountError('strategy_not_found',404);
    if(match[2]){const run=service.getRun(user.id,match[1],match[2]);if(!run)throw new AccountError('strategy_not_found',404);return json(run);}
@@ -32,7 +32,7 @@ export async function handleStrategyRequest(request:IncomingMessage,url:URL,app?
    return json({task:service.start(user.id,body.amount,body.idempotencyKey)},201);
   }
   const sell=/^\/api\/strategy\/tasks\/([a-f0-9-]{36})\/sell$/.exec(path);
-  if(sell){if(typeof body.idempotencyKey!=='string')throw new AccountError('invalid_idempotency_key');return json({task:service.sell(user.id,sell[1],body.idempotencyKey)});}
+  if(sell){if(typeof body.idempotencyKey!=='string')throw new AccountError('invalid_idempotency_key');if(typeof body.positionId!=='string'||!body.positionId||body.positionId.length>300)throw new AccountError('funded_position_required');return json({task:service.sell(user.id,sell[1],body.idempotencyKey,body.positionId)});}
   const stop=/^\/api\/strategy\/tasks\/([a-f0-9-]{36})\/stop$/.exec(path);
   if(stop)return json({task:service.stop(user.id,stop[1])});
   throw new AccountError('strategy_not_found',404);

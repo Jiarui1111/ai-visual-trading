@@ -658,4 +658,6 @@ export default {
   "funded.cash": "Strategy cash",
   "funded.finalValue": "Closing equity",
   "funded.currentFunds": "Current strategy funds",
+  "funded.positionChanged": "The position changed. Refresh and confirm the sale again.",
+  "funded.ledgerBlocked": "Ledger verification failed. New trades are paused; contact support.",
 } as Record<string,string>;

@@ -33,7 +33,7 @@ export class FundedTradingStore implements TradingAccountRepository {
  private entryAllowed(){const t=this.task();if(t.settledAt||t.control!=='run'||!['starting','running','blocked'].includes(t.state))throw new PaperTradingError('funded_entry_disabled');}
  fill(planId:string,now:number,completedRun?:ObservationRun):PaperFill{
   return transaction(this.funding.db,()=>{
-   const old=this.events('buy').map(r=>JSON.parse(String(r.payload)) as PaperFill).find(f=>f.planId===planId);if(old)return old;
+   this.registry.ledger.reconcile(this.taskId);const old=this.events('buy').map(r=>JSON.parse(String(r.payload)) as PaperFill).find(f=>f.planId===planId);if(old)return old;
    this.entryAllowed();const s=this.saved(planId);if(!s)throw new PaperTradingError('paper_plan_not_found');
    const run=completedRun??s.run;if(run.status!=='completed'||run.id!==s.run.id||run.decision.status!=='proposed'||run.decision.proposal.id!==s.plan.proposalId)throw new PaperTradingError('paper_invalid_proposal');
    const current=this.snapshot();const plan=buildBuyPlan(run,s.quote,current,now);
@@ -46,7 +46,7 @@ export class FundedTradingStore implements TradingAccountRepository {
   });
  }
  private context():{position:PaperPosition;token:ObservedToken;poolAddress:string}|null{
-  const position=this.open();if(!position)return null;
+  this.registry.ledger.reconcile(this.taskId);const position=this.open();if(!position)return null;
   const fill=this.events('buy').map(r=>JSON.parse(String(r.payload)) as PaperFill).find(f=>f.id===position.id),saved=fill?this.saved(fill.planId):null;
   const token=saved?.run.candidates.find(c=>c.token.id===position.tokenId)?.token;if(!token||!saved)throw new PaperTradingError('paper_position_context_missing');
   return {position,token,poolAddress:saved.quote.poolAddress};
@@ -59,7 +59,7 @@ export class FundedTradingStore implements TradingAccountRepository {
  }
  private sell(positionId:string,quote:PaperQuote,now:number,manual=false):PaperSale{
   return transaction(this.funding.db,()=>{
-   const old=this.events('sell').map(r=>JSON.parse(String(r.payload)) as PaperSale).find(s=>s.positionId===positionId);if(old)return old;
+   this.registry.ledger.reconcile(this.taskId);const old=this.events('sell').map(r=>JSON.parse(String(r.payload)) as PaperSale).find(s=>s.positionId===positionId);if(old)return old;
    const c=this.context(),task=this.task();if(task.settledAt||!c||c.position.id!==positionId)throw new PaperTradingError('paper_position_changed');
    this.registry.ledger.reconcile(task.id);const a=evaluateExit(c.position,quote,c.poolAddress,now,manual||task.control!=='run');if(a.reason==='hold')throw new PaperTradingError('paper_exit_not_triggered');
    const after=this.registry.ledger.balance(task.id).cash+BigInt(a.creditMicros);if(after>BigInt(Number.MAX_SAFE_INTEGER))throw new PaperTradingError('paper_amount_out_of_range');

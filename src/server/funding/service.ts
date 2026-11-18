@@ -6,8 +6,9 @@ import {logger} from '../logging/logger.ts';
 export class FundingService {
  strategyMode:'paper'|'funded'='paper';readonly addressPool:AddressPool;private store:FundingStore;private config:FundingConfig;private rpc:FundingRpc;private ready:string[]=[];
  private active:Promise<void>|null=null;private timer:ReturnType<typeof setTimeout>|null=null;private stopping=false;
- constructor(store:FundingStore,config:FundingConfig,rpc:FundingRpc=fundingRpc){this.store=store;this.addressPool=new AddressPool(store);this.config=config;this.rpc=rpc;}
- async allocate(owner:string,network:FundingNetwork){const n=this.config.networks.find(n=>n.id===network);if(!n)throw Error('funding_not_configured');const prior=this.store.binding(owner,network);if(prior)return prior;this.addressPool.attempt(owner,Date.now());const chain=rpcHeight(await this.rpc('eth_chainId',[],n));if(chain!==(network==='ethereum'?1:56))throw Error('funding_wrong_network');const height=rpcHeight(await this.rpc('eth_blockNumber',[],n));return this.addressPool.allocate(owner,network,height,Date.now());}
+ constructor(store:FundingStore,config:FundingConfig,rpc:FundingRpc=fundingRpc){this.store=store;this.addressPool=new AddressPool(store);this.config=config;this.rpc=rpc;this.reserveConfigured();}
+ private reserveConfigured(){this.addressPool.reserve(this.config.networks.flatMap(n=>n.receivers.map(r=>({network:n.id,...r}))));}
+ async allocate(owner:string,network:FundingNetwork){this.reserveConfigured();const n=this.config.networks.find(n=>n.id===network);if(!n)throw Error('funding_not_configured');const prior=this.store.binding(owner,network);if(prior)return prior;this.addressPool.attempt(owner,Date.now());const chain=rpcHeight(await this.rpc('eth_chainId',[],n));if(chain!==(network==='ethereum'?1:56))throw Error('funding_wrong_network');const height=rpcHeight(await this.rpc('eth_blockNumber',[],n));return this.addressPool.allocate(owner,network,height,Date.now());}
  view(owner:string):FundingView{return {...this.store.view(owner,this.ready),strategyMode:this.strategyMode};}
  submit(owner:string,network:FundingNetwork,symbol:FundingSymbol,hash:string):void{
   const asset=this.view(owner).assets.find(a=>a.network===network&&a.symbol===symbol&&a.ready);if(!asset)throw Error('funding_not_configured');
@@ -18,7 +19,7 @@ export class FundingService {
  start():void{const loop=async()=>{await this.tick();if(!this.stopping)this.timer=setTimeout(()=>{void loop();},30000);};void loop();}
  async stop():Promise<void>{this.stopping=true;if(this.timer)clearTimeout(this.timer);await this.active;}
  private async check():Promise<void>{
-  this.ready=[];
+  this.ready=[];try{this.reserveConfigured();}catch{logger.log('error','funding.config.failed',{code:'funding_address_conflict'});return;}
   for(const network of this.config.networks){if(this.stopping)return;try{
    const call=(m:string,p:unknown[])=>this.rpc(m,p,network);
     if(rpcHeight(await call('eth_chainId',[]))!==(network.id==='ethereum'?1:56))throw Error('funding_wrong_network');
@@ -26,7 +27,7 @@ export class FundingService {
      if(rpcHeight(await call('eth_call',[{to:asset.contract,data:'0x313ce567'},'latest']))!==asset.decimals)throw Error('funding_asset_metadata');}
    const head=rpcHeight(await call('eth_blockNumber',[]));
    for(const asset of network.assets)this.store.asset(network.id,asset);
-   for(const receiver of network.receivers)this.store.bind(receiver.userId,network.id,receiver.address,head);
+   for(const receiver of network.receivers)this.addressPool.allocate(receiver.userId,network.id,head,Date.now());
    for(const asset of network.assets)this.ready.push(network.id+':'+asset.symbol);
    for(const binding of this.store.bindings(network.id)){if(this.stopping)return;await scanAddress(this.store,network,binding,head,this.rpc);}
    for(const job of this.store.jobs(network.id)){if(this.stopping)return;try{const done=await this.verify(network,job.userId,job.symbol,job.hash,head);this.store.checked(job.id,done);}catch{this.store.checked(job.id);logger.log('error','funding.verify.failed',{source:network.id,code:'funding_verification_unavailable'});}}

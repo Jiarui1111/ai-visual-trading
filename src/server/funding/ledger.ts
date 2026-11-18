@@ -22,17 +22,7 @@ export class FundingLedger {
    db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
  }
- balance(owner:string,network:FundingNetwork,symbol:FundingSymbol):CashBalance {
-  let a=0n,f=0n,s=0n;
-  for(const r of this.db.prepare('SELECT * FROM funding_entries WHERE owner=? AND network=? AND symbol=? ORDER BY rowid').all(owner,network,symbol)){
-   for(const key of ['available_delta','frozen_delta','spent_delta'])if(!/^-?\d{1,78}$/.test(String(r[key])))throw Error('funding_ledger_inconsistent');
-   a+=BigInt(String(r.available_delta));f+=BigInt(String(r.frozen_delta));s+=BigInt(String(r.spent_delta));
-   if(a<0n||f<0n||s<0n||a.toString()!==r.available_after||f.toString()!==r.frozen_after||s.toString()!==r.spent_after)throw Error('funding_ledger_inconsistent');
-  }
-  const row=this.db.prepare('SELECT * FROM funding_cash WHERE owner=? AND network=? AND symbol=?').get(owner,network,symbol);
-  if(row&&(integer(row.available)!==a||integer(row.frozen)!==f||integer(row.spent)!==s)||!row&&(a||f||s))throw Error('funding_ledger_inconsistent');
-  return {availableUnits:a.toString(),frozenUnits:f.toString(),spentUnits:s.toString()};
- }
+ balance(owner:string,network:FundingNetwork,symbol:FundingSymbol):CashBalance{return readFundingBalance(this.db,owner,network,symbol);}
  move(id:string,owner:string,network:FundingNetwork,symbol:FundingSymbol,available:bigint,frozen:bigint,spent:bigint):void {
   const old=this.db.prepare('SELECT * FROM funding_entries WHERE id=?').get(id);
   if(old){if(old.owner!==owner||old.network!==network||old.symbol!==symbol||old.available_delta!==available.toString()||old.frozen_delta!==frozen.toString()||old.spent_delta!==spent.toString())throw Error('funding_ledger_conflict');return;}
@@ -41,4 +31,18 @@ export class FundingLedger {
   this.db.prepare('INSERT INTO funding_entries VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,owner,network,symbol,available.toString(),frozen.toString(),spent.toString(),a.toString(),f.toString(),s.toString());
   this.db.prepare('INSERT INTO funding_cash VALUES(?,?,?,?,?,?) ON CONFLICT(owner,network,symbol) DO UPDATE SET available=excluded.available,frozen=excluded.frozen,spent=excluded.spent').run(owner,network,symbol,a.toString(),f.toString(),s.toString());
  }
+}
+
+/** Pure read-only wallet verification shared by runtime and migration preflight. */
+export function readFundingBalance(db:DatabaseSync,owner:string,network:FundingNetwork,symbol:FundingSymbol):CashBalance {
+  let a=0n,f=0n,s=0n;
+  for(const r of db.prepare('SELECT * FROM funding_entries WHERE owner=? AND network=? AND symbol=? ORDER BY rowid').all(owner,network,symbol)){
+   for(const key of ['available_delta','frozen_delta','spent_delta'])if(!/^-?\d{1,78}$/.test(String(r[key])))throw Error('funding_ledger_inconsistent');
+   a+=BigInt(String(r.available_delta));f+=BigInt(String(r.frozen_delta));s+=BigInt(String(r.spent_delta));
+   if(a<0n||f<0n||s<0n||a.toString()!==r.available_after||f.toString()!==r.frozen_after||s.toString()!==r.spent_after)throw Error('funding_ledger_inconsistent');
+  }
+  const row=db.prepare('SELECT * FROM funding_cash WHERE owner=? AND network=? AND symbol=?').get(owner,network,symbol);
+  if(row&&(integer(row.available)!==a||integer(row.frozen)!==f||integer(row.spent)!==s)||!row&&(a||f||s))throw Error('funding_ledger_inconsistent');
+  return {availableUnits:a.toString(),frozenUnits:f.toString(),spentUnits:s.toString()};
+
 }

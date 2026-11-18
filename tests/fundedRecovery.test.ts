@@ -9,9 +9,9 @@ test('committed allocation, fill, sale and final release survive database reopen
   const {run,quote}=await paperEntryFixture();let trades=new FundedTradingStore(funding,registry,'owner',task.id);const plan=trades.savePreview(run,quote,reviewNow),fill=trades.fill(plan.id,reviewNow);
   funding.close();funding=new FundingStore(path);registry=new FundedStrategyStore(funding);trades=new FundedTradingStore(funding,registry,'owner',task.id);
   assert.equal(trades.fill(plan.id,reviewNow).id,fill.id);assert.equal(trades.snapshot().cashMicros,970000000);
-  registry.requestControl('owner',task.id,'sell','recovery-sell-0001',reviewNow);const sale=trades.exits.sell(fill.id,quote,reviewNow);assert.equal(registry.get('owner',task.id).control,'run');
+  registry.requestControl('owner',task.id,'sell','recovery-sell-0001',reviewNow,fill.id);const sale=trades.exits.sell(fill.id,quote,reviewNow);assert.equal(registry.get('owner',task.id).control,'run');
   funding.close();funding=new FundingStore(path);registry=new FundedStrategyStore(funding);trades=new FundedTradingStore(funding,registry,'owner',task.id);
-  assert.equal(trades.exits.sell(fill.id,quote,reviewNow).id,sale.id);assert.equal(registry.requestControl('owner',task.id,'sell','recovery-sell-0001',reviewNow).control,'run');
+  assert.equal(trades.exits.sell(fill.id,quote,reviewNow).id,sale.id);assert.equal(registry.requestControl('owner',task.id,'sell','recovery-sell-0001',reviewNow,fill.id).control,'run');
   registry.requestControl('owner',task.id,'stop','recovery-stop-0001',reviewNow);registry.settle('owner',task.id,reviewNow);const balance=funding.balance('owner','ethereum','USDC');
   funding.close();funding=new FundingStore(path);registry=new FundedStrategyStore(funding);registry.settle('owner',task.id,reviewNow);assert.equal(funding.balance('owner','ethereum','USDC'),balance);assert.equal(balance,'999523816');
  }finally{funding.close();rmSync(dir,{recursive:true,force:true});}
@@ -31,7 +31,7 @@ test('delayed quotes respect a persisted manual sell, and stop supersedes resume
  const {funding,registry,input}=fundedFixture();try{
   const task=registry.start('owner',input,reviewNow).task,trades=new FundedTradingStore(funding,registry,'owner',task.id),{run,quote}=await paperEntryFixture();const plan=trades.savePreview(run,quote,reviewNow);trades.fill(plan.id,reviewNow);
   let resolve!:(value:typeof quote)=>void;const monitor=new PaperRiskMonitor({store:trades,autoExecution:true,now:()=>reviewNow,quotes:{collect:()=>new Promise(r=>{resolve=r;})}});
-  const pending=monitor.checkOnce();registry.requestControl('owner',task.id,'sell','delayed-sell-0001',reviewNow);registry.requestControl('owner',task.id,'stop','delayed-stop-0001',reviewNow);resolve(quote);await pending;await monitor.stop();
+  const pending=monitor.checkOnce();registry.requestControl('owner',task.id,'sell','delayed-sell-0001',reviewNow,trades.snapshot().position!.id);registry.requestControl('owner',task.id,'stop','delayed-stop-0001',reviewNow);resolve(quote);await pending;await monitor.stop();
   assert.equal(trades.snapshot().position,null);assert.equal(trades.snapshot().sales?.length,1);assert.equal(registry.get('owner',task.id).control,'stop');registry.settle('owner',task.id,reviewNow);assert.equal(registry.get('owner',task.id).state,'stopped');
  }finally{funding.close();}
 });
@@ -48,7 +48,7 @@ test('a missing wallet allocation entry blocks further funded trading instead of
  const {funding,registry,input}=fundedFixture();try{const task=registry.start('owner',input,reviewNow).task;funding.db.prepare('DELETE FROM funding_entries WHERE id=?').run('strategy:allocate:'+task.id);assert.throws(()=>new FundedTradingStore(funding,registry,'owner',task.id).snapshot());}finally{funding.close();}
 });
 test('manual sell request spam is bounded while stop remains available',async()=>{
- const {funding,registry,input}=fundedFixture();try{const t=registry.start('owner',input,reviewNow).task,trades=new FundedTradingStore(funding,registry,'owner',t.id),{run,quote}=await paperEntryFixture(),p=trades.savePreview(run,quote,reviewNow);trades.fill(p.id,reviewNow);for(let i=0;i<30;i++)registry.requestControl('owner',t.id,'sell','bounded-sell-'+String(i).padStart(4,'0'),reviewNow);assert.throws(()=>registry.requestControl('owner',t.id,'sell','bounded-sell-overflow',reviewNow));assert.equal(registry.requestControl('owner',t.id,'stop','bounded-stop-remains',reviewNow).control,'stop');}finally{funding.close();}
+ const {funding,registry,input}=fundedFixture();try{const t=registry.start('owner',input,reviewNow).task,trades=new FundedTradingStore(funding,registry,'owner',t.id),{run,quote}=await paperEntryFixture(),p=trades.savePreview(run,quote,reviewNow);trades.fill(p.id,reviewNow);for(let i=0;i<30;i++)registry.requestControl('owner',t.id,'sell','bounded-sell-'+String(i).padStart(4,'0'),reviewNow,trades.snapshot().position!.id);assert.throws(()=>registry.requestControl('owner',t.id,'sell','bounded-sell-overflow',reviewNow,trades.snapshot().position!.id));assert.equal(registry.requestControl('owner',t.id,'stop','bounded-stop-remains',reviewNow).control,'stop');}finally{funding.close();}
 });
 import {WithdrawalStore} from '../src/server/withdrawals/store.ts';
 test('settled internal profit is withdrawable through the existing frozen-cash ledger',async()=>{

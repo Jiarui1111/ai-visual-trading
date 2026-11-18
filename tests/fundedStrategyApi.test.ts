@@ -21,7 +21,7 @@ test('funded API validates balance, asset, identity and Origin before allocating
   assert.equal((await call({...body,network:'solana'})).status,400);
   const start=await call(body);assert.equal(start.status,201);const data=await start.json();assert.equal(funding.balance(owner,'ethereum','USDC'),'0');
   assert.equal((await call(body)).status,201);assert.equal(registry.list(owner).length,1);assert.ok(data.task.funding);
-  const postSell=(token:string,from:string)=>fetch(origin+'/api/strategy/tasks/'+data.task.id+'/sell',{method:'POST',headers:{Cookie:'ai_session='+token,Origin:from,'Content-Type':'application/json'},body:JSON.stringify({idempotencyKey:'funded-api-sell-0001'})});
+  const postSell=(token:string,from:string)=>fetch(origin+'/api/strategy/tasks/'+data.task.id+'/sell',{method:'POST',headers:{Cookie:'ai_session='+token,Origin:from,'Content-Type':'application/json'},body:JSON.stringify({idempotencyKey:'funded-api-sell-0001',positionId:'paper-buy:missing'})});
   assert.equal((await postSell('',origin)).status,401);assert.equal((await postSell(session.token,'https://evil.example')).status,403);assert.equal((await postSell(session.token,origin)).status,409);
   const otherChallenge=identities.requestChallenge('other-funded@example.com','other-funded@example.com',Date.now(),'register'),other=identities.verify(otherChallenge.id,'other-funded@example.com',otherChallenge.code,Date.now(),'register');
   assert.equal((await postSell(other.token,origin)).status,404);
