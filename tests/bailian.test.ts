@@ -94,3 +94,70 @@ test('quota errors stay distinct from model rejection and never leak upstream te
   await assert.rejects(client.ask({}, market, 'market-observation-v1', signal()), /free_quota_exhausted/);
   assert.match(lines.join('\n'), /free_quota_exhausted/); assert.doesNotMatch(lines.join('\n'), /secret-fixture|unsafe/);
 });
+
+const eighteenScores = {c0:0.035,c1:0.042,c2:0.028,c3:0.018,c4:0.022,c5:0.048,c6:0.015,c7:0.025,c8:0.012,c9:0.01,c10:0.032,c11:0.038,c12:0.02,c13:0.014,c14:0.028,c15:0.036,c16:0.024,c17:0.071};
+const eighteenQuestions = {best_candidate:{type:'choice',criteria:Object.fromEntries(Object.keys(eighteenScores).map(k=>[k,k]))},worth_trading_at_all:{type:'noul'}};
+
+test('Bailian preserves and normalizes the reproduced eighteen-candidate score sum of 0.518', async()=>{
+  const {validChoice}=await import('../src/shared/judgmentValidation.ts');
+  const lines:string[]=[];
+  const client=new BailianClient('secret-fixture','qwen3.5-flash',{logger:createLogger((_l,line)=>lines.push(line)),fetcher:async()=>completion({
+    best_candidate:{type:'choice',choice:'c17',confidence:0.62,probabilities:eighteenScores},worth_trading_at_all:{type:'noul',noul:0.35}
+  })});
+  const result=await client.ask({},eighteenQuestions,'pick-v1',signal());
+  const answer=result.answers.best_candidate as import('../src/shared/aiDecision.ts').ChoiceAnswer;
+  assert.equal(validChoice(answer,Object.keys(eighteenScores)),true);
+  assert.equal(answer.choice,'c17'); assert.equal(answer.confidence,0.62);
+  assert.ok(Math.abs(Object.values(answer.probabilities).reduce((a,b)=>a+b,0)-1)<1e-12);
+  assert.deepEqual(answer.normalization?.rawProbabilities,eighteenScores);
+  assert.match(lines.join('\n'),/bailian.choice.normalized/);
+  assert.doesNotMatch(lines.join('\n'),/secret-fixture|Bearer|messages/);
+  const forged=structuredClone(answer);forged.normalization!.rawProbabilities.c0=0.9;
+  assert.equal(validChoice(forged,Object.keys(eighteenScores)),false);
+});
+
+test('Bailian refuses malformed choices and logs a specific validation reason without response text', async()=>{
+  const options={c0:'a',c1:'b'};
+  const bad=[
+    {choice:'c0',probabilities:{c0:0,c1:0}},
+    {choice:'c0',probabilities:{c0:0.2}},
+    {choice:'c0',probabilities:{c0:0.2,c1:0.3}},
+    {choice:'c0',probabilities:{c0:1.1,c1:0.1}},
+    {choice:'c2',probabilities:{c0:0.2,c1:0.1}},
+    {choice:'c0',probabilities:{c0:0.2,c1:0.1,extra:0.1}},
+    {choice:'c0',probabilities:{c0:0.2,c1:-0.1}},
+    {choice:'c0',probabilities:{c0:0.2,c1:0.1},normalization:{method:'sum',rawProbabilities:{c0:0.2,c1:0.1}}},
+  ];
+  for(const value of bad){
+    const lines:string[]=[];
+    const client=new BailianClient('secret-fixture','qwen3.5-flash',{logger:createLogger((_l,line)=>lines.push(line)),fetcher:async()=>completion({best_candidate:{type:'choice',confidence:0.6,...value}})});
+    await assert.rejects(client.ask({}, {best_candidate:{type:'choice',criteria:options}},'pick-v1',signal()),/invalid_judgment/);
+    assert.match(lines.join('\n'),/validationReason/);
+    assert.doesNotMatch(lines.join('\n'),/secret-fixture|Bearer|messages/);
+  }
+});
+
+test('eighteen-candidate CHIEF normalization survives full workflow and persisted record validation', async()=>{
+  const base=await freshCandidate();
+  const candidates=Array.from({length:18},(_,i)=>{
+    const c=structuredClone(base);c.token.id=`solana:Choice${i}`;c.token.address=`Choice${i}`;c.evidence.tokenId=c.token.id;return c;
+  });
+  const judges=createJudges(readRuntimeConfig({DASHSCOPE_API_KEY:'fixture'},'/project'),{
+    now:()=>reviewNow,logger:silent,fetcher:async(_url,init)=>{
+      const q=JSON.parse(JSON.parse(String(init?.body)).messages[1].content).question_version;
+      return completion(q==='market-observation-v1'?market:q==='solana-risk-v1'?risk:{
+        best_candidate:{type:'choice',choice:'c17',confidence:0.62,probabilities:eighteenScores},
+        worth_trading_at_all:{type:'noul',noul:0.35}});
+    }});
+  const run:ObservationRun={...observationRun(),candidates,sourceStatus:'ready',feed:'trending-1h',
+    sources:readyBatch(candidates.map(c=>c.token)).reports.filter(r=>r.source==='GMGN')};
+  run.decision=await decideObservation(run,{...judges,logger:silent,now:()=>reviewNow,signal:signal(),event:()=>{}});
+  assert.equal(run.decision.status,'proposed');
+  if(run.decision.status!=='proposed')throw Error('expected proposal');
+  assert.equal(run.decision.proposal.tokenId,'solana:Choice17');
+  assert.equal(run.decision.judgment.answers.best_candidate.normalization?.method,'sum');
+  assert.equal(isObservationRun(JSON.parse(JSON.stringify(run))),true);
+  const forged=structuredClone(run);
+  forged.decision.judgment!.answers.best_candidate.normalization!.rawProbabilities.c0=0.9;
+  assert.equal(isObservationRun(forged),false);
+});

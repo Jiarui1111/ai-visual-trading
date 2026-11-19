@@ -11,6 +11,7 @@ export interface ChainJudgment {
 }
 export interface ChoiceAnswer {
   type: 'choice'; choice: string; confidence: number; probabilities: Record<string, number>;
+  normalization?: {method: 'sum'; rawProbabilities: Record<string, number>};
 }
 export interface PickJudgment {
   model: string;

@@ -1,6 +1,7 @@
+import { JudgmentResponseError, normalizeChoice } from './bailianResponse.ts';
 import { randomUUID } from 'node:crypto';
 import type { ModelAssessment } from '../../shared/modelAssessment.ts';
-import { isRecord, modelId, probability, validChoice } from '../../shared/judgmentValidation.ts';
+import { isRecord, modelId, probability } from '../../shared/judgmentValidation.ts';
 import { logger as defaultLogger } from '../logging/logger.ts';
 import { object, readRemoteJson, UpstreamError } from '../sources/http.ts';
 import type { JudgeOptions, JudgmentClient, JudgmentResult } from './client.ts';
@@ -21,15 +22,18 @@ function responseShape(questions: Record<string, unknown>) {
   })) };
 }
 
-function validateAnswers(answers: unknown, questions: Record<string, unknown>): asserts answers is Record<string, unknown> {
-  if (!isRecord(answers) || Object.keys(answers).length !== Object.keys(questions).length) throw new UpstreamError('invalid_judgment');
+function validateAnswers(answers: unknown, questions: Record<string, unknown>, onNormalized: (count: number, total: number) => void): asserts answers is Record<string, unknown> {
+  if (!isRecord(answers) || Object.keys(answers).length !== Object.keys(questions).length) throw new JudgmentResponseError('answer_keys');
   for (const [name, raw] of Object.entries(questions)) {
     const question = object(raw), answer = answers[name];
     if (question.type === 'noul') {
-      if (!isRecord(answer) || answer.type !== 'noul' || !probability(answer.noul) || Object.keys(answer).length !== 2) throw new UpstreamError('invalid_judgment');
+      if (!isRecord(answer) || answer.type !== 'noul' || !probability(answer.noul) || Object.keys(answer).length !== 2) throw new JudgmentResponseError('numeric_answer');
     } else if (question.type === 'choice') {
-      if (!validChoice(answer, Object.keys(object(question.criteria)))) throw new UpstreamError('invalid_judgment');
-    } else throw new UpstreamError('invalid_judgment');
+      const options = Object.keys(object(question.criteria));
+      const normalized = normalizeChoice(answer, options);
+      answers[name] = normalized.answer;
+      if (normalized.originalSum !== undefined) onNormalized(options.length, normalized.originalSum);
+    } else throw new JudgmentResponseError('question_type');
   }
 }
 export class BailianClient implements JudgmentClient {
@@ -64,17 +68,21 @@ export class BailianClient implements JudgmentClient {
         },
       }));
       const choices = payload.choices;
-      if (!modelId(payload.model) || !payload.model.startsWith('qwen3.5-flash') || !Array.isArray(choices) || choices.length !== 1) throw new UpstreamError('invalid_judgment');
+      if (!modelId(payload.model) || !payload.model.startsWith('qwen3.5-flash') || !Array.isArray(choices) || choices.length !== 1) throw new JudgmentResponseError('completion_envelope');
       const choice = object(choices[0]), message = object(choice.message);
-      if (choice.finish_reason !== 'stop' || message.role !== 'assistant' || typeof message.content !== 'string' || message.refusal) throw new UpstreamError('invalid_judgment');
+      if (choice.finish_reason !== 'stop') throw new JudgmentResponseError(choice.finish_reason === 'length' ? 'completion_truncated' : 'completion_finish');
+      if (message.role !== 'assistant' || typeof message.content !== 'string' || message.refusal) throw new JudgmentResponseError('completion_message');
       let content: unknown;
-      try { content = JSON.parse(message.content); } catch { throw new UpstreamError('invalid_judgment'); }
-      if (!isRecord(content) || Object.keys(content).length !== 1) throw new UpstreamError('invalid_judgment');
-      validateAnswers(content.answers, questions);
+      try { content = JSON.parse(message.content); } catch { throw new JudgmentResponseError('json_parse'); }
+      if (!isRecord(content) || Object.keys(content).length !== 1) throw new JudgmentResponseError('answer_envelope');
+      validateAnswers(content.answers, questions, (candidateCount, probabilitySum) => {
+        logger.log('info', 'bailian.choice.normalized', {source:'Bailian',requestId,questionVersion,
+          candidateCount,probabilitySum});
+      });
       const usage = object(payload.usage);
       const counts = [usage.prompt_tokens, usage.completion_tokens, usage.total_tokens];
       if (!counts.every((n) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0)
-        || usage.total_tokens !== (usage.prompt_tokens as number) + (usage.completion_tokens as number)) throw new UpstreamError('invalid_judgment');
+        || usage.total_tokens !== (usage.prompt_tokens as number) + (usage.completion_tokens as number)) throw new JudgmentResponseError('usage_counts');
       const assessment: ModelAssessment = { provider: 'bailian', scoreKind: 'model_estimate', promptVersion: 'qwen-observation-v1',
         usage: { inputTokens: usage.prompt_tokens as number, outputTokens: usage.completion_tokens as number, totalTokens: usage.total_tokens as number } };
       if (signal.aborted) throw new UpstreamError('cancelled');
@@ -84,7 +92,7 @@ export class BailianClient implements JudgmentClient {
     } catch (error) {
       const failure = error instanceof UpstreamError ? error : new UpstreamError('judgment_failed');
       logger.log('error', 'bailian.request.failed', { source: 'Bailian', requestId, questionVersion, model: this.model,
-        durationMs: Date.now() - started, code: failure.code, networkCode: failure.networkCode });
+        durationMs: Date.now() - started, code: failure.code, networkCode: failure.networkCode, validationReason: failure instanceof JudgmentResponseError ? failure.validationReason : undefined });
       throw failure;
     }
   }
