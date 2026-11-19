@@ -40,7 +40,8 @@ export function decisionMarkup(run: ObservationRun | null): string {
    const counts=Object.fromEntries(Object.keys(labels).map(status=>[status,items.filter(r=>r.status===status).length]));
    return `<h4>${th('office.batch')}</h4><div class="batch-counts">${Object.entries(labels).map(([status,label])=>row(label,counts[status])).join('')}</div>`+items.map(item=>{
     const token=run.candidates.find(c=>c.token.id===item.tokenId)?.token;
-    return `<section class="batch-candidate" data-batch-token="${escapeHtml(item.tokenId)}"><h4>${escapeHtml(token?.symbol??item.tokenId)} · ${escapeHtml(labels[item.status])}</h4><code>${escapeHtml(item.tokenId)}</code>${row(tr('mf029d9cb4a'),item.reason)}${item.decision?.judgment?row(tr('mc1bdbf51ad',{'0':tr('m003107fe9a'),'1':'>= 0.20'}),item.decision.judgment.answers.worth_trading_at_all):''}${paperEntryMarkup(item.entry)}</section>`;
+    const limits=item.decision?.judgment?selectionLimitsFor(item.decision.judgment.input):null;
+    return `<section class="batch-candidate" data-batch-token="${escapeHtml(item.tokenId)}"><h4>${escapeHtml(token?.symbol??item.tokenId)} · ${escapeHtml(labels[item.status])}</h4><code>${escapeHtml(item.tokenId)}</code>${row(tr('mf029d9cb4a'),item.reason)}${item.decision?.judgment?row(tr('mc1bdbf51ad',{'0':tr('m003107fe9a'),'1':`${limits?.exclusive?'>':'>='} ${limits?.worthMin??'—'}`}),item.decision.judgment.answers.worth_trading_at_all):''}${paperEntryMarkup(item.entry)}</section>`;
    }).join('')+runUsageMarkup(run);
   }
   const filled=run.paperEntry?.status==='filled', preview=run.paperEntry?.status==='preview';

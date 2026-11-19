@@ -37,9 +37,9 @@ export class FundedStrategyStore {
  unfinished():FundedTask[]{return this.funding.db.prepare("SELECT payload FROM funded_tasks WHERE state NOT IN ('stopped','failed') ORDER BY rowid").all().map(r=>JSON.parse(String(r.payload)));}
  private save(t:FundedTask):FundedTask{this.funding.db.prepare('UPDATE funded_tasks SET state=?,payload=? WHERE id=? AND owner=?').run(t.state,JSON.stringify(t),t.id,t.ownerId);return t;}
  update(task:StrategyTask,state:StrategyState,_now:number,error:string|null=null):FundedTask{
-  const current=this.get(task.ownerId,task.id);if(current.settledAt)return current;
+  return transaction(this.funding.db,()=>{const current=this.get(task.ownerId,task.id);if(current.settledAt)return current;
   if(state==='stopped'||state==='failed')throw new AccountError('funded_settlement_required',409);
-  return this.save({...current,state:current.control==='stop'?'stopping':state,error});
+  return this.save({...current,state:current.control==='stop'?'stopping':state,error});});
  }
  requestControl(owner:string,id:string,control:'sell'|'stop',key:string,now:number,positionId?:string):FundedTask{
   if(!/^[a-zA-Z0-9_-]{12,100}$/.test(key))throw new AccountError('invalid_idempotency_key');
@@ -63,7 +63,7 @@ export class FundedStrategyStore {
  settle(owner:string,id:string,now:number):FundedTask{
   return transaction(this.funding.db,()=>{
    const t=this.get(owner,id);this.ledger.reconcile(id);if(t.settledAt)return t;const b=this.ledger.balance(id);
-   if(t.control!=='stop'||b.cost!==0n)throw new AccountError('funded_settlement_blocked',409);
+   if(t.control!=='stop'||b.cost!==0n||this.funding.db.prepare("SELECT id FROM funded_positions WHERE task_id=? AND state='open'").get(id))throw new AccountError('funded_settlement_blocked',409);
    const units=microsToUnits(b.cash,t.funding.decimals);
    this.funding.ledger.move('strategy:release:'+id,owner,t.funding.network,t.funding.symbol,BigInt(units),0n,0n);
    this.ledger.move(id,'release','release',-b.cash,0n,0n,b.cash,{units},now);

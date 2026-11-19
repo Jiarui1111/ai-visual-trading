@@ -74,7 +74,8 @@ export function isObservationRun(value: unknown): value is ObservationRun {
       seen.add(item.tokenId);
       if(item.positionId!==undefined&&typeof item.positionId!=='string')return false;
       if(item.decision!==undefined&&(!validDecision(item.decision,value.candidates as CandidateObservation[])||isRecord(item.decision)&&item.decision.status==='proposed'&&(!isRecord(item.decision.proposal)||item.decision.proposal.tokenId!==item.tokenId)))return false;
-      if(['proposed','filled'].includes(String(item.status))&&(!isRecord(item.decision)||item.decision.status!=='proposed'))return false;
+      if(!['proposed','filled'].includes(String(item.status))&&isRecord(item.decision)&&item.decision.status==='proposed')return false;
+      if(['proposed','filled'].includes(String(item.status))&&(!isRecord(item.decision)||item.decision.status!=='proposed'||!isRecord(item.decision.judgment)||!Array.isArray(item.decision.judgment.candidateIds)||item.decision.judgment.candidateIds.length!==1))return false;
       if(item.entry!==undefined&&(!isPaperEntry(item.entry,value as unknown as ObservationRun)||isRecord(item.entry)&&item.entry.status!=='blocked'&&item.entry.plan.tokenId!==item.tokenId))return false;
       if(item.status==='filled'&&(!isRecord(item.entry)||item.entry.status!=='filled'))return false;
     }

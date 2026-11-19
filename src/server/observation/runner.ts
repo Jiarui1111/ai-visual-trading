@@ -137,7 +137,7 @@ export class ObservationRunner {
           if (safety === 'rejected') { candidate.status = 'rejected'; candidate.reason = 'Solana 铸币或冻结权限未放弃'; }
           else if (safety === 'incomplete' && candidate.status !== 'rejected') { candidate.status = 'incomplete'; candidate.reason = 'GMGN 取证或 Solana 权限证据不完整'; }
           const failed = [candidate.evidence.info, candidate.evidence.security, candidate.evidence.pool].some((part) => part.state === 'failed');
-          if (failed) {
+          if (failed && (!this.batchTrading || evidenceStopsBatch(candidate.evidence))) {
             run.status = 'partial';
             run.error = { code: 'evidence_incomplete', message: '部分 GMGN 证据未完成；保留已采集记录，不将缺失解释为通过。' };
           }
@@ -149,8 +149,9 @@ export class ObservationRunner {
       event('SCAN', 'completed', '本轮数值初筛完成', `${run.candidates.filter((candidate) => candidate.status === 'awaiting_review').length} 个候选通过数值门槛；通过初筛不代表安全或值得交易。`);
       const allSourcesReady = batch.reports.every((report) => report.state === 'ready');
       if(this.batchTrading){
-       const held=new Set(openPositions(this.store.paper.snapshot()).map(p=>p.tokenId));
+       const positions=openPositions(this.store.paper.snapshot()),held=new Set(positions.map(p=>p.tokenId));
        await decideBatch(run,{judge:this.judge,chainJudge:this.chainJudge,picker:this.picker,signal:controller.signal,now:this.now,event,logger:this.logger,heldTokenIds:held});
+       for(const item of run.candidateResults??[])if(item.status==='skipped')item.positionId=positions.find(p=>p.tokenId===item.tokenId)?.id;
        run.decision={status:'batch',reason:'逐币审查完成，按结果分别处理买入与跳过'};
       }else run.decision = await decideObservation(run, { judge: this.judge, chainJudge: this.chainJudge, picker: this.picker,
         signal: controller.signal, now: this.now, event, logger: this.logger });
@@ -164,6 +165,7 @@ export class ObservationRunner {
         event('FILLS','blocked','成交尚未执行',this.riskMonitor?.accountSnapshot().autoExecution?'等待本轮扫描完整保存后复核成交条件。':'自动成交关闭；当前只保存仓位预览。',run.decision.proposal.tokenId);
       }
       if (run.status === 'running') run.status = allSourcesReady ? 'completed' : 'partial';
+      if(run.decision.status==='batch'&&run.status!=='completed')for(const item of run.candidateResults??[])if(item.status==='proposed'){item.status='failed';item.reason='本轮来源中断，本笔未成交';item.decision={status:'blocked',reason:item.reason};}
       if(run.decision.status==='batch'&&run.status==='completed'&&this.paperEntry&&this.riskMonitor){
        run.finishedAt=time();this.store.save(run);
        await new BatchEntryWorkflow(this.store.paper,this.paperEntry,this.riskMonitor,r=>this.store.save(r)).execute(run,controller.signal,event);

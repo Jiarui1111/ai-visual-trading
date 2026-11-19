@@ -70,7 +70,7 @@ test('migrating a legacy entry-only ledger preserves initial cash and permits se
   }finally{store.close();}
  }finally{await rm(dir,{recursive:true,force:true});}
 });
-test('realized total includes older sales beyond the last twenty displayed records',async()=>{
+test('realized total and executions include all sales beyond twenty records',async()=>{
  const store=new ObservationStore(':memory:');try{
   const {run,quote}=await paperEntryFixture();
   for(let i=0;i<22;i++){
@@ -78,7 +78,7 @@ test('realized total includes older sales beyond the last twenty displayed recor
    const fill=store.paper.fill(store.paper.savePreview(next,quote,reviewNow).id,reviewNow);
    store.paper.exits.sell(fill.id,{...quote,pricePicoUsd:'3000000000000'},reviewNow);
   }
-  const s=store.paper.snapshot();assert.equal(s.sales!.length,20);assert.ok(s.realizedPnlMicros!>s.sales!.reduce((a,b)=>a+b.pnlMicros,0));
+  const s=store.paper.snapshot();assert.equal(s.sales!.length,22);assert.equal(s.realizedPnlMicros,s.sales!.reduce((a,b)=>a+b.pnlMicros,0));
   assert.equal(s.cashMicros,1000000000+s.realizedPnlMicros!);assert.equal(isPaperAccount(s),true);
  }finally{store.close();}
 });

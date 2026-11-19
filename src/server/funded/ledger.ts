@@ -1,3 +1,4 @@
+import {auditFundedEvents} from './eventReplay.ts';
 import type {FundingLedger} from '../funding/ledger.ts';
 import {microsToUnits} from './amounts.ts';
 import type {DatabaseSync} from 'node:sqlite';
@@ -24,7 +25,7 @@ export class FundedLedger {
  }
  reconcile(taskId:string):StrategyBalance{
   const t=this.db.prepare('SELECT payload,state,owner FROM funded_tasks WHERE id=?').get(taskId);if(!t)throw Error('funded_task_missing');
-  const task=JSON.parse(String(t.payload)),b=this.balance(taskId);
+  const task=JSON.parse(String(t.payload)),b=this.balance(taskId);auditFundedEvents(this.db,task);
   const checkWallet=(id:string,delta:string)=>{const r=this.db.prepare('SELECT * FROM funding_entries WHERE id=?').get(id);if(!r||r.owner!==task.ownerId||r.network!==task.funding.network||r.symbol!==task.funding.symbol||r.available_delta!==delta||r.frozen_delta!=='0'||r.spent_delta!=='0')throw Error('funded_ledger_inconsistent');};
   checkWallet('strategy:allocate:'+taskId,'-'+microsToUnits(BigInt(task.amountMicros),task.funding.decimals));
   if(this.db.prepare("SELECT id FROM funded_events WHERE task_id=? AND kind='release'").get(taskId))checkWallet('strategy:release:'+taskId,microsToUnits(b.released,task.funding.decimals));

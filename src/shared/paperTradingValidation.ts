@@ -39,7 +39,7 @@ export function isPaperBuyPlan(v: unknown): v is PaperBuyPlan {
     && BigInt(v.notionalMicros)===notional && BigInt(v.feeMicros)===fee && BigInt(v.debitMicros)===notional+fee
     && v.debitMicros<=v.budgetMicros && v.debitMicros<=v.cashBeforeMicros;
 }
-function isFill(v: unknown): v is PaperFill {
+export function isPaperFill(v: unknown): v is PaperFill {
   if(!isRecord(v) || !text(v.proposalId,100) || v.id!==`paper-buy:${v.proposalId}` || v.planId!==`paper-plan:${v.proposalId}`
     || !text(v.runId) || !token(v.tokenId) || !text(v.symbol,1000) || v.policyVersion!==policy.version || !date(v.createdAt)
     || !positiveInteger(v.quantityAtoms,80) || !executionPrice(v.executionPricePicoUsd)
@@ -56,10 +56,10 @@ export function isPaperAccount(v: unknown): v is PaperAccountSnapshot {
   if(!isRecord(v) || v.mode!=='paper' || v.policyVersion!==policy.version || typeof v.autoExecution!=='boolean'
     || (v.autoExecution ? v.executionBlockedReason!==null : !['exit_monitoring_unavailable','auto_execution_disabled','monitor_not_running'].includes(String(v.executionBlockedReason))) || (!money(v.initialCashMicros)||v.initialCashMicros===0)
     || !money(v.cashMicros) || !money(v.version)
-    || !Array.isArray(v.fills) || v.fills.length>10000 || !v.fills.every(isFill)
+    || !Array.isArray(v.fills) || !v.fills.every(isPaperFill)
     || new Set(v.fills.map(f=>f.id)).size!==v.fills.length || v.version<v.fills.length) return false;
   if(v.ledger!==undefined && !isPaperLedger(v.ledger,v.cashMicros,v.initialCashMicros)) return false;
-  if(v.sales!==undefined && (!Array.isArray(v.sales) || v.sales.length>20 || !v.sales.every(isPaperSale) || new Set(v.sales.map(s=>s.id)).size!==v.sales.length)) return false;
+  if(v.sales!==undefined && (!Array.isArray(v.sales) || !v.sales.every(isPaperSale) || new Set(v.sales.map(s=>s.id)).size!==v.sales.length)) return false;
   if(v.risk!==undefined && !isPaperRisk(v.risk)) return false;
   const realized=v.realizedPnlMicros??0;
   if(typeof realized!=='number' || !Number.isSafeInteger(realized)) return false;
@@ -85,7 +85,7 @@ export function isPaperEntry(v: unknown,run: ObservationRun): v is PaperEntryRes
   if(!['preview','filled'].includes(String(v.status)) || !isPaperBuyPlan(v.plan) ) return false;
   const plan = v.plan;
   const intent=entryIntent(run,plan.tokenId);if(!intent)return false;
-  if(v.status==='filled' && (!isFill(v.fill) || v.fill.planId!==plan.id || v.fill.runId!==plan.runId || v.fill.tokenId!==plan.tokenId || v.fill.quantityAtoms!==plan.quantityAtoms || v.fill.executionPricePicoUsd!==plan.executionPricePicoUsd || v.fill.debitMicros!==plan.debitMicros || v.fill.cashAfterMicros!==plan.cashBeforeMicros-plan.debitMicros)) return false;
+  if(v.status==='filled' && (!isPaperFill(v.fill) || v.fill.planId!==plan.id || v.fill.runId!==plan.runId || v.fill.tokenId!==plan.tokenId || v.fill.quantityAtoms!==plan.quantityAtoms || v.fill.executionPricePicoUsd!==plan.executionPricePicoUsd || v.fill.debitMicros!==plan.debitMicros || v.fill.cashAfterMicros!==plan.cashBeforeMicros-plan.debitMicros)) return false;
   return plan.runId===run.id && plan.proposalId===intent.proposal.id && plan.tokenId===intent.proposal.tokenId
     && plan.sizeFactor===intent.proposal.sizeFactor && plan.proposalCreatedAt===intent.proposal.createdAt
     && run.candidates.some(c=>c.token.id===plan.tokenId && c.token.poolAddress===plan.quote.poolAddress);

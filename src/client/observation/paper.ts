@@ -70,8 +70,12 @@ export function paperOrdersMarkup(account:PaperAccountSnapshot|undefined,histori
  return entries.sort((a,b)=>b.time.localeCompare(a.time)||b.id.localeCompare(a.id)).map(e=>e.markup).join('')||`<div class="order-empty">${(th("m5aff8c8cef"))}</div>`;
 }
 export function paperRiskRoleState(account:PaperAccountSnapshot|undefined) {
- if(!account?.risk)return null;
- const risk=account.risk,label=riskLabel(risk.status),title=`${label}${risk.assessment&&risk.status!=='error'?` · ${exitLabel(risk.assessment.reason)}`:''}`;
+ if(!account)return null;
+ const held=openPositions(account),current=held.map(p=>positionRisk(account,p.id)).filter((r):r is import('../../shared/paperTrading.ts').PaperRiskState=>!!r);
+ const priority={error:5,blocked:4,signal:3,holding:2,sold:1,flat:0};
+ const risk=current.sort((a,b)=>priority[b.status]-priority[a.status])[0]??account.risk??Object.values(account.positionRisks??{}).sort((a,b)=>Date.parse(b.checkedAt)-Date.parse(a.checkedAt))[0];
+ if(!risk)return null;
+ const label=riskLabel(risk.status),title=`${label}${risk.assessment&&risk.status!=='error'?` · ${exitLabel(risk.assessment.reason)}`:''}`;
  const event:ObservationEvent={id:'current-paper-risk',time:risk.checkedAt,role:'RISK',status:risk.status==='error'?'error':risk.status==='blocked'||risk.status==='signal'?'blocked':'completed',title,description:tr("m11c01af618",{"0":(risk.code??tr("mb85ddb4f8c"))})};
  return {label,active:false,title,event};
 }

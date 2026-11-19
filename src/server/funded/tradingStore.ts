@@ -16,7 +16,7 @@ export class FundedTradingStore implements TradingAccountRepository {
  constructor(funding:FundingStore,registry:FundedStrategyStore,owner:string,taskId:string){
   this.funding=funding;this.registry=registry;this.owner=owner;this.taskId=taskId;registry.get(owner,taskId);
   // Structural interface: these methods are transaction boundaries, not the legacy exit class.
-  this.exits={listContexts:()=>this.allOpen().map(p=>this.context(p.id)!),context:(id)=>this.context(id),snapshot:()=>this.exitSnapshot(),setRisk:(s,id)=>this.setRisk(s,id),fail:(c,n,id)=>this.fail(c,n,id),assess:(q,n,m,id)=>this.assess(q,n,m,id),sell:(p,q,n,m)=>this.sell(p,q,n,m),exitRequested:id=>this.registry.pendingSells(this.owner,this.taskId).includes(id)};
+  this.exits={listPositionIds:()=>this.allOpen().map(p=>p.id),listContexts:()=>this.allOpen().map(p=>this.context(p.id)!),context:(id)=>this.context(id),snapshot:()=>this.exitSnapshot(),setRisk:(s,id)=>this.setRisk(s,id),fail:(c,n,id)=>this.fail(c,n,id),assess:(q,n,m,id)=>this.assess(q,n,m,id),sell:(p,q,n,m)=>this.sell(p,q,n,m),exitRequested:id=>this.registry.pendingSells(this.owner,this.taskId).includes(id)};
  }
  private task(){return this.registry.get(this.owner,this.taskId);}
  private events(kind:string){return this.funding.db.prepare('SELECT payload,created FROM funded_events WHERE task_id=? AND kind=? ORDER BY rowid DESC').all(this.taskId,kind);}
@@ -57,7 +57,7 @@ export class FundedTradingStore implements TradingAccountRepository {
  private exitSnapshot():{sales:PaperSale[];realizedPnlMicros:number;positionRisks:Record<string,PaperRiskState>;risk?:PaperRiskState}{
   const r=this.funding.db.prepare('SELECT payload FROM funded_risk WHERE task_id=?').get(this.taskId);
   const positionRisks=Object.fromEntries(this.funding.db.prepare('SELECT position_id,payload FROM funded_position_risk WHERE task_id=? ORDER BY rowid').all(this.taskId).map(r=>[String(r.position_id),JSON.parse(String(r.payload))]));
-  return {sales:this.events('sell').slice(0,20).map(r=>JSON.parse(String(r.payload))),realizedPnlMicros:Number(this.registry.ledger.balance(this.taskId).pnl),positionRisks,...(r?{risk:JSON.parse(String(r.payload))}:{})};
+  return {sales:this.events('sell').map(r=>JSON.parse(String(r.payload))),realizedPnlMicros:Number(this.registry.ledger.balance(this.taskId).pnl),positionRisks,...(r?{risk:JSON.parse(String(r.payload))}:{})};
  }
  private setRisk(r:PaperRiskState,positionId?:string):void{
   const id=positionId??r.assessment?.positionId??this.open()?.id;

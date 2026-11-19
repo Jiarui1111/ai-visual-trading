@@ -24,7 +24,7 @@ function positionCard(detail:StrategyDetail,position:PaperPosition,now:number):s
  const pending=detail.fundedAccount?.pendingSellPositionIds?.includes(position.id)||detail.fundedAccount?.control==='sell';
  const canSell=Boolean(detail.fundedAccount)&&activeStrategy(detail.task)&&detail.task.state!=='stopping';
  const sell=canSell?`<button type="button" class="position-sell" data-sell-task="${e(detail.task.id)}" data-sell-position="${e(position.id)}"${pending?' disabled':''}>${th(pending?'funded.pending':'funded.sell')}</button>`:'';
- const timestamp=fresh?`<time datetime="${e(a!.quote.fetchedAt)}">${th('office.updated')} · ${e(new Date(a!.quote.fetchedAt).toLocaleString(getLocale(),{hour12:false}))}</time>`:`<span class="position-quote-warning">${th(a&&age>PAPER_ENTRY_POLICY.quoteAgeMs?'office.stale':'office.unpriced')}</span>`;
+ const timestamp=fresh?`<time datetime="${e(a!.quote.fetchedAt)}">${th('office.updated')} · ${e(new Date(a!.quote.fetchedAt).toLocaleString(getLocale(),{hour12:false}))}</time>`:`<span class="position-quote-warning">${th(a&&age>PAPER_ENTRY_POLICY.quoteAgeMs?'office.stale':'office.unpriced')}</span>${a?`<time datetime="${e(a.quote.fetchedAt)}">${th('office.updated')} · ${e(new Date(a.quote.fetchedAt).toLocaleString(getLocale(),{hour12:false}))}</time>`:''}`;
  return `<article class="position-card"><div class="position-identity"><span class="token-monogram" aria-hidden="true">${e(position.symbol.slice(0,2).toUpperCase())}</span><div><h3 dir="auto">${e(position.symbol)}</h3><span>SOLANA <i>·</i> ${th('office.held')}</span></div><div class="position-profit ${profit===null?'unpriced':tone(profit)}"><span>${th('office.pnl')}</span><strong dir="ltr">${profit===null?'—':e(signed(profit))}</strong><small dir="ltr">${profit===null?'—':`${profit>0?'+':''}${(profit/position.costMicros*100).toLocaleString(getLocale(),{minimumFractionDigits:2,maximumFractionDigits:2})}%`}</small></div></div>
  <code class="position-contract" dir="ltr">${e(position.tokenId)}</code>
  <dl class="position-fields">${field('cost',cash(position.costMicros))}${field('value',fresh?cash(a!.creditMicros):'—')}${field('entry',price(position.executionPricePicoUsd))}${field('price',fresh?price(a!.quote.pricePicoUsd):'—')}${field('quantity',quantity(position.quantityAtoms))}</dl>
@@ -43,12 +43,12 @@ export function officePortfolio(detail:StrategyDetail,now=Date.now()):string {
 
 export function officeMetrics(detail:StrategyDetail,now=Date.now()):string {
  const a=detail.snapshot.paperAccount;if(!a)return '';
- const positions=openPositions(a);
+ const positions=openPositions(a),unpriced=positions.filter(p=>accountEquity({...a,positions:[p]},now)===null).length;
  const equity=accountEquity(a,now),pnl=equity===null?null:equity-a.initialCashMicros;
  const values=[
   [tr(detail.fundedAccount?.settledAt?'funded.finalValue':'m55356004e0'),equity===null?'—':cash(equity),tr('m7fca038cfb'),''],
   [tr(detail.fundedAccount?.settledAt?'funded.currentFunds':detail.fundedAccount?'funded.cash':'m9cb8bddb5f'),cash(detail.fundedAccount?.settledAt?0:a.cashMicros),tr(detail.fundedAccount?'funded.mode':'office.virtual'),''],
-  [tr('m66a40ce004'),pnl===null?'—':signed(pnl),pnl===null?tr('office.unpriced'):(pnl/a.initialCashMicros*100).toLocaleString(getLocale(),{maximumFractionDigits:2})+'%',pnl===null?'':tone(pnl)],
+  [tr('m66a40ce004'),pnl===null?'—':signed(pnl),pnl===null?`${tr('office.unpriced')} · ${unpriced}/${positions.length}`:(pnl/a.initialCashMicros*100).toLocaleString(getLocale(),{maximumFractionDigits:2})+'%',pnl===null?'':tone(pnl)],
   [tr('md946d426cc'),positions.length?equity===null?'—':cash(equity-a.cashMicros):cash(0),positions.length?tr('office.positionCount',{count:positions.length}):tr('office.flat'),''],
  ];
  return `<div class="workspace-metrics">${values.map(([label,value,note,color])=>`<article><span>${e(label)}</span><strong class="${color}" dir="ltr">${e(value)}</strong><small>${e(note)}</small></article>`).join('')}</div>`;

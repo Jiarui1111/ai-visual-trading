@@ -2,7 +2,7 @@ import type {PaperAccountStore} from '../storage/paperAccountStore.ts';import ty
 import type {PaperFill,PaperPosition,PaperQuote,PaperSale,PaperRiskState,PaperExitAssessment} from '../../shared/paperTrading.ts';
 export interface PositionContext{position:PaperPosition;token:ObservedToken;poolAddress:string;}
 export interface ExitRepository{
- listContexts():PositionContext[];context(positionId?:string):PositionContext|null;
+ listPositionIds():string[];listContexts():PositionContext[];context(positionId?:string):PositionContext|null;
  snapshot():{sales:PaperSale[];realizedPnlMicros:number;positionRisks?:Record<string,PaperRiskState>;risk?:PaperRiskState};
  setRisk(state:PaperRiskState,positionId?:string):void;fail(code:string,now:number,positionId?:string):void;
  assess(quote:PaperQuote,now:number,manual?:boolean,positionId?:string):PaperExitAssessment;

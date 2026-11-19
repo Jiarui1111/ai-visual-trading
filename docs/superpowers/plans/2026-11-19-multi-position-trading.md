@@ -1,6 +1,6 @@
 # Multi-position Trading Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 每轮买入全部符合条件且尚未持有的合约，支持多持仓、逐仓退出和准确的资金结算。
 
@@ -53,11 +53,11 @@
 
 **Interfaces:** 产出上节字段、`openPositions`、`positionRisk`、`entryIntent`、`entryResult`；`accountEquity(account,now)` 接口不变，改为汇总所有有效逐仓净卖出估值。
 
-- [ ] **Step 1: 写失败测试。** `multiPositionTypes.test.ts` 断言旧 position=P 适配为 `[P]`；新 positions=A/B 保留两仓；重复 tokenId、重复 positionId、冲突的新旧字段拒绝。现金 900、A 净值 60、B 净值 55 时净值为 1015；B 报价过期、缺失、未来时间或风险归属错误时净值为 null，不能返回 960。旧批次前单币记录、新批次含逐币结果的序列化都能读取；错误 tokenId/proposal/entry 配对拒绝。
-- [ ] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/multiPositionTypes.test.ts`；预期新接口/规则断言失败。
-- [ ] **Step 3: 实现接口与校验。** 新版账户守恒检查为现金+所有持仓成本=初始本金+已结算盈亏。已卖出持仓的历史风险不能计入当前估值；批次摘要不能被当成一笔交易意向授权。依赖单仓属性的调用先经兼容 helper 读取，维持类型检查通过。
-- [ ] **Step 4: 验证。** 运行本任务测试和 `npm run typecheck`，全部通过。
-- [ ] **Step 5: Commit。** `feat: define multi-position accounts and batch trading results`。
+- [x] **Step 1: 写失败测试。** `multiPositionTypes.test.ts` 断言旧 position=P 适配为 `[P]`；新 positions=A/B 保留两仓；重复 tokenId、重复 positionId、冲突的新旧字段拒绝。现金 900、A 净值 60、B 净值 55 时净值为 1015；B 报价过期、缺失、未来时间或风险归属错误时净值为 null，不能返回 960。旧批次前单币记录、新批次含逐币结果的序列化都能读取；错误 tokenId/proposal/entry 配对拒绝。
+- [x] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/multiPositionTypes.test.ts`；预期新接口/规则断言失败。
+- [x] **Step 3: 实现接口与校验。** 新版账户守恒检查为现金+所有持仓成本=初始本金+已结算盈亏。已卖出持仓的历史风险不能计入当前估值；批次摘要不能被当成一笔交易意向授权。依赖单仓属性的调用先经兼容 helper 读取，维持类型检查通过。
+- [x] **Step 4: 验证。** 运行本任务测试和 `npm run typecheck`，全部通过。
+- [x] **Step 5: Commit。** `feat: define multi-position accounts and batch trading results`。
 
 ### Task 2: 数据库迁移、同合约去重与多仓事务
 
@@ -65,11 +65,11 @@
 
 **Interfaces:** 消费 Task 1 账户与 entry helpers；产出 `migrateMultiPosition(db: DatabaseSync): void` 以及多仓 repository。`savePreview(run,quote,now)` 按 quote.tokenId 定位 intent；`fill(planId,now,completedRun?)` 按计划 tokenId 核验批次中的独立提案。
 
-- [ ] **Step 1: 写失败测试。** 1000U 账户、系数0.6、流动性充足时，A/B 顺序扣款分别30U、29.10U，剩余940.90U；重复同一计划返回原成交，另一计划买已持有A被拒绝且余额不变。同名不同合约可以分别持有。并发使用过期账户版本不能超扣。篡改持仓成本或漏掉任何一笔事件时对账失败。
-- [ ] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/multiPositionStore.test.ts tests/multiPositionMigration.test.ts`；预期单仓约束阻止B或缺少迁移接口。
-- [ ] **Step 3: 实现存储与迁移。** 在事务内以 `(task_id,json_extract(payload,'$.tokenId')) WHERE state='open'` 建立同合约唯一索引，旧虚拟库使用对应 tokenId 索引。启动 schema 不得再创建旧单仓索引。迁移前检查资金守恒、持仓与事件匹配；仅首次迁移文件数据库时，用参数化 SQLite `VACUUM INTO ?` 在同数据目录下的 backups 子目录生成一致备份，目录0700、备份文件0600；内存测试库不备份，备份失败则不改schema。备份在迁移事务之前、现有服务停止后执行，不复制裸文件。用迁移版本记录保证重复运行幂等。新增 `funded_position_risk(task_id,position_id,payload)` 和对应旧虚拟库逐仓风险表。逐仓风险从历史 assessment.positionId 归属恢复，无归属记录不伪造报价。对账汇总所有成本，仍验证所有买卖、结算与钱包事件。新增买入检查同合约，不再因存在其他合约持仓拒绝。不同用户/任务不能共享查询结果。
-- [ ] **Step 4: 验证。** 新迁移测试包含一笔实际形状的既有持仓、重复启动、迁移失败回滚、现有索引替换后多仓再次启动；运行本任务测试及 `tests/fundedLedger.test.ts tests/fundedRecovery.test.ts tests/fundedReviewRegressions.test.ts tests/paperAccountStore.test.ts` 与类型检查，全部通过。
-- [ ] **Step 5: Commit。** `feat: persist deduplicated positions with atomic multi-position accounting`。
+- [x] **Step 1: 写失败测试。** 1000U 账户、系数0.6、流动性充足时，A/B 顺序扣款分别30U、29.10U，剩余940.90U；重复同一计划返回原成交，另一计划买已持有A被拒绝且余额不变。同名不同合约可以分别持有。并发使用过期账户版本不能超扣。篡改持仓成本或漏掉任何一笔事件时对账失败。
+- [x] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/multiPositionStore.test.ts tests/multiPositionMigration.test.ts`；预期单仓约束阻止B或缺少迁移接口。
+- [x] **Step 3: 实现存储与迁移。** 在事务内以 `(task_id,json_extract(payload,'$.tokenId')) WHERE state='open'` 建立同合约唯一索引，旧虚拟库使用对应 tokenId 索引。启动 schema 不得再创建旧单仓索引。迁移前检查资金守恒、持仓与事件匹配；仅首次迁移文件数据库时，用参数化 SQLite `VACUUM INTO ?` 在同数据目录下的 backups 子目录生成一致备份，目录0700、备份文件0600；内存测试库不备份，备份失败则不改schema。备份在迁移事务之前、现有服务停止后执行，不复制裸文件。用迁移版本记录保证重复运行幂等。新增 `funded_position_risk(task_id,position_id,payload)` 和对应旧虚拟库逐仓风险表。逐仓风险从历史 assessment.positionId 归属恢复，无归属记录不伪造报价。对账汇总所有成本，仍验证所有买卖、结算与钱包事件。新增买入检查同合约，不再因存在其他合约持仓拒绝。不同用户/任务不能共享查询结果。
+- [x] **Step 4: 验证。** 新迁移测试包含一笔实际形状的既有持仓、重复启动、迁移失败回滚、现有索引替换后多仓再次启动；运行本任务测试及 `tests/fundedLedger.test.ts tests/fundedRecovery.test.ts tests/fundedReviewRegressions.test.ts tests/paperAccountStore.test.ts` 与类型检查，全部通过。
+- [x] **Step 5: Commit。** `feat: persist deduplicated positions with atomic multi-position accounting`。
 
 ### Task 3: 逐仓风险、手动卖出与全部停止结算
 
@@ -77,11 +77,11 @@
 
 **Interfaces:** 消费 `exits.listContexts()` 和逐仓风险；新增 `FundedStrategyStore.pendingSells(owner,taskId): string[]`。`requestControl(...,'sell',...,positionId)` 写独立持久队列，`completeSell(taskId,positionId,now)` 只完成该目标请求。`pendingSellPositionIds` 通过现有详情 API 输出。
 
-- [ ] **Step 1: 写失败测试。** A止盈、B持有、C网络失败时，仅A卖出，B有效风险保留、C独立报错。手动卖B不停止扫描或卖C。卖出A后重买A，旧positionId请求不能关闭新A。两仓停止时只平掉一仓不得释放余额；重试全部平仓后仅一次返还。用户B不能提交用户A的持仓请求。
-- [ ] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/multiPositionRisk.test.ts tests/multiPositionControls.test.ts`；预期单仓 context/全局 sell 逻辑失败。
-- [ ] **Step 3: 实现逐仓操作。** 每轮风险循环取得上下文列表，逐仓请求报价，返回后重新核对 positionId、tokenId、poolAddress，再评估/成交；一仓失败继续处理其他仓，取消/鉴权/限流不制造后续有效估值。使用现有全局GMGN队列，不并发打接口、不重叠风险周期。risk记录及手动退出标记按仓隔离；停止标记覆盖新增买入，且结算同时要求持仓为空及账本成本为零。迁移历史 control=sell 为对应仓的待处理请求，control=stop继续全部退出。
-- [ ] **Step 4: 验证。** 新测试及 `tests/paperRiskMonitor.test.ts tests/fundedStrategyApi.test.ts tests/fundedRuntime.test.ts tests/fundedReviewRegressions.test.ts`，覆盖请求超时期间持仓已变化、重复请求、重启恢复队列；全部通过。
-- [ ] **Step 5: Commit。** `feat: monitor and exit each position independently`。
+- [x] **Step 1: 写失败测试。** A止盈、B持有、C网络失败时，仅A卖出，B有效风险保留、C独立报错。手动卖B不停止扫描或卖C。卖出A后重买A，旧positionId请求不能关闭新A。两仓停止时只平掉一仓不得释放余额；重试全部平仓后仅一次返还。用户B不能提交用户A的持仓请求。
+- [x] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/multiPositionRisk.test.ts tests/multiPositionControls.test.ts`；预期单仓 context/全局 sell 逻辑失败。
+- [x] **Step 3: 实现逐仓操作。** 每轮风险循环取得上下文列表，逐仓请求报价，返回后重新核对 positionId、tokenId、poolAddress，再评估/成交；一仓失败继续处理其他仓，取消/鉴权/限流不制造后续有效估值。使用现有全局GMGN队列，不并发打接口、不重叠风险周期。risk记录及手动退出标记按仓隔离；停止标记覆盖新增买入，且结算同时要求持仓为空及账本成本为零。迁移历史 control=sell 为对应仓的待处理请求，control=stop继续全部退出。
+- [x] **Step 4: 验证。** 新测试及 `tests/paperRiskMonitor.test.ts tests/fundedStrategyApi.test.ts tests/fundedRuntime.test.ts tests/fundedReviewRegressions.test.ts`，覆盖请求超时期间持仓已变化、重复请求、重启恢复队列；全部通过。
+- [x] **Step 5: Commit。** `feat: monitor and exit each position independently`。
 
 ### Task 4: 全候选独立判断与顺序批量买入
 
@@ -89,11 +89,11 @@
 
 **Interfaces:** `decideBatch(run, options & {heldTokenIds: ReadonlySet<string>}): Promise<CandidateTradingResult[]>`；`PaperEntryWorkflow.prepare(run,signal,tokenId?)` 与 `PaperRiskMonitor.enter(run,signal,tokenId?)` 使用 entry helpers；`BatchEntryWorkflow.execute(run:ObservationRun,signal:AbortSignal):Promise<void>` 消费已保存、分析完成的批次，逐项更新 candidateResults 并保存。
 
-- [ ] **Step 1: 写失败测试。** 一轮A/B/C中A/B符合则两笔成交；下轮A/B/D跳过A/B，仅买D；已持有合约不调用CHIEF。每个未持有候选独立调用 picker.pick([candidate])，C的业务拒绝不阻止B。第一笔成交后余额更新再计算第二笔；低于5U记录原因，不超扣。鉴权限流取消后，余下项目明确标记未处理，之前已成交项目保留。
-- [ ] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/batchTrading.test.ts`；预期旧流程只输出一笔选择。
-- [ ] **Step 3: 实现批次流程。** 先完成当轮取证/审查并持久化逐币意向，再顺序执行每笔准备与成交。批次不依赖前一个币竞争胜出；每笔UUID提案独立、fill仍按提案幂等。批次结果保存所有已成交/跳过/拒绝/错误；异常后的部分成交不能被写回成“零成交”。准备和成交都检查数据库当前持仓与任务停止状态，不能只依赖扫描开始时的集合。fill校验通过 entryIntent 定位原计划，不能要求根 decision 为单币proposed，也不能把整轮候选当成一个订单。
-- [ ] **Step 4: 验证。** 新测试及 `tests/decisionWorkflow.test.ts tests/paperEntryWorkflow.test.ts tests/observationRunner.test.ts tests/fundedTradingStore.test.ts`。加入“报价等待时卖出旧仓/新建同合约仓/请求停止”的竞争场景，确认不会重复买入或停止后买入。
-- [ ] **Step 5: Commit。** `feat: execute all eligible candidates without duplicate holdings`。
+- [x] **Step 1: 写失败测试。** 一轮A/B/C中A/B符合则两笔成交；下轮A/B/D跳过A/B，仅买D；已持有合约不调用CHIEF。每个未持有候选独立调用 picker.pick([candidate])，C的业务拒绝不阻止B。第一笔成交后余额更新再计算第二笔；低于5U记录原因，不超扣。鉴权限流取消后，余下项目明确标记未处理，之前已成交项目保留。
+- [x] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/batchTrading.test.ts`；预期旧流程只输出一笔选择。
+- [x] **Step 3: 实现批次流程。** 先完成当轮取证/审查并持久化逐币意向，再顺序执行每笔准备与成交。批次不依赖前一个币竞争胜出；每笔UUID提案独立、fill仍按提案幂等。批次结果保存所有已成交/跳过/拒绝/错误；异常后的部分成交不能被写回成“零成交”。准备和成交都检查数据库当前持仓与任务停止状态，不能只依赖扫描开始时的集合。fill校验通过 entryIntent 定位原计划，不能要求根 decision 为单币proposed，也不能把整轮候选当成一个订单。
+- [x] **Step 4: 验证。** 新测试及 `tests/decisionWorkflow.test.ts tests/paperEntryWorkflow.test.ts tests/observationRunner.test.ts tests/fundedTradingStore.test.ts`。加入“报价等待时卖出旧仓/新建同合约仓/请求停止”的竞争场景，确认不会重复买入或停止后买入。
+- [x] **Step 5: Commit。** `feat: execute all eligible candidates without duplicate holdings`。
 
 ### Task 5: 全部持仓面板、逐仓按钮与批次可视化
 
@@ -101,11 +101,11 @@
 
 **Interfaces:** 消费 `positions[]`、`positionRisks`、`pendingSellPositionIds` 和 `candidateResults`；现有 sellTask(taskId,key,positionId) API 签名不变；账户净值仅使用 Task 1 的共享计算。
 
-- [ ] **Step 1: 写失败测试。** 两个同名币都展示各自合约/成本/数量/净盈亏/报价时间，分别绑定正确positionId；只有待处理的卖出按钮禁用。A报价新鲜、B过期时A仍显示有效数值，B和总净值显示待更新，不把B按0计算。切换历史扫描不改变当前全部持仓。批次3买入、2已持有跳过、其余拒绝/失败时计数与明细正确。
-- [ ] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/multiPositionView.test.ts`；预期当前只展示一仓或净值错误。
-- [ ] **Step 3: 实现界面。** 桌面可比较的全部持仓列表，手机纵向卡片；保留逐仓卖出、全局停止，合约/币名必须转义。新增文案逐语言补齐，不泄露实现细节。价格过期时保留最后报价时间并标明待更新。交易列表显示全部实际账本事件，不用根paperEntry充当成交依据。
-- [ ] **Step 4: 验证。** 运行新测试、原portfolio/paper视图测试及 `npm run test:browser`。在现有浏览器测试入口纳入 portfolio/fundedStrategy 多仓用例，验证390px和1440px宽度、无横向溢出、正确的卖出请求及跨身份状态隔离。
-- [ ] **Step 5: Commit。** `feat: display all holdings and per-position trading controls`。
+- [x] **Step 1: 写失败测试。** 两个同名币都展示各自合约/成本/数量/净盈亏/报价时间，分别绑定正确positionId；只有待处理的卖出按钮禁用。A报价新鲜、B过期时A仍显示有效数值，B和总净值显示待更新，不把B按0计算。切换历史扫描不改变当前全部持仓。批次3买入、2已持有跳过、其余拒绝/失败时计数与明细正确。
+- [x] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/multiPositionView.test.ts`；预期当前只展示一仓或净值错误。
+- [x] **Step 3: 实现界面。** 桌面可比较的全部持仓列表，手机纵向卡片；保留逐仓卖出、全局停止，合约/币名必须转义。新增文案逐语言补齐，不泄露实现细节。价格过期时保留最后报价时间并标明待更新。交易列表显示全部实际账本事件，不用根paperEntry充当成交依据。
+- [x] **Step 4: 验证。** 运行新测试、原portfolio/paper视图测试及 `npm run test:browser`。在现有浏览器测试入口纳入 portfolio/fundedStrategy 多仓用例，验证390px和1440px宽度、无横向溢出、正确的卖出请求及跨身份状态隔离。
+- [x] **Step 5: Commit。** `feat: display all holdings and per-position trading controls`。
 
 ### Task 6: 恢复、迁移验收与发布说明
 
@@ -113,11 +113,11 @@
 
 **Interfaces:** 消费 Task 1～5 的完整流程，不新增产品接口。
 
-- [ ] **Step 1: 写失败测试。** SQLite旧单仓夹具迁移后保留所有余额/事件，买入第二币、独立卖出第一币、关闭重开后恢复第二币；恢复未完成批次不得自动重复已成交订单。停止与取价交错时无新增买入，最终返还=剩余现金+各已结算卖出所得。故意损坏账本时迁移整体回滚并拒绝启动。
-- [ ] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/multiPositionLifecycle.test.ts`，必须先观察未满足的完整流程断言。
-- [ ] **Step 3: 完成恢复与文档。** 只修复本任务揭示的恢复缺口；记录新旧模式迁移、逐仓队列、批量结果和可见限制。上线前在临时复制/测试库验证迁移，不对正在运行的数据库做schema写入；实际应用由用户停止现有服务并重新启动，在启动迁移前保留SQLite一致备份，不能复制正在写入的裸数据库文件冒充备份。
-- [ ] **Step 4: 最终验证。** `npm run check`、`npm run test:browser`、`git diff --check`；执行 security-review 和 requesting-code-review，所有实质问题修复后才声明完成。核对设计的10项验收场景、私有配置未入库、迁移未导致现有仓位/余额变化。真实 API只做读取验证，不用强制下单制造成功证据。
-- [ ] **Step 5: Commit 与交付。** `test: verify multi-position migration and trading lifecycle`；推送当前分支，报告测试证据、提交、需要重启生效及实际运行中尚未验证的限制。不另起后台进程。
+- [x] **Step 1: 写失败测试。** SQLite旧单仓夹具迁移后保留所有余额/事件，买入第二币、独立卖出第一币、关闭重开后恢复第二币；恢复未完成批次不得自动重复已成交订单。停止与取价交错时无新增买入，最终返还=剩余现金+各已结算卖出所得。故意损坏账本时迁移整体回滚并拒绝启动。
+- [x] **Step 2: 运行红测。** `node --experimental-strip-types --test tests/multiPositionLifecycle.test.ts`，必须先观察未满足的完整流程断言。
+- [x] **Step 3: 完成恢复与文档。** 只修复本任务揭示的恢复缺口；记录新旧模式迁移、逐仓队列、批量结果和可见限制。上线前在临时复制/测试库验证迁移，不对正在运行的数据库做schema写入；实际应用由用户停止现有服务并重新启动，在启动迁移前保留SQLite一致备份，不能复制正在写入的裸数据库文件冒充备份。
+- [x] **Step 4: 最终验证。** `npm run check`、`npm run test:browser`、`git diff --check`；执行 security-review 和 requesting-code-review，所有实质问题修复后才声明完成。核对设计的10项验收场景、私有配置未入库、迁移未导致现有仓位/余额变化。真实 API只做读取验证，不用强制下单制造成功证据。
+- [x] **Step 5: Commit 与交付。** `test: verify multi-position migration and trading lifecycle`；推送当前分支，报告测试证据、提交、需要重启生效及实际运行中尚未验证的限制。不另起后台进程。
 
 ## 计划自检
 
@@ -125,4 +125,4 @@
 
 ## 执行交接
 
-推荐由当前主执行者直接实施各任务，再进行独立代码与安全复核，避免并行修改共享账本接口。用户确认本计划与执行方式后，使用 executing-plans 开始 Task 1。当前仅准备计划，未修改交易实现。
+推荐由当前主执行者直接实施各任务，再进行独立代码与安全复核，避免并行修改共享账本接口。用户已确认计划与直接实施方式，六项任务及独立复核后的集中修正已完成。验证与实施取舍见 `docs/verification/2026-11-19-multi-position-trading.md`。现有运行服务未重启，新规则在停止旧服务并重新启动后生效。

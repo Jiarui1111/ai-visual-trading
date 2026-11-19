@@ -1,8 +1,11 @@
+import {paperRiskRoleState} from '../src/client/observation/paper.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import {fundedFixture} from './fixtures/funded.ts';import {orderFor} from './fixtures/multi.ts';import {reviewNow} from './fixtures/ai.ts';import {FundedTradingStore} from '../src/server/funded/tradingStore.ts';import {officePortfolio,officeMetrics} from '../src/client/workspace/portfolio.ts';import {openPositions} from '../src/shared/tradingAccount.ts';import type {StrategyDetail} from '../src/shared/strategy.ts';
 test('portfolio lists each contract and disables only the requested sell with independent stale values',async()=>{const f=fundedFixture();try{const task=f.registry.start('owner',f.input,reviewNow).task;const s=new FundedTradingStore(f.funding,f.registry,'owner',task.id);for(const address of ['AAA','BBB']){const o=await orderFor(address);s.fill(s.savePreview(o.run,o.quote,reviewNow).id,reviewNow,o.run);s.exits.assess(o.quote,reviewNow,false,openPositions(s.snapshot()).at(-1)!.id);}
  const positions=openPositions(s.snapshot());const detail:StrategyDetail={task,snapshot:{mode:'observation',chain:'solana',running:false,judgeConfigured:true,intervalSeconds:600,nextRunAt:null,latestRun:null,runs:[],paperAccount:s.snapshot()},equity:[],fundedAccount:{kind:'funded',control:'run',taskId:task.id,funding:task.funding,allocatedUnits:'1000000000',settledAt:null,account:s.snapshot(),pendingSellPositionIds:[positions[0].id]}};
  const html=officePortfolio(detail,reviewNow);assert.equal((html.match(/class="position-card"/g)??[]).length,2);assert.ok(html.includes('solana:AAA')&&html.includes('solana:BBB'));
  assert.ok(html.includes(`data-sell-position="${positions[0].id}" disabled`));assert.ok(!html.includes(`data-sell-position="${positions[1].id}" disabled`));
  const risk=detail.snapshot.paperAccount!.positionRisks![positions[1].id];risk.status='error';
- assert.match(officeMetrics(detail,reviewNow),/—/);assert.ok(officePortfolio(detail,reviewNow).includes('position-profit negative'));
+ assert.match(officeMetrics(detail,reviewNow),/—/);assert.ok(officeMetrics(detail,reviewNow).includes('1/2'));
+ assert.equal(paperRiskRoleState(JSON.parse(JSON.stringify(detail.snapshot.paperAccount)))?.event.status,'error');
+ assert.ok(officePortfolio(detail,reviewNow+120000).includes(risk.assessment!.quote.fetchedAt));assert.ok(officePortfolio(detail,reviewNow).includes('position-profit negative'));
 }finally{f.funding.close();}});

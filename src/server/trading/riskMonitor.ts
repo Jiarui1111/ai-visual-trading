@@ -45,13 +45,13 @@ export class PaperRiskMonitor {
  private async execute():Promise<boolean> {
   const controller=new AbortController();this.controller=controller;let success=true;
   try{
-   const contexts=this.store.exits.listContexts();
-   if(!contexts.length){if(this.store.snapshot().risk?.status!=='sold')this.store.exits.setRisk({status:'flat',checkedAt:new Date(this.now()).toISOString(),code:null});return true;}
-   for(const context of contexts){
-    const id=context.position.id;
+   const ids=this.store.exits.listPositionIds();
+   if(!ids.length){if(this.store.snapshot().risk?.status!=='sold')this.store.exits.setRisk({status:'flat',checkedAt:new Date(this.now()).toISOString(),code:null});return true;}
+   for(const id of ids){
+    let tokenId:string|undefined;
     if(this.stopped||controller.signal.aborted)return false;
-    if(!this.store.exits.context(id))continue;
     try{
+     const context=this.store.exits.context(id);if(!context)continue;tokenId=context.token.id;
      const quote=await this.quotes.collect(context.token,controller.signal);
      if(this.stopped||controller.signal.aborted)return false;
      if(this.store.exits.context(id)?.position.id!==id)continue;
@@ -63,8 +63,8 @@ export class PaperRiskMonitor {
     }catch(error){
      if(this.stopped||controller.signal.aborted)return false;
      success=false;const code=error instanceof PaperTradingError||error instanceof UpstreamError?error.code:'paper_risk_failed';
-     if(this.store.exits.context(id))this.store.exits.fail(code,this.now(),id);
-     this.logger.log('error','agent.event',{role:'RISK',status:'error',title:'持仓检查失败，未卖出',description:code,code,candidateId:context.token.id});
+     if(this.store.exits.listPositionIds().includes(id))this.store.exits.fail(code,this.now(),id);
+     this.logger.log('error','agent.event',{role:'RISK',status:'error',title:'持仓检查失败，未卖出',description:code,code,candidateId:tokenId});
      if(['rate_limited','unauthorized','not_configured','cancelled'].includes(code))break;
     }
    }

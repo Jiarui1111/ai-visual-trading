@@ -26,6 +26,7 @@ export class PaperExitStore {
  private transaction<T>(work:()=>T):T {
   this.db.exec('BEGIN IMMEDIATE');try{const result=work();this.db.exec('COMMIT');return result;}catch(error){this.db.exec('ROLLBACK');throw error;}
  }
+ listPositionIds():string[]{return this.db.prepare("SELECT id FROM paper_positions WHERE state='open' ORDER BY rowid").all().map(r=>String(r.id));}
  listContexts(){return this.db.prepare("SELECT id FROM paper_positions WHERE state='open' ORDER BY rowid").all().map(r=>this.context(String(r.id))!);}
  context(positionId?:string):{position:PaperPosition;token:ObservedToken;poolAddress:string}|null {
   const rows=positionId?this.db.prepare("SELECT payload FROM paper_positions WHERE state='open' AND id=?").all(positionId):this.db.prepare("SELECT payload FROM paper_positions WHERE state='open'").all();
@@ -44,7 +45,7 @@ export class PaperExitStore {
   const pnl=Number(this.db.prepare('SELECT COALESCE(SUM(pnl_micros),0) AS pnl FROM paper_sales').get()!.pnl);
   if(!Number.isSafeInteger(pnl))throw new PaperTradingError('paper_amount_out_of_range');
   const positionRisks=Object.fromEntries(this.db.prepare('SELECT position_id,payload FROM paper_position_risk ORDER BY rowid').all().map(r=>[String(r.position_id),JSON.parse(String(r.payload))]));
-  return {positionRisks,sales:this.db.prepare('SELECT payload FROM paper_sales ORDER BY rowid DESC LIMIT 20').all().map(r=>JSON.parse(String(r.payload)) as PaperSale),realizedPnlMicros:pnl,
+  return {positionRisks,sales:this.db.prepare('SELECT payload FROM paper_sales ORDER BY rowid DESC').all().map(r=>JSON.parse(String(r.payload)) as PaperSale),realizedPnlMicros:pnl,
    ...(risk?{risk:JSON.parse(String(risk.payload)) as PaperRiskState}:{})};
  }
  setRisk(state:PaperRiskState,positionId?:string):void {
@@ -53,7 +54,8 @@ export class PaperExitStore {
   this.db.prepare('INSERT INTO paper_risk(id,payload) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').run(JSON.stringify(state));
  }
  fail(code:string,now:number,positionId?:string):void {
-  const context=this.context(positionId),prior=context?this.snapshot().positionRisks[context.position.id]?.assessment:undefined;
+  const id=positionId??this.listPositionIds()[0];const prior=id?this.snapshot().positionRisks[id]?.assessment:undefined;
+  const context=id&&this.db.prepare("SELECT id FROM paper_positions WHERE id=? AND state='open'").get(id)?{position:{id}}:null;
   const assessment=prior&&context?.position.id===prior.positionId?prior:undefined;
   this.setRisk({status:'error',checkedAt:new Date(now).toISOString(),code,...(assessment?{assessment}:{})},context?.position.id);
  }

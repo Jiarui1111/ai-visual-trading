@@ -1,3 +1,4 @@
+import {recoverBatch} from './batchRecovery.ts';
 import type {TradingAccountRepository} from '../trading/repository.ts';
 import { PaperAccountStore } from './paperAccountStore.ts';
 import { DatabaseSync } from 'node:sqlite';
@@ -33,6 +34,9 @@ export class ObservationStore {
         this.db.exec('COMMIT');
       } catch (error) { this.db.exec('ROLLBACK'); throw error; }
       this.paper = repository??new PaperAccountStore(this.db,initialCashMicros);
+      for(const row of this.db.prepare("SELECT payload FROM observation_runs WHERE json_extract(payload,'$.decision.status')='batch'").all()){
+       const run=JSON.parse(String(row.payload)) as ObservationRun;if(recoverBatch(run,this.paper))this.save(run);
+      }
       for (const row of this.db.prepare("SELECT payload FROM observation_runs WHERE status='running'").all()) {
         const run = JSON.parse(String(row.payload)) as ObservationRun;
         run.status = 'interrupted';
@@ -44,7 +48,7 @@ export class ObservationStore {
           title: '上次扫描中断', description: run.error.message });
         this.save(run);
       }
-    } catch (error) { this.db.close(); throw error; }
+    } catch (error) { try{this.db.prepare('DELETE FROM runtime_lock WHERE owner=?').run(this.owner);}catch{}this.db.close(); throw error; }
   }
 
   save(run: ObservationRun): void {
