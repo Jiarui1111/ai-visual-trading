@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {fundedFixture} from './fixtures/funded.ts';import {orderFor} from './fixtures/multi.ts';import {reviewNow} from './fixtures/ai.ts';import {FundedTradingStore} from '../src/server/funded/tradingStore.ts';import {openPositions} from '../src/shared/tradingAccount.ts';
+test('targeted sell leaves other positions running and stop settles only after all exits',async()=>{const f=fundedFixture();try{const task=f.registry.start('owner',f.input,reviewNow).task;const s=new FundedTradingStore(f.funding,f.registry,'owner',task.id);const a=await orderFor('AAA'),b=await orderFor('BBB');for(const v of [a,b])s.fill(s.savePreview(v.run,v.quote,reviewNow).id,reviewNow,v.run);
+ const [pa,pb]=openPositions(s.snapshot());f.registry.requestControl('owner',task.id,'sell','targeted-sell-0001',reviewNow,pa.id);assert.equal(f.registry.get('owner',task.id).control,'run');assert.deepEqual(f.registry.pendingSells('owner',task.id),[pa.id]);
+ s.exits.sell(pa.id,a.quote,reviewNow,true);assert.equal(openPositions(s.snapshot()).length,1);assert.deepEqual(f.registry.pendingSells('owner',task.id),[]);
+ const again=await orderFor('AAA');s.fill(s.savePreview(again.run,again.quote,reviewNow).id,reviewNow,again.run);
+ f.registry.requestControl('owner',task.id,'sell','targeted-sell-0001',reviewNow,pa.id);assert.equal(openPositions(s.snapshot()).length,2);assert.deepEqual(f.registry.pendingSells('owner',task.id),[]);
+ assert.throws(()=>f.registry.requestControl('other',task.id,'sell','cross-owner-0001',reviewNow,pb.id),/strategy_not_found/);
+ f.registry.requestControl('owner',task.id,'stop','stop-request-0001',reviewNow);assert.throws(()=>f.registry.settle('owner',task.id,reviewNow),/funded_settlement_blocked/);
+ for(const p of openPositions(s.snapshot()))s.exits.sell(p.id,p.tokenId===b.quote.tokenId?b.quote:again.quote,reviewNow,true);
+ f.registry.settle('owner',task.id,reviewNow);f.registry.settle('owner',task.id,reviewNow);assert.equal(f.funding.db.prepare("SELECT count(*) n FROM funded_events WHERE task_id=? AND kind='release'").get(task.id)!.n,1);
+}finally{f.funding.close();}});

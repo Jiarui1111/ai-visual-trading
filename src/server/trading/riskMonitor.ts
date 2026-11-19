@@ -1,3 +1,4 @@
+import {entryResult} from '../../shared/batchTrading.ts';
 import type {ObservationRun} from '../../shared/observation.ts';
 import type {PaperAccountSnapshot,PaperFill} from '../../shared/paperTrading.ts';
 import {PAPER_EXIT_POLICY} from '../../shared/paperPolicy.ts';
@@ -19,10 +20,11 @@ export class PaperRiskMonitor {
   const ready=this.started&&!this.stopped;
   return {...this.store.snapshot(),autoExecution:this.enabled&&ready,executionBlockedReason:!ready?'monitor_not_running':this.enabled?null:'auto_execution_disabled'};
  }
- enter(run:ObservationRun,signal:AbortSignal):PaperFill|null {
+ enter(run:ObservationRun,signal:AbortSignal,tokenId?:string):PaperFill|null {
   if(this.exiting||!this.enabled||!this.started||this.stopped||signal.aborted)return null;
-  if(run.status!=='completed'||run.paperEntry?.status!=='preview')throw new PaperTradingError('paper_invalid_proposal');
-  return this.store.fill(run.paperEntry.plan.id,this.now(),run);
+  const entry=tokenId?entryResult(run,tokenId):run.paperEntry;
+  if(run.status!=='completed'||entry?.status!=='preview')throw new PaperTradingError('paper_invalid_proposal');
+  return this.store.fill(entry.plan.id,this.now(),run);
  }
  requestExit():void {this.exiting=true;}
  start():void {if(this.started||this.stopped)return;this.started=true;void this.loop();}
@@ -39,28 +41,32 @@ export class PaperRiskMonitor {
   this.stopped=true;if(this.timer)clearTimeout(this.timer);this.timer=null;this.controller?.abort();await this.active;
  }
  private async execute():Promise<boolean> {
-  const controller=new AbortController();this.controller=controller;
+  const controller=new AbortController();this.controller=controller;let success=true;
   try{
-   const context=this.store.exits.context();
-   if(!context){
-    const last=this.store.snapshot().risk;
-    if(last?.status!=='sold')this.store.exits.setRisk({status:'flat',checkedAt:new Date(this.now()).toISOString(),code:null});
-    return true;
+   const contexts=this.store.exits.listContexts();
+   if(!contexts.length){if(this.store.snapshot().risk?.status!=='sold')this.store.exits.setRisk({status:'flat',checkedAt:new Date(this.now()).toISOString(),code:null});return true;}
+   for(const context of contexts){
+    const id=context.position.id;
+    if(this.stopped||controller.signal.aborted)return false;
+    if(!this.store.exits.context(id))continue;
+    try{
+     const quote=await this.quotes.collect(context.token,controller.signal);
+     if(this.stopped||controller.signal.aborted)return false;
+     if(this.store.exits.context(id)?.position.id!==id)continue;
+     const manual=this.exiting||Boolean(this.store.exits.exitRequested?.(id));
+     const assessment=this.store.exits.assess(quote,this.now(),manual,id);
+     const sold=assessment.reason!=='hold'&&this.enabled;
+     if(sold)this.store.exits.sell(id,quote,this.now(),manual);
+     this.logger.log('info','agent.event',{role:'RISK',status:'completed',title:sold?'持仓已退出':'持仓检查已完成',description:`${context.token.id} · ${assessment.reason}${!this.enabled?' · 自动成交关闭':''}`,candidateId:context.token.id});
+    }catch(error){
+     if(this.stopped||controller.signal.aborted)return false;
+     success=false;const code=error instanceof PaperTradingError||error instanceof UpstreamError?error.code:'paper_risk_failed';
+     if(this.store.exits.context(id))this.store.exits.fail(code,this.now(),id);
+     this.logger.log('error','agent.event',{role:'RISK',status:'error',title:'持仓检查失败，未卖出',description:code,code,candidateId:context.token.id});
+     if(['rate_limited','unauthorized','not_configured','cancelled'].includes(code))break;
+    }
    }
-   const quote=await this.quotes.collect(context.token,controller.signal);
-   if(this.stopped||controller.signal.aborted)return false;
-   // A response for a position that changed while fetching cannot value or close its replacement.
-   if(this.store.exits.context()?.position.id!==context.position.id)throw new PaperTradingError('paper_position_changed');
-   const assessment=this.store.exits.assess(quote,this.now(),this.exiting);
-   if(assessment.reason!=='hold'&&this.enabled){this.store.exits.sell(context.position.id,quote,this.now(),this.exiting);}
-   const sold=assessment.reason!=='hold'&&this.enabled;
-   this.logger.log('info','agent.event',{role:'RISK',status:'completed',title:sold?'持仓已退出':'持仓检查已完成',description:`${context.token.id} · ${assessment.reason}${!this.enabled?' · 自动成交关闭':''}`,candidateId:context.token.id});
-   return true;
-  }catch(error){
-   if(this.stopped||controller.signal.aborted)return false;
-   const code=error instanceof PaperTradingError||error instanceof UpstreamError?error.code:'paper_risk_failed';
-   this.store.exits.fail(code,this.now());
-   this.logger.log('error','agent.event',{role:'RISK',status:'error',title:'持仓检查失败，未卖出',description:code,code});return false;
+   return success;
   }finally{this.controller=null;}
  }
 }

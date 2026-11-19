@@ -1,3 +1,4 @@
+import {openPositions,positionRisk} from '../../shared/tradingAccount.ts';
 import {FundedStrategyStore} from '../funded/strategyStore.ts';
 import {microsToUnits} from '../funded/amounts.ts';
 import type {FundedStartInput} from '../../shared/fundedStrategy.ts';
@@ -42,7 +43,7 @@ export class StrategyService {
  sell(owner:string,id:string,key:string,positionId:string):StrategyTask{if(!(this.store instanceof FundedStrategyStore))throw new AccountError('funded_mode_required',409);return this.store.requestControl(owner,id,'sell',key,this.now(),positionId);}
  private result(task:StrategyTask,engine:StrategyRuntime):StrategyDetail{
   const snapshot=engine.snapshot();const detail:StrategyDetail={task,snapshot,equity:this.store.equity(task.id)};
-  if(this.store instanceof FundedStrategyStore&&snapshot.paperAccount){const t=this.store.get(task.ownerId,task.id);detail.task=t;detail.fundedAccount={kind:'funded',control:t.control,taskId:t.id,funding:t.funding,account:snapshot.paperAccount,allocatedUnits:microsToUnits(BigInt(t.amountMicros),t.funding.decimals),settledAt:t.settledAt};}return detail;
+  if(this.store instanceof FundedStrategyStore&&snapshot.paperAccount){const t=this.store.get(task.ownerId,task.id);detail.task=t;detail.fundedAccount={kind:'funded',control:t.control,taskId:t.id,funding:t.funding,account:snapshot.paperAccount,allocatedUnits:microsToUnits(BigInt(t.amountMicros),t.funding.decimals),settledAt:t.settledAt,pendingSellPositionIds:this.store.pendingSells(task.ownerId,task.id)};}return detail;
  }
  detail(owner:string,id:string):StrategyDetail{
   if(this.historical(owner,id))return this.history!.detail(owner,id);
@@ -65,13 +66,13 @@ export class StrategyService {
    try{
     const snapshot=engine.snapshot(),account=snapshot.paperAccount;
     const value=account?accountEquity(account,this.now()):null;
-    if(value!==null&&(this.now()-(this.samples.get(task.id)??0)>=30000||task.state==='stopping'&&!account?.position)){
+    if(value!==null&&(this.now()-(this.samples.get(task.id)??0)>=30000||task.state==='stopping'&&(!account||openPositions(account).length===0))){
      this.store.sample(task.id,value,this.now());this.samples.set(task.id,this.now());
     }
     if(task.state==='stopping'){
-     if(engine.settled()&&account&&!account.position){try{await engine.close();}finally{this.engines.delete(task.id);}if(this.store instanceof FundedStrategyStore)this.store.settle(task.ownerId,task.id,this.now());else this.store.update(task,'stopped',this.now());}
+     if(engine.settled()&&account&&openPositions(account).length===0){try{await engine.close();}finally{this.engines.delete(task.id);}if(this.store instanceof FundedStrategyStore)this.store.settle(task.ownerId,task.id,this.now());else this.store.update(task,'stopped',this.now());}
     }else{
-     const failed=snapshot.latestRun?.status==='failed'||account?.risk?.status==='error';
+     const failed=snapshot.latestRun?.status==='failed'||Boolean(account&&openPositions(account).some(p=>positionRisk(account,p.id)?.status==='error'));
      this.store.update(task,failed?'blocked':'running',this.now(),failed?'upstream_unavailable':null);
     }
    }catch(error){if(this.store instanceof FundedStrategyStore){const code=error instanceof Error&&['funded_ledger_inconsistent','funding_ledger_inconsistent'].includes(error.message)?'funded_ledger_inconsistent':'funded_account_unavailable';this.store.update(task,'blocked',this.now(),code);}
