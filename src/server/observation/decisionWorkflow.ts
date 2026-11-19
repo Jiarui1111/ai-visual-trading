@@ -89,3 +89,24 @@ export async function decideObservation(run: ObservationRun, options: Options): 
     return blocked(run.error.message);
   }
 }
+
+/** Each contract receives an independent CHIEF decision; no batch winner suppresses other intents. */
+export async function decideBatch(run:ObservationRun, options:Options & {heldTokenIds:ReadonlySet<string>}):Promise<import('../../shared/batchTrading.ts').CandidateTradingResult[]>{
+ const results:import('../../shared/batchTrading.ts').CandidateTradingResult[]=run.candidates.map(c=>({tokenId:c.token.id,status:'pending',reason:'等待逐币审查'}));
+ run.candidateResults=results;
+ for(let i=0;i<run.candidates.length;i++){
+  const candidate=run.candidates[i],result=results[i];
+  if(options.signal.aborted)throw new UpstreamError('cancelled');
+  if(options.heldTokenIds.has(candidate.token.id)){result.status='skipped';result.reason='已持有该合约，跳过重复买入';continue;}
+  if(candidate.status!=='awaiting_review'){result.status=candidate.status==='rejected'?'rejected':'failed';result.reason=candidate.reason;continue;}
+  const view:ObservationRun={...run,candidates:[candidate],candidateResults:undefined};
+  const decision=await decideObservation(view,options);result.decision=decision;result.reason=decision.reason;
+  result.status=decision.status==='proposed'?'proposed':view.error||decision.status==='blocked'?'failed':'rejected';
+  if(view.error&&['rate_limited','unauthorized','not_configured','cancelled','free_quota_exhausted','insufficient_balance','network_unavailable'].includes(view.error.code)){
+   run.error=view.error;run.status='partial';
+   for(const pending of results.slice(i+1)){pending.status='failed';pending.reason='来源不可用，本轮后续审查未完成';}
+   break;
+  }
+ }
+ return results;
+}

@@ -1,3 +1,4 @@
+import {accountCompatibility} from '../../shared/tradingAccount.ts';
 import {entryResult} from '../../shared/batchTrading.ts';
 import type {ObservationRun} from '../../shared/observation.ts';
 import type {PaperAccountSnapshot,PaperFill} from '../../shared/paperTrading.ts';
@@ -18,7 +19,8 @@ export class PaperRiskMonitor {
  }
  accountSnapshot():PaperAccountSnapshot {
   const ready=this.started&&!this.stopped;
-  return {...this.store.snapshot(),autoExecution:this.enabled&&ready,executionBlockedReason:!ready?'monitor_not_running':this.enabled?null:'auto_execution_disabled'};
+  const account:PaperAccountSnapshot={...this.store.snapshot(),autoExecution:this.enabled&&ready,executionBlockedReason:!ready?'monitor_not_running':this.enabled?null:'auto_execution_disabled'};
+  return account.positions?accountCompatibility(account):account;
  }
  enter(run:ObservationRun,signal:AbortSignal,tokenId?:string):PaperFill|null {
   if(this.exiting||!this.enabled||!this.started||this.stopped||signal.aborted)return null;

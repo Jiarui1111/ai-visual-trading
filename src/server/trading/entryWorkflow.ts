@@ -1,3 +1,5 @@
+import {entryIntent} from '../../shared/batchTrading.ts';
+import {openPositions} from '../../shared/tradingAccount.ts';
 import type { ObservationRun } from '../../shared/observation.ts';
 import type { PaperEntryResult } from '../../shared/paperTrading.ts';
 import { isObservationRun } from '../../shared/observationValidation.ts';
@@ -10,15 +12,16 @@ import { PaperTradingError,PAPER_POLICY } from './policy.ts';
 export class PaperEntryWorkflow {
   private store: TradingAccountRepository; private quotes: PaperQuoteSource; private now: () => number;
   constructor(store: TradingAccountRepository,quotes: PaperQuoteSource,now: () => number = Date.now) {this.store=store;this.quotes=quotes;this.now=now;}
-  async prepare(run: ObservationRun,signal: AbortSignal): Promise<PaperEntryResult> {
+  async prepare(run: ObservationRun,signal: AbortSignal,tokenId?:string): Promise<PaperEntryResult> {
     if(signal.aborted) throw new PaperTradingError('cancelled');
-    if(run.decision.status!=='proposed') return {status:'blocked',code:'paper_no_proposal',reason:'本轮没有可计算仓位的拟交易意向'};
+    const intent=tokenId?entryIntent(run,tokenId):run.decision.status==='proposed'?run.decision:null;
+    if(!intent) return {status:'blocked',code:'paper_no_proposal',reason:'本轮没有可计算仓位的拟交易意向'};
     try {
       if(!isObservationRun(run) || !['running','completed'].includes(run.status) || run.error) throw new PaperTradingError('paper_invalid_proposal');
-      const proposal=run.decision.proposal,candidate=run.candidates.find(c=>c.token.id===proposal.tokenId)!;
+      const proposal=intent.proposal,candidate=run.candidates.find(c=>c.token.id===proposal.tokenId)!;
       const now=this.now(),created=Date.parse(proposal.createdAt);
       if(now<created || now-created>PAPER_POLICY.proposalAgeMs || !mandatoryEvidence(candidate,now)) throw new PaperTradingError('paper_proposal_expired');
-      if(this.store.snapshot().position) throw new PaperTradingError('paper_position_exists');
+      if(openPositions(this.store.snapshot()).some(p=>p.tokenId===proposal.tokenId)) throw new PaperTradingError('paper_position_exists');
       const prior=this.store.getPreview(`paper-plan:${proposal.id}`);
       const quote=prior?.quote ?? await this.quotes.collect(candidate.token,signal);
       if(signal.aborted) throw new PaperTradingError('cancelled');

@@ -1,8 +1,10 @@
+import {BatchEntryWorkflow} from '../trading/batchEntryWorkflow.ts';
+import {openPositions} from '../../shared/tradingAccount.ts';
 import type {PaperRiskMonitor} from '../trading/riskMonitor.ts';
 import type { PaperEntryWorkflow } from '../trading/entryWorkflow.ts';
 import type { ChainJudge } from '../judgments/chainJudge.ts';
 import type { CandidatePicker } from '../judgments/candidatePicker.ts';
-import { decideObservation } from './decisionWorkflow.ts';
+import { decideObservation, decideBatch } from './decisionWorkflow.ts';
 import { logger as defaultLogger, type Logger } from '../logging/logger.ts';
 import { randomUUID } from 'node:crypto';
 import { ACTIVE_MARKET_PROVIDERS, type ObservationEvent, type ObservationRun, type ObservationSnapshot } from '../../shared/observation.ts';
@@ -15,6 +17,7 @@ import { applyEvidence, reviewEvidence } from './evidenceReview.ts';
 import { evaluateCandidate, RULE_VERSION } from './rules.ts';
 
 export class ObservationRunner {
+  private batchTrading:boolean;
   private store: ObservationStore;
   private paperEntry?: PaperEntryWorkflow;
   private riskMonitor?:PaperRiskMonitor;
@@ -33,7 +36,8 @@ export class ObservationRunner {
   private started = false;
   private nextRunAt: string | null = null;
 
-  constructor(options: { riskMonitor?:PaperRiskMonitor; paperEntry?: PaperEntryWorkflow; logger?: Logger; store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; chainJudge?: ChainJudge; picker?: CandidatePicker; now?: () => number; intervalMs?: number }) {
+  constructor(options: { batchTrading?:boolean; riskMonitor?:PaperRiskMonitor; paperEntry?: PaperEntryWorkflow; logger?: Logger; store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; chainJudge?: ChainJudge; picker?: CandidatePicker; now?: () => number; intervalMs?: number }) {
+    this.batchTrading=options.batchTrading??false;
     this.logger = options.logger ?? defaultLogger;
     this.store = options.store;
     this.paperEntry = options.paperEntry;
@@ -144,10 +148,14 @@ export class ObservationRunner {
       }
       event('SCAN', 'completed', '本轮数值初筛完成', `${run.candidates.filter((candidate) => candidate.status === 'awaiting_review').length} 个候选通过数值门槛；通过初筛不代表安全或值得交易。`);
       const allSourcesReady = batch.reports.every((report) => report.state === 'ready');
-      run.decision = await decideObservation(run, { judge: this.judge, chainJudge: this.chainJudge, picker: this.picker,
+      if(this.batchTrading){
+       const held=new Set(openPositions(this.store.paper.snapshot()).map(p=>p.tokenId));
+       await decideBatch(run,{judge:this.judge,chainJudge:this.chainJudge,picker:this.picker,signal:controller.signal,now:this.now,event,logger:this.logger,heldTokenIds:held});
+       run.decision={status:'batch',reason:'逐币审查完成，按结果分别处理买入与跳过'};
+      }else run.decision = await decideObservation(run, { judge: this.judge, chainJudge: this.chainJudge, picker: this.picker,
         signal: controller.signal, now: this.now, event, logger: this.logger });
       event('CHIEF', run.decision.status === 'blocked' ? 'blocked' : 'completed',
-        run.decision.status === 'proposed' ? '已形成拟交易意向（未下单）' : run.decision.status === 'no_trade' ? '本轮不交易' : '等待审查完成，暂停选币', run.decision.reason,
+        run.decision.status === 'batch' ? '本轮逐币审查完成' : run.decision.status === 'proposed' ? '已形成拟交易意向（未下单）' : run.decision.status === 'no_trade' ? '本轮不交易' : '等待审查完成，暂停选币', run.decision.reason,
         run.decision.status === 'proposed' ? run.decision.proposal.tokenId : undefined);
       if (run.decision.status === 'proposed' && this.paperEntry) {
         event('SIZE','running','正在计算仓位','重新读取 GMGN 主池报价，检查现金预算、流动性、费用与滑点。',run.decision.proposal.tokenId);
@@ -156,12 +164,16 @@ export class ObservationRunner {
         event('FILLS','blocked','成交尚未执行',this.riskMonitor?.accountSnapshot().autoExecution?'等待本轮扫描完整保存后复核成交条件。':'自动成交关闭；当前只保存仓位预览。',run.decision.proposal.tokenId);
       }
       if (run.status === 'running') run.status = allSourcesReady ? 'completed' : 'partial';
+      if(run.decision.status==='batch'&&run.status==='completed'&&this.paperEntry&&this.riskMonitor){
+       run.finishedAt=time();this.store.save(run);
+       await new BatchEntryWorkflow(this.store.paper,this.paperEntry,this.riskMonitor,r=>this.store.save(r)).execute(run,controller.signal,event);
+      }
     } catch (error) {
       run.status = controller.signal.aborted ? 'interrupted' : 'failed';
       if (run.sourceStatus === 'pending') run.sourceStatus = 'failed';
       run.error = { code: controller.signal.aborted ? 'cancelled' : error instanceof UpstreamError ? error.code : 'scan_failed',
         message: controller.signal.aborted ? '服务正在停止，本轮扫描中断。' : '本轮扫描失败；没有用示例数据替代，后台会在下一周期重试。' };
-      run.decision = { status: 'blocked', reason: run.error.message };
+      if(run.decision.status!=='batch')run.decision = { status: 'blocked', reason: run.error.message };
       if (run.paperEntry) run.paperEntry = { status:'blocked', code:run.error.code, reason:'本轮中断，仓位预览不再有效' };
       run.sources = run.sources?.map((report) => report.state === 'pending' ? { ...report, state: 'failed', completedAt: time(), errorCode: run.error!.code } : report);
       event('CRAWLER', 'error', '扫描未完成', `${run.error.code} · ${run.error.message}`);

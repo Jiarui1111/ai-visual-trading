@@ -9,7 +9,7 @@ import { ceilDivide, safeInteger } from './decimal.ts';
 
 const reject = (code: string): never => { throw new PaperTradingError(code); };
 export function buildBuyPlan(run: ObservationRun, quote: PaperQuote, account: PaperAccountSnapshot, now: number): PaperBuyPlan {
-  const intent=entryIntent(run,quote.tokenId);if(!intent)return reject('paper_no_proposal');
+  const intent=run.decision.status==='proposed'?run.decision:entryIntent(run,quote.tokenId);if(!intent)return reject('paper_no_proposal');
   if (!isObservationRun(run) || !['running', 'completed'].includes(run.status) || run.error) return reject('paper_invalid_proposal');
   const proposal = intent.proposal;
   const selected = run.candidates.find((c) => c.token.id === proposal.tokenId)!;

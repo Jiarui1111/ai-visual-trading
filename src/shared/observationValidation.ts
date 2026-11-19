@@ -35,7 +35,7 @@ export function isObservationRun(value: unknown): value is ObservationRun {
   if (!record(value) || !text(value.id) || !date(value.startedAt) || !(value.finishedAt === null || date(value.finishedAt))
     || !member(value.status, ['running', 'completed', 'partial', 'failed', 'interrupted'])
     || !member(value.sourceStatus, ['pending', 'ready', 'failed']) || !text(value.ruleVersion)
-    || !record(value.decision) || !member(value.decision.status, ['no_trade', 'blocked', 'proposed']) || !text(value.decision.reason)
+    || !record(value.decision) || !member(value.decision.status, ['no_trade', 'blocked', 'proposed', 'batch']) || !text(value.decision.reason)
     || !(value.error === null || record(value.error) && text(value.error.code) && text(value.error.message))) return false;
   if (value.feed !== undefined && value.feed !== 'trending-1h') return false;
   if (value.feed === 'trending-1h' && !isSourceReports(value.sources)) return false;

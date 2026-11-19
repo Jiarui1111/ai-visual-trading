@@ -19,7 +19,7 @@ export function createStrategyRuntimeFactory(directory:string,dependencies:Depen
   if(!/^[a-f0-9-]{36}$/.test(task.id))throw Error('invalid_strategy_id');
   const store=new ObservationStore(join(directory,'strategies',task.id,'office.sqlite'),task.amountMicros,dependencies.accountFactory?.(task));
   const risk=new PaperRiskMonitor({store:store.paper,quotes:dependencies.quotes,autoExecution:true});
-  const runner=new ObservationRunner({store,...dependencies,paperEntry:new PaperEntryWorkflow(store.paper,dependencies.quotes),riskMonitor:risk});
+  const runner=new ObservationRunner({store,...dependencies,batchTrading:true,paperEntry:new PaperEntryWorkflow(store.paper,dependencies.quotes),riskMonitor:risk});
   let started=false,stopping=false,settled=false,closed=false;
   let draining:Promise<void>|null=null;
   return {
