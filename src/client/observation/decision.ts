@@ -35,7 +35,7 @@ export function decisionMarkup(run: ObservationRun | null): string {
   if (!run) return '';
   const d = run.decision;
   const filled=run.paperEntry?.status==='filled', preview=run.paperEntry?.status==='preview';
-  let html = `<h4>${(th("m44f696d247"))}</h4>` + row(tr("mbb7ef73495"), { blocked: tr("m3033b5e0d7"), no_trade: tr("mb549505787"), proposed: filled?tr("m1bf2ed8187"):tr("mb46f0efaee") }[d.status]) + row(filled?tr("maf198d8c35"):tr("mf029d9cb4a"), d.reason) + runUsageMarkup(run);
+  let html = `<h4>${(th("m44f696d247"))}</h4>` + row(tr("mbb7ef73495"), { batch: '批量决策', blocked: tr("m3033b5e0d7"), no_trade: tr("mb549505787"), proposed: filled?tr("m1bf2ed8187"):tr("mb46f0efaee") }[d.status]) + row(filled?tr("maf198d8c35"):tr("mf029d9cb4a"), d.reason) + runUsageMarkup(run);
   if (d.judgment) {
     const j = d.judgment;
     const limits = selectionLimitsFor(j.input);

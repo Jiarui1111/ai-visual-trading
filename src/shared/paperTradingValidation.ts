@@ -1,3 +1,5 @@
+import {openPositions} from './tradingAccount.ts';
+import {entryIntent} from './batchTrading.ts';
 import {isPaperLedger} from './paperLedger.ts';
 import {isPaperSale,isPaperRisk} from './paperExitValidation.ts';
 import type { ObservationRun } from './observation.ts';
@@ -54,27 +56,35 @@ export function isPaperAccount(v: unknown): v is PaperAccountSnapshot {
   if(!isRecord(v) || v.mode!=='paper' || v.policyVersion!==policy.version || typeof v.autoExecution!=='boolean'
     || (v.autoExecution ? v.executionBlockedReason!==null : !['exit_monitoring_unavailable','auto_execution_disabled','monitor_not_running'].includes(String(v.executionBlockedReason))) || (!money(v.initialCashMicros)||v.initialCashMicros===0)
     || !money(v.cashMicros) || !money(v.version)
-    || !Array.isArray(v.fills) || v.fills.length>20 || !v.fills.every(isFill)
+    || !Array.isArray(v.fills) || v.fills.length>10000 || !v.fills.every(isFill)
     || new Set(v.fills.map(f=>f.id)).size!==v.fills.length || v.version<v.fills.length) return false;
   if(v.ledger!==undefined && !isPaperLedger(v.ledger,v.cashMicros,v.initialCashMicros)) return false;
   if(v.sales!==undefined && (!Array.isArray(v.sales) || v.sales.length>20 || !v.sales.every(isPaperSale) || new Set(v.sales.map(s=>s.id)).size!==v.sales.length)) return false;
   if(v.risk!==undefined && !isPaperRisk(v.risk)) return false;
   const realized=v.realizedPnlMicros??0;
   if(typeof realized!=='number' || !Number.isSafeInteger(realized)) return false;
-  if(v.position===null) return v.cashMicros===v.initialCashMicros+realized;
-  if(!isPosition(v.position)) return false;
-  const p=v.position;
-  return v.fills.some(f=>f.id===p.id && f.tokenId===p.tokenId && f.quantityAtoms===p.quantityAtoms
-    && f.executionPricePicoUsd===p.executionPricePicoUsd && f.debitMicros===p.costMicros && f.createdAt===p.openedAt)
-    && v.fills[0].cashAfterMicros===v.cashMicros && v.cashMicros+p.costMicros===v.initialCashMicros+realized;
+  if(v.positions!==undefined && (!Array.isArray(v.positions)||!v.positions.every(isPosition)))return false;
+  if(v.positions===undefined&&v.position!==null&&!isPosition(v.position))return false;
+  const positions=openPositions(v as unknown as PaperAccountSnapshot);
+  if(new Set(positions.map(p=>p.id)).size!==positions.length||new Set(positions.map(p=>p.tokenId)).size!==positions.length)return false;
+  if(v.positions!==undefined&&Object.prototype.propertyIsEnumerable.call(v,'position')&&v.position!==undefined
+    && JSON.stringify(v.position)!==JSON.stringify(positions.length===1?positions[0]:null))return false;
+  if(v.positionRisks!==undefined&&(!isRecord(v.positionRisks)||!Object.entries(v.positionRisks).every(([id,r])=>isPaperRisk(r)&&(!r.assessment||r.assessment.positionId===id))))return false;
+  let cost=0;
+  for(const p of positions){
+   if(!v.fills.some(f=>f.id===p.id&&f.tokenId===p.tokenId&&f.quantityAtoms===p.quantityAtoms&&f.executionPricePicoUsd===p.executionPricePicoUsd&&f.debitMicros===p.costMicros&&f.createdAt===p.openedAt))return false;
+   cost+=p.costMicros;
+  }
+  return Number.isSafeInteger(cost)&&v.cashMicros+cost===v.initialCashMicros+realized;
 }
 export function isPaperEntry(v: unknown,run: ObservationRun): v is PaperEntryResult {
   if(!isRecord(v) || !text(v.reason,2000)) return false;
   if(v.status==='blocked') return text(v.code,100) && v.plan===undefined;
-  if(!['preview','filled'].includes(String(v.status)) || !isPaperBuyPlan(v.plan) || run.decision.status!=='proposed') return false;
+  if(!['preview','filled'].includes(String(v.status)) || !isPaperBuyPlan(v.plan) ) return false;
   const plan = v.plan;
+  const intent=entryIntent(run,plan.tokenId);if(!intent)return false;
   if(v.status==='filled' && (!isFill(v.fill) || v.fill.planId!==plan.id || v.fill.runId!==plan.runId || v.fill.tokenId!==plan.tokenId || v.fill.quantityAtoms!==plan.quantityAtoms || v.fill.executionPricePicoUsd!==plan.executionPricePicoUsd || v.fill.debitMicros!==plan.debitMicros || v.fill.cashAfterMicros!==plan.cashBeforeMicros-plan.debitMicros)) return false;
-  return plan.runId===run.id && plan.proposalId===run.decision.proposal.id && plan.tokenId===run.decision.proposal.tokenId
-    && plan.sizeFactor===run.decision.proposal.sizeFactor && plan.proposalCreatedAt===run.decision.proposal.createdAt
+  return plan.runId===run.id && plan.proposalId===intent.proposal.id && plan.tokenId===intent.proposal.tokenId
+    && plan.sizeFactor===intent.proposal.sizeFactor && plan.proposalCreatedAt===intent.proposal.createdAt
     && run.candidates.some(c=>c.token.id===plan.tokenId && c.token.poolAddress===plan.quote.poolAddress);
 }

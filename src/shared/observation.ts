@@ -1,3 +1,4 @@
+import type {BatchDecision,CandidateTradingResult} from './batchTrading.ts';
 import type { PaperAccountSnapshot, PaperEntryResult } from './paperTrading.ts';
 import type { ModelAssessment } from './modelAssessment.ts';
 import type { ChainJudgment, ObservationDecision } from './aiDecision.ts';
@@ -110,7 +111,8 @@ export interface ObservationRun {
   feed?: 'trending-1h';
   sources?: SourceReport[];
   error: { code: string; message: string } | null;
-  decision: ObservationDecision;
+  decision: ObservationDecision | BatchDecision;
+  candidateResults?: CandidateTradingResult[];
 }
 
 export type RunSummary = Pick<ObservationRun, 'id' | 'startedAt' | 'finishedAt' | 'status'> & { candidateCount: number };

@@ -1,3 +1,4 @@
+import {openPositions,positionRisk} from './tradingAccount.ts';
 import {AccountError} from './account.ts';
 import type {ObservationSnapshot} from './observation.ts';
 import type {PaperAccountSnapshot} from './paperTrading.ts';
@@ -14,9 +15,12 @@ export function parseStrategyAmount(value:unknown):number {
  if(micros<1000000||micros>1000000000000)throw new AccountError('invalid_strategy_amount');return micros;
 }
 export function accountEquity(account:PaperAccountSnapshot,now=Date.now()):number|null {
- if(!account.position)return account.cashMicros;
- const risk=account.risk,a=risk?.assessment;
- if(!a||a.positionId!==account.position.id||!['holding','signal'].includes(risk!.status))return null;
- const age=now-Date.parse(a.quote.fetchedAt);if(age<0||age>PAPER_ENTRY_POLICY.quoteAgeMs)return null;
- return account.cashMicros+a.creditMicros;
+ let equity=account.cashMicros;
+ for(const position of openPositions(account)){
+  const risk=positionRisk(account,position.id),a=risk?.assessment;
+  if(!a||a.positionId!==position.id||!['holding','signal'].includes(risk!.status))return null;
+  const age=now-Date.parse(a.quote.fetchedAt);if(age<0||age>PAPER_ENTRY_POLICY.quoteAgeMs)return null;
+  equity+=a.creditMicros;if(!Number.isSafeInteger(equity))return null;
+ }
+ return equity;
 }

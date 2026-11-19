@@ -1,3 +1,4 @@
+import {isRecord} from './judgmentValidation.ts';
 import { isPaperAccount, isPaperEntry } from './paperTradingValidation.ts';
 import { validAssessmentFor } from './modelAssessment.ts';
 import { hasValidReview, validChainJudgment, validDecision } from './aiDecisionValidation.ts';
@@ -64,7 +65,20 @@ export function isObservationRun(value: unknown): value is ObservationRun {
         return typeof answer === 'number' && Number.isFinite(answer) && answer >= 0 && answer <= 1;
       }) && typeof judgment.passed === 'boolean' && metric(judgment.inputTokens);
   })) return false;
-  if (!validDecision(value.decision, value.candidates as CandidateObservation[])) return false;
+  if(isRecord(value.decision)&&value.decision.status==='batch'){
+    if(typeof value.decision.reason!=='string'||!Array.isArray(value.candidateResults)||value.candidateResults.length!==value.candidates.length||value.paperEntry!==undefined)return false;
+    const seen=new Set<string>();
+    for(const item of value.candidateResults){
+      if(!isRecord(item)||typeof item.tokenId!=='string'||seen.has(item.tokenId)||!value.candidates.some((c:CandidateObservation)=>c.token.id===item.tokenId)
+       ||!['pending','skipped','rejected','failed','proposed','filled'].includes(String(item.status))||typeof item.reason!=='string')return false;
+      seen.add(item.tokenId);
+      if(item.positionId!==undefined&&typeof item.positionId!=='string')return false;
+      if(item.decision!==undefined&&(!validDecision(item.decision,value.candidates as CandidateObservation[])||isRecord(item.decision)&&item.decision.status==='proposed'&&(!isRecord(item.decision.proposal)||item.decision.proposal.tokenId!==item.tokenId)))return false;
+      if(['proposed','filled'].includes(String(item.status))&&(!isRecord(item.decision)||item.decision.status!=='proposed'))return false;
+      if(item.entry!==undefined&&(!isPaperEntry(item.entry,value as unknown as ObservationRun)||isRecord(item.entry)&&item.entry.status!=='blocked'&&item.entry.plan.tokenId!==item.tokenId))return false;
+      if(item.status==='filled'&&(!isRecord(item.entry)||item.entry.status!=='filled'))return false;
+    }
+  }else if (!validDecision(value.decision, value.candidates as CandidateObservation[])) return false;
   if (value.paperEntry !== undefined && !isPaperEntry(value.paperEntry, value as unknown as ObservationRun)) return false;
   if (value.decision.status === 'proposed' && (value.sourceStatus !== 'ready' || value.feed !== 'trending-1h' || !(value.sources as { state: string }[]).every((source) => source.state === 'ready') || member(value.status, ['failed', 'interrupted']))) return false;
   return Array.isArray(value.events) && value.events.length <= 5000 && value.events.every((event: unknown) => record(event)

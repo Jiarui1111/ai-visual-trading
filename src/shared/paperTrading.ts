@@ -25,7 +25,8 @@ export interface PaperAccountSnapshot {
   ledger?: PaperLedgerEntry[];
   sales?: PaperSale[]; realizedPnlMicros?: number; risk?: PaperRiskState;
   initialCashMicros: number; cashMicros: number; version: number;
-  position: PaperPosition | null; fills: PaperFill[];
+  positions?: PaperPosition[]; positionRisks?: Record<string, PaperRiskState>;
+  position?: PaperPosition | null; fills: PaperFill[];
 }
 export type PaperEntryResult = { status: 'preview'; reason: string; plan: PaperBuyPlan }
   | { status: 'filled'; reason: string; plan: PaperBuyPlan; fill: PaperFill }
