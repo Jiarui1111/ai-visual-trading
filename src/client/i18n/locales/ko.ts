@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "포지션 {count}개",
+  "office.batch": "일괄 판단",
+  "office.skipped": "보유 중 · 건너뜀",
+  "office.failed": "실패",
+
   "locale.title": "언어",
   "locale.search": "언어 검색",
   "locale.close": "닫기",

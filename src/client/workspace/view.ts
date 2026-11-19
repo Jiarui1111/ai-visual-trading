@@ -1,3 +1,4 @@
+import {openPositions} from '../../shared/tradingAccount.ts';
 import {formatUnits,canAllocateAsset,type FundingBalance} from '../../shared/funding/types.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import {escapeHtml as e} from '../render/html.ts';
@@ -9,8 +10,9 @@ const date=(time:string)=>new Date(time).toLocaleString(getLocale(),{hour12:fals
 export function metrics(detail:StrategyDetail|null):string{
  if(!detail)return '';
  const a=detail.snapshot.paperAccount;if(!a)return '';
+ const positions=openPositions(a);
  const equity=accountEquity(a),pnl=equity===null?null:equity-a.initialCashMicros;
- return `<div class="workspace-metrics">${[[tr("m9fd5966fa9"),money(a.initialCashMicros),detail.fundedAccount?e(detail.fundedAccount.funding.symbol+' / '+detail.fundedAccount.funding.network.toUpperCase()):tr("m0432802511")],[tr("m55356004e0"),equity===null?'—':money(equity),equity===null?tr("m82dcb18ce4"):tr("m7fca038cfb")],[tr("m66a40ce004"),pnl===null?'—':`${pnl>0?'+':''}${money(pnl)}`,pnl===null?tr("m147dee59b8"):`${(pnl/a.initialCashMicros*100).toFixed(2)}%`],[tr("md946d426cc"),a.position?equity===null?'—':money(equity-a.cashMicros):'0.00',a.position?e(a.position.symbol):tr("m98d9b5f894")]].map(([label,value,sub],i)=>`<article><span>${label}</span><strong class="${i===2?(pnl??0)>=0?'positive':'negative':''}">${value}</strong><small>${sub}</small></article>`).join('')}</div>`;
+ return `<div class="workspace-metrics">${[[tr("m9fd5966fa9"),money(a.initialCashMicros),detail.fundedAccount?e(detail.fundedAccount.funding.symbol+' / '+detail.fundedAccount.funding.network.toUpperCase()):tr("m0432802511")],[tr("m55356004e0"),equity===null?'—':money(equity),equity===null?tr("m82dcb18ce4"):tr("m7fca038cfb")],[tr("m66a40ce004"),pnl===null?'—':`${pnl>0?'+':''}${money(pnl)}`,pnl===null?tr("m147dee59b8"):`${(pnl/a.initialCashMicros*100).toFixed(2)}%`],[tr("md946d426cc"),positions.length?equity===null?'—':money(equity-a.cashMicros):'0.00',positions.length?e(tr('office.positionCount',{count:positions.length})):tr("m98d9b5f894")]].map(([label,value,sub],i)=>`<article><span>${label}</span><strong class="${i===2?(pnl??0)>=0?'positive':'negative':''}">${value}</strong><small>${sub}</small></article>`).join('')}</div>`;
 }
 export function taskActions(task:StrategyTask):string{return `<div class="task-actions"><button class="ws-primary" data-open-task="${(e(task.id))}">${(th("mac84ed3809"))}</button>${(activeStrategy(task)&&task.state!=='stopping'?`<button class="ws-stop" data-stop-task="${(e(task.id))}">${(th("mfbc8aea48b"))}</button>`:'')}</div>`;}
 export function workspaceView(tasks:StrategyTask[],detail:StrategyDetail|null,funding?:{assets:FundingBalance[];selected:string}):string{

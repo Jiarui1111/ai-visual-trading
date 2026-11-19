@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "{count} 筆持倉",
+  "office.batch": "批次決策",
+  "office.skipped": "已持有，跳過",
+  "office.failed": "未完成",
+
   "locale.title": "語言",
   "locale.search": "搜尋語言",
   "locale.close": "關閉",

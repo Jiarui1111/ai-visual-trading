@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "{count} पोज़िशन",
+  "office.batch": "बैच निर्णय",
+  "office.skipped": "पहले से धारित · छोड़ा गया",
+  "office.failed": "विफल",
+
   "locale.title": "भाषा",
   "locale.search": "भाषा खोजें",
   "locale.close": "बंद करें",

@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "Позицій: {count}",
+  "office.batch": "Пакетні рішення",
+  "office.skipped": "Вже у портфелі · пропущено",
+  "office.failed": "Помилка",
+
   "locale.title": "Мова",
   "locale.search": "Пошук мови",
   "locale.close": "Закрити",

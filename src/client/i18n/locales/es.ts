@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "{count} posiciones",
+  "office.batch": "Decisiones por lote",
+  "office.skipped": "Ya en cartera · omitido",
+  "office.failed": "Error",
+
   "locale.title": "Idioma",
   "locale.search": "Buscar idioma",
   "locale.close": "Cerrar",

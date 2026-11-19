@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "{count} สถานะ",
+  "office.batch": "การตัดสินใจเป็นชุด",
+  "office.skipped": "ถืออยู่แล้ว · ข้าม",
+  "office.failed": "ไม่สำเร็จ",
+
   "locale.title": "ภาษา",
   "locale.search": "ค้นหาภาษา",
   "locale.close": "ปิด",

@@ -1,4 +1,9 @@
 export const sourceMessages:Record<string,string>={
+  "office.positionCount": "{count} 笔持仓",
+  "office.batch": "逐币决策",
+  "office.skipped": "已持有，跳过",
+  "office.failed": "未完成",
+
   "locale.title": "语言",
   "locale.search": "搜索语言",
   "locale.close": "关闭",

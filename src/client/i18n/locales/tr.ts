@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "{count} pozisyon",
+  "office.batch": "Toplu kararlar",
+  "office.skipped": "Zaten tutuluyor · atlandı",
+  "office.failed": "Başarısız",
+
   "locale.title": "Dil",
   "locale.search": "Dil Ara",
   "locale.close": "Kapat",

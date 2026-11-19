@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "{count} posisi",
+  "office.batch": "Keputusan kelompok",
+  "office.skipped": "Sudah dimiliki · dilewati",
+  "office.failed": "Gagal",
+
   "locale.title": "Bahasa",
   "locale.search": "Cari Bahasa",
   "locale.close": "Tutup",

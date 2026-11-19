@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "{count} مراكز",
+  "office.batch": "قرارات الدفعة",
+  "office.skipped": "موجود بالفعل · تم التخطي",
+  "office.failed": "فشل",
+
   "locale.title": "اللغة",
   "locale.search": "بحث عن لغة",
   "locale.close": "إغلاق",

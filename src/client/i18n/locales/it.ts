@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "{count} posizioni",
+  "office.batch": "Decisioni in blocco",
+  "office.skipped": "Già detenuto · saltato",
+  "office.failed": "Errore",
+
   "locale.title": "Lingua",
   "locale.search": "Cerca lingua",
   "locale.close": "Chiudi",

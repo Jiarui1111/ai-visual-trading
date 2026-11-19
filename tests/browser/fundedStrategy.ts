@@ -1,3 +1,5 @@
+import {openPositions} from '../../src/shared/tradingAccount.ts';
+import {orderFor} from '../fixtures/multi.ts';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';import {join,resolve} from 'node:path';import {tmpdir} from 'node:os';
 import {createApplicationServer} from '../../src/server/index.ts';
@@ -18,7 +20,7 @@ export async function verifyFundedStrategy(send:Send,evaluate:(script:string)=>P
  const fixture=await paperEntryFixture(),offset=Date.now()-reviewNow;
  const rebase=<T>(v:T):T=>JSON.parse(JSON.stringify(v,(_key,value)=>typeof value==='string'&&/^\d{4}-\d\d-\d\dT/.test(value)?new Date(Date.parse(value)+offset).toISOString():value));
  const run=rebase(fixture.run),quote=rebase(fixture.quote);
- const runtime=createFundedRuntimeFactory(directory,funding,registry,{source:{collect:async()=>({tokens:[],reports:[{source:'GMGN',timeframe:'1h',state:'ready',candidateCount:0,completedAt:new Date().toISOString(),errorCode:null}]})},judge:{configured:false,evaluate:async()=>{throw Error('unused');}},quotes:{collect:async()=>({...quote,fetchedAt:new Date().toISOString()})},intervalMs:60000});
+ const runtime=createFundedRuntimeFactory(directory,funding,registry,{source:{collect:async()=>({tokens:[],reports:[{source:'GMGN',timeframe:'1h',state:'ready',candidateCount:0,completedAt:new Date().toISOString(),errorCode:null}]})},judge:{configured:false,evaluate:async()=>{throw Error('unused');}},quotes:{collect:async token=>({...quote,tokenId:token.id,fetchedAt:new Date().toISOString()})},intervalMs:60000});
  const service=new StrategyService(registry,task=>{try{return runtime(task);}catch(error){console.log('Funded runtime fixture failure',error);throw error;}});
  const server=createApplicationServer(resolve('dist/public'),undefined,account,service,deposits);await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const address=server.address();assert.ok(address&&typeof address!=='string');const origin=`http://127.0.0.1:${address.port}`;account.config.origin=origin;service.run();
  try{
@@ -34,7 +36,10 @@ export async function verifyFundedStrategy(send:Send,evaluate:(script:string)=>P
   await evaluate('document.getElementById("strategyAmount").value="1000";document.getElementById("strategyAmount").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("strategyForm").requestSubmit()');await wait('document.getElementById("taskPortfolio")');
   const task=registry.unfinished()[0];assert.ok(task);assert.equal(funding.balance(owner,'ethereum','USDC'),'0');
   const trades=new FundedTradingStore(funding,registry,owner,task.id);const plan=trades.savePreview(run,{...quote,fetchedAt:new Date().toISOString()},Date.now());trades.fill(plan.id,Date.now());
-  await evaluate('document.getElementById("refreshObservation").click()');await wait('document.querySelector(".position-sell")');
+  const secondFixture=await orderFor('BrowserSecondToken');const secondRun=rebase(secondFixture.run),secondQuote=rebase(secondFixture.quote);
+  const secondPlan=trades.savePreview(secondRun,{...secondQuote,fetchedAt:new Date().toISOString()},Date.now());trades.fill(secondPlan.id,Date.now(),secondRun);
+
+  await evaluate('document.getElementById("refreshObservation").click()');await wait('document.querySelectorAll(".position-card").length===2');
   for(const width of [320,390,1440]){await send('Emulation.setDeviceMetricsOverride',{width,height:width<500?844:1100,deviceScaleFactor:1,mobile:width<500});assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));await shot('funded-position-'+width);}
   for(const locale of ['ar','en','zh-Hant','zh-Hans']){
    await evaluate('document.getElementById("languageOpen").click()');await wait('document.getElementById("languageDialog").open');await evaluate(`document.querySelector('[data-locale="${locale}"]').click()`);await wait(`document.documentElement.lang===${JSON.stringify(locale)}`);
@@ -46,18 +51,18 @@ export async function verifyFundedStrategy(send:Send,evaluate:(script:string)=>P
   await evaluate('document.querySelector("[data-open-task]").click()');await wait('document.querySelector(".position-sell")');
 
   await evaluate('document.querySelector(".position-sell").click()');await wait('document.getElementById("strategySellDialog").open');
-  const previous=trades.snapshot().position!;trades.exits.sell(previous.id,{...quote,pricePicoUsd:'3000000000000',fetchedAt:new Date().toISOString()},Date.now());
+  const previous=openPositions(trades.snapshot()).find(p=>p.tokenId===quote.tokenId)!;trades.exits.sell(previous.id,{...quote,pricePicoUsd:'3000000000000',fetchedAt:new Date().toISOString()},Date.now());
   const replacementRun=structuredClone(run);replacementRun.id='browser-replacement-run';if(replacementRun.decision.status!=='proposed')throw Error('fixture');replacementRun.decision.proposal.id='browser-replacement-proposal';
   const replacementPlan=trades.savePreview(replacementRun,{...quote,fetchedAt:new Date().toISOString()},Date.now()),replacement=trades.fill(replacementPlan.id,Date.now());
-  await evaluate('document.getElementById("refreshObservation").click()');await wait(`document.querySelector('.position-sell')?.dataset.sellPosition===${JSON.stringify(replacement.id)}`);
+  await evaluate('document.getElementById("refreshObservation").click()');await wait(`Boolean(document.querySelector('[data-sell-position="'+${JSON.stringify(replacement.id)}+'"]'))`);
   await evaluate('document.getElementById("confirmStrategySell").click()');await wait('document.querySelector(".ws-error")?.textContent.includes("持仓已变化")');
-  assert.equal(trades.snapshot().position?.id,replacement.id);assert.equal(registry.get(owner,task.id).control,'run');
-  await evaluate('document.querySelector(".position-sell").click();document.getElementById("confirmStrategySell").click()');await wait('document.querySelector(".position-sell")?.disabled');
-  assert.equal(registry.get(owner,task.id).control,'sell');
-  const risk=new PaperRiskMonitor({store:trades,autoExecution:true,quotes:{collect:async()=>({...quote,fetchedAt:new Date().toISOString()})}});await risk.checkOnce();await risk.stop();
+  assert.ok(openPositions(trades.snapshot()).some(p=>p.id===replacement.id));assert.equal(registry.get(owner,task.id).control,'run');
+  await evaluate(`document.querySelector('[data-sell-position="${replacement.id}"]').click();document.getElementById("confirmStrategySell").click()`);await wait(`document.querySelector('[data-sell-position="${replacement.id}"]')?.disabled`);
+  assert.equal(registry.get(owner,task.id).control,'run');assert.deepEqual(registry.pendingSells(owner,task.id),[replacement.id]);
+  const risk=new PaperRiskMonitor({store:trades,autoExecution:true,quotes:{collect:async token=>({...quote,tokenId:token.id,fetchedAt:new Date().toISOString()})}});await risk.checkOnce();await risk.stop();
   await evaluate('document.getElementById("refreshObservation").click()');await wait('document.querySelector(".live-trades-list .sell")');assert.equal(registry.get(owner,task.id).control,'run');
-  const cashBeforeRelease=trades.snapshot().cashMicros;
-  await evaluate('document.querySelector("#taskOfficeActions [data-stop-task]").click();document.getElementById("confirmStrategyStop").click()');await wait('document.getElementById("taskOfficeStatus")?.textContent.includes("已停止")');assert.equal(funding.balance(owner,'ethereum','USDC'),String(cashBeforeRelease));
-  await shot('funded-settlement');console.log('PASS funded browser: address assignment, real wallet allocation, exact internal buy/sell, manual exit, settlement, insufficient balance and mobile layouts.');
+  assert.equal(openPositions(trades.snapshot()).length,1);
+  await evaluate('document.querySelector("#taskOfficeActions [data-stop-task]").click();document.getElementById("confirmStrategyStop").click()');await wait('document.getElementById("taskOfficeStatus")?.textContent.includes("已停止")');assert.equal(funding.balance(owner,'ethereum','USDC'),String(trades.snapshot().cashMicros));
+  await shot('funded-settlement');console.log('PASS funded browser: address assignment, real wallet allocation, exact internal buy/sell, two concurrent contracts, targeted exit without selling the other, full settlement, insufficient balance and mobile layouts.');
  }catch(error){await shot('funded-failure');console.log('Funded browser DOM:',await evaluate('document.getElementById("productApp").innerText'));throw error;}finally{await new Promise<void>(r=>server.close(()=>r()));await service.close();await deposits.stop();funding.close();account.close();rmSync(directory,{recursive:true,force:true});}
 }

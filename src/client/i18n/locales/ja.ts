@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "{count} 件のポジション",
+  "office.batch": "一括判断",
+  "office.skipped": "保有済み・スキップ",
+  "office.failed": "失敗",
+
   "locale.title": "言語",
   "locale.search": "言語を検索",
   "locale.close": "閉じる",

@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "{count} posities",
+  "office.batch": "Batchbeslissingen",
+  "office.skipped": "Al in bezit · overgeslagen",
+  "office.failed": "Mislukt",
+
   "locale.title": "Taal",
   "locale.search": "Taal zoeken",
   "locale.close": "Sluiten",

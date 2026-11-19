@@ -1,3 +1,4 @@
+import {paperEntryMarkup} from './paper.ts';
 import { reviewLimitsFor, selectionLimitsFor } from '../../shared/aiPolicy.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type { ModelAssessment } from '../../shared/modelAssessment.ts';
@@ -14,7 +15,7 @@ export function assessmentMarkup(assessment?: ModelAssessment): string {
     + row(tr("m85d29dad9e"), tr("m36433e6199",{"0":(u.inputTokens),"1":(u.outputTokens),"2":(u.totalTokens)}));
 }
 export function runUsageMarkup(run: ObservationRun): string {
-  const assessments = [...run.candidates.flatMap((c) => [c.judgment?.assessment, c.chainJudgment?.assessment]), run.decision.judgment?.assessment]
+  const assessments = [...run.candidates.flatMap((c) => [c.judgment?.assessment, c.chainJudgment?.assessment]), run.decision.judgment?.assessment,...(run.candidateResults??[]).map(r=>r.decision?.judgment?.assessment)]
     .filter((a): a is ModelAssessment => a !== undefined);
   if (!assessments.length) return '';
   const total = assessments.reduce((sum, a) => sum + a.usage.totalTokens, 0);
@@ -34,8 +35,16 @@ export function aiReviewMarkup(candidate: CandidateObservation): string {
 export function decisionMarkup(run: ObservationRun | null): string {
   if (!run) return '';
   const d = run.decision;
+  if(d.status==='batch'){
+   const items=run.candidateResults??[],labels={pending:tr('funded.pending'),skipped:tr('office.skipped'),rejected:tr('m460e73f829'),failed:tr('office.failed'),proposed:tr('mb46f0efaee'),filled:tr('m1bf2ed8187')};
+   const counts=Object.fromEntries(Object.keys(labels).map(status=>[status,items.filter(r=>r.status===status).length]));
+   return `<h4>${th('office.batch')}</h4><div class="batch-counts">${Object.entries(labels).map(([status,label])=>row(label,counts[status])).join('')}</div>`+items.map(item=>{
+    const token=run.candidates.find(c=>c.token.id===item.tokenId)?.token;
+    return `<section class="batch-candidate" data-batch-token="${escapeHtml(item.tokenId)}"><h4>${escapeHtml(token?.symbol??item.tokenId)} · ${escapeHtml(labels[item.status])}</h4><code>${escapeHtml(item.tokenId)}</code>${row(tr('mf029d9cb4a'),item.reason)}${item.decision?.judgment?row(tr('mc1bdbf51ad',{'0':tr('m003107fe9a'),'1':'>= 0.20'}),item.decision.judgment.answers.worth_trading_at_all):''}${paperEntryMarkup(item.entry)}</section>`;
+   }).join('')+runUsageMarkup(run);
+  }
   const filled=run.paperEntry?.status==='filled', preview=run.paperEntry?.status==='preview';
-  let html = `<h4>${(th("m44f696d247"))}</h4>` + row(tr("mbb7ef73495"), { batch: '批量决策', blocked: tr("m3033b5e0d7"), no_trade: tr("mb549505787"), proposed: filled?tr("m1bf2ed8187"):tr("mb46f0efaee") }[d.status]) + row(filled?tr("maf198d8c35"):tr("mf029d9cb4a"), d.reason) + runUsageMarkup(run);
+  let html = `<h4>${(th("m44f696d247"))}</h4>` + row(tr("mbb7ef73495"), { batch: tr('office.batch'), blocked: tr("m3033b5e0d7"), no_trade: tr("mb549505787"), proposed: filled?tr("m1bf2ed8187"):tr("mb46f0efaee") }[d.status]) + row(filled?tr("maf198d8c35"):tr("mf029d9cb4a"), d.reason) + runUsageMarkup(run);
   if (d.judgment) {
     const j = d.judgment;
     const limits = selectionLimitsFor(j.input);

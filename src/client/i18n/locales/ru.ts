@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "Позиций: {count}",
+  "office.batch": "Пакетные решения",
+  "office.skipped": "Уже в портфеле · пропущено",
+  "office.failed": "Ошибка",
+
   "locale.title": "Язык",
   "locale.search": "Поиск языка",
   "locale.close": "Закрыть",

@@ -1,4 +1,9 @@
 export default {
+  "office.positionCount": "{count} vị thế",
+  "office.batch": "Quyết định theo lô",
+  "office.skipped": "Đã nắm giữ · bỏ qua",
+  "office.failed": "Thất bại",
+
   "locale.title": "Ngôn ngữ",
   "locale.search": "Tìm ngôn ngữ",
   "locale.close": "Đóng",

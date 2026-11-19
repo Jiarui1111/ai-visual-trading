@@ -1,3 +1,5 @@
+import {openPositions,positionRisk} from '../../shared/tradingAccount.ts';
+import {accountEquity} from '../../shared/strategy.ts';
 import {paperLedgerMarkup} from './ledger.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type {ObservationEvent} from '../../shared/observation.ts';
@@ -14,12 +16,13 @@ const quantity = (atoms: string): string => {
 
 export function paperAccountMarkup(account: PaperAccountSnapshot, historical: boolean, now=Date.now()): string {
   if (historical) return `<div class="empty-copy">${(th("m427050b7a2"))}</div>`;
-  const risk=account.risk,assessment=risk?.assessment;
-  const fresh=Boolean(account.position && assessment?.positionId===account.position.id && ['holding','signal'].includes(risk!.status) && now>=Date.parse(assessment!.quote.fetchedAt) && now-Date.parse(assessment!.quote.fetchedAt)<=PAPER_ENTRY_POLICY.quoteAgeMs);
+  const positions=openPositions(account),position=positions[0];
+  const risk=position?positionRisk(account,position.id):account.risk,assessment=risk?.assessment;
+  const fresh=Boolean(positions.length===1 && position && assessment?.positionId===position.id && ['holding','signal'].includes(risk!.status) && now>=Date.parse(assessment!.quote.fetchedAt) && now-Date.parse(assessment!.quote.fetchedAt)<=PAPER_ENTRY_POLICY.quoteAgeMs);
   return rows([
     [tr("m6adb5c2f3f"), tr("m86a09b85cb")], [tr("m9fd5966fa9"), dollars(account.initialCashMicros)],
-    [tr("m9cb8bddb5f"), dollars(account.cashMicros)], [tr("m05b16c3949"), dollars(account.position?.costMicros ?? 0)],
-    [tr("md32ee9b3a9"), account.position ? `${account.position.symbol} · ${quantity(account.position.quantityAtoms)}` : tr("m0dc4c2cf36")],
+    [tr("m9cb8bddb5f"), dollars(account.cashMicros)], [tr("m05b16c3949"), dollars(positions.reduce((sum,p)=>sum+p.costMicros,0))],
+    [tr("md32ee9b3a9"), position ? positions.map(p=>`${p.symbol} · ${quantity(p.quantityAtoms)}`).join(' / ') : tr("m0dc4c2cf36")],
     [tr("mff798a8e2f"), tr("mc15e38ce68",{"0":(account.fills.length),"1":(account.sales?.length??0)})],
     [tr("m4f026ec5f4"), account.autoExecution?tr("mce95290315"):tr("mdb6149e9c4")],
     [tr("m01f70759cc"), dollars(account.realizedPnlMicros??0)],
@@ -30,8 +33,8 @@ export function paperAccountMarkup(account: PaperAccountSnapshot, historical: bo
       [tr("mbae8a64f8a"),dollars(assessment!.creditMicros)], [tr("m1b2591b984"),dollars(assessment!.pnlMicros)],
       [tr("m0819648129"),assessment!.quote.fetchedAt],
     ] as [string,string][] : [
-      [tr("m8a626f58ac"),account.position?tr("m548e17821c"):tr("mc7464e60a8")],
-      ...(account.position && assessment?.positionId===account.position.id ? [
+      [tr("m8a626f58ac"),position?tr("m548e17821c"):tr("mc7464e60a8")],
+      ...(position && assessment?.positionId===position.id ? [
         [tr("m725efce2b7"),assessment.quote.fetchedAt],
         [tr("m45f9e17f60"),`$${(Number(assessment.quote.pricePicoUsd)/1e12).toLocaleString(getLocale(),{maximumSignificantDigits:12})}`],
         [tr("md574733f5e"),dollars(assessment.creditMicros)],
