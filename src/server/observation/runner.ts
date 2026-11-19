@@ -32,10 +32,15 @@ export class ObservationRunner {
   private stopped = false;
   private started = false;
   private nextRunAt: string | null = null;
+  private reviewHistory: Map<string, number>;
+  private reviewOrder: number;
 
   constructor(options: { riskMonitor?:PaperRiskMonitor; paperEntry?: PaperEntryWorkflow; logger?: Logger; store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; chainJudge?: ChainJudge; picker?: CandidatePicker; now?: () => number; intervalMs?: number }) {
     this.logger = options.logger ?? defaultLogger;
     this.store = options.store;
+    this.reviewHistory = this.store.evidenceReviewHistory();
+    this.reviewOrder = 0;
+    for (const order of this.reviewHistory.values()) this.reviewOrder = Math.max(this.reviewOrder, order);
     this.paperEntry = options.paperEntry;
     this.riskMonitor=options.riskMonitor;
     this.source = options.source;
@@ -123,9 +128,15 @@ export class ObservationRunner {
         for (const candidate of shortlist) {
           candidate.status = 'incomplete'; candidate.reason = '本轮未深入审查；每轮最多取证 3 个候选';
         }
-        for (const candidate of shortlist.slice(0, 3)) {
+        const selected = [...shortlist].sort((a, b) =>
+          (this.reviewHistory.get(a.token.id) ?? -1) - (this.reviewHistory.get(b.token.id) ?? -1)).slice(0, 3);
+        const reviewOrder = ++this.reviewOrder;
+        event('VET', 'running', '已安排本轮候选审查',
+          `${shortlist.length} 个候选可取证，本轮选择 ${selected.length} 个；优先从未审查及最久未审查的合约：${selected.map(c => c.token.symbol).join('、')}`);
+        for (const candidate of selected) {
           event('VET', 'running', `正在补充 ${candidate.token.symbol} 的 GMGN 证据`, '顺序读取详情、安全与池信息；缺失不等于通过。', candidate.token.id);
           candidate.evidence = await this.evidence.collect(candidate.token, controller.signal);
+          this.reviewHistory.set(candidate.token.id, reviewOrder);
           const updated = evaluateCandidate(applyEvidence(candidate.token, candidate.evidence), this.now());
           Object.assign(candidate, updated);
           const safety = reviewEvidence(candidate.evidence);

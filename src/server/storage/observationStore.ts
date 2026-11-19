@@ -61,6 +61,16 @@ export class ObservationStore {
     return row ? JSON.parse(String(row.payload)) as ObservationRun : null;
   }
 
+  evidenceReviewHistory(): Map<string, number> {
+    // Restore only contract identities and review order, not full historical snapshots.
+    const rows = this.db.prepare(`SELECT json_extract(c.value, '$.token.id') AS token_id,
+        MAX(r.rowid) AS reviewed_order
+      FROM observation_runs r, json_each(r.payload, '$.candidates') c
+      WHERE json_type(c.value, '$.evidence') = 'object'
+      GROUP BY json_extract(c.value, '$.token.id')`).all();
+    return new Map(rows.map(row => [String(row.token_id), Number(row.reviewed_order)]));
+  }
+
   latest(): ObservationRun | null {
     const row = this.db.prepare('SELECT payload FROM observation_runs ORDER BY started_at DESC,rowid DESC LIMIT 1').get();
     return row ? JSON.parse(String(row.payload)) as ObservationRun : null;
