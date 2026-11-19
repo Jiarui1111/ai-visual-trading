@@ -32,7 +32,7 @@ export function hasValidReview(candidate: CandidateObservation): boolean {
 }
 export function validPickJudgment(v: unknown, candidates: CandidateObservation[]): v is PickJudgment {
   if (!isRecord(v) || !modelId(v.model) || v.questionVersion !== 'pick-v1' || !validAssessmentFor(v.model, v.assessment, v.inputTokens) || v.policyVersion !== policyForAssessment(v.assessment as import('./modelAssessment.ts').ModelAssessment | undefined) || !usage(v.inputTokens)
-    || !Array.isArray(v.candidateIds) || !v.candidateIds.length || v.candidateIds.length > 3 || new Set(v.candidateIds).size !== v.candidateIds.length
+    || !Array.isArray(v.candidateIds) || !v.candidateIds.length || v.candidateIds.length > AI_LIMITS.candidateLimit || new Set(v.candidateIds).size !== v.candidateIds.length
     || !v.candidateIds.every((id) => typeof id === 'string' && candidates.some((c) => c.token.id === id && hasValidReview(c) && c.chainJudgment?.policyVersion === v.policyVersion))
     || !isRecord(v.input) || !Array.isArray(v.input.candidates) || v.input.candidates.length !== v.candidateIds.length || !isRecord(v.answers)) return false;
   const options = v.candidateIds.map((_id, i) => `c${i}`);

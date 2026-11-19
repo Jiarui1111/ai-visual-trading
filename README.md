@@ -36,7 +36,7 @@ npm run dev
 
 百炼配置 `AI_PROVIDER=bailian`、`DASHSCOPE_API_KEY`、`DASHSCOPE_MODEL=qwen3.5-flash`；Jev 配置 `AI_PROVIDER=jev`、`TYPESAFE_API_KEY`。不自动切换模型供应商。实际凭证和本地数据不上传 Git。
 
-用户点击开始即授权划拨所选本金并运行内部记账买卖。旧 `PAPER_AUTO_EXECUTION` 标记不控制新版用户策略。扫描间隔仍由 `SCAN_INTERVAL_SECONDS` 设置；关闭网页或退出登录不停止任务。
+用户点击开始即授权划拨所选本金并运行内部记账买卖。旧 `PAPER_AUTO_EXECUTION` 标记不控制新版用户策略。扫描默认在每轮结束后等待 10 分钟（`SCAN_INTERVAL_SECONDS=600`），继续读取 Solana 1h 热门榜的前 20 个合约；全部候选顺序深入取证，通过硬性检查的全部进入 AI 审查与 CHIEF 比较，遇限流或来源故障时中断保护；关闭网页或退出登录不停止任务。
 
 详细参数、数据文件与运行规则见[用户策略工作台运行说明](docs/用户策略工作台运行说明.md)，Google 与邮箱配置见[账户面板运行说明](docs/账户面板运行说明.md)。
 

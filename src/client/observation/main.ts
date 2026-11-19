@@ -5,7 +5,7 @@ import { roles } from '../../shared/roles.ts';
 import { element } from '../render/html.ts';
 import { displayTime, renderObservation } from './render.ts';
 
-let snapshot: ObservationSnapshot = { mode: 'observation', chain: 'solana', intervalSeconds: 900, nextRunAt: null,
+let snapshot: ObservationSnapshot = { mode: 'observation', chain: 'solana', intervalSeconds: 600, nextRunAt: null,
   running: false, judgeConfigured: false, latestRun: null, runs: [] };
 let displayedRun: ObservationRun | null = null;
 const selection: { role: RoleId | null; candidate: string | null; runId: string } = { role: null, candidate: null, runId: '' };

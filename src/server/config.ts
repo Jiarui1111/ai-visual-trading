@@ -7,7 +7,7 @@ export function readRuntimeConfig(environment: NodeJS.ProcessEnv, projectDirecto
   if(!['true','false'].includes(paperAutoExecution))throw new Error('PAPER_AUTO_EXECUTION must be true or false');
   const port = Number(environment.PORT ?? 8000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535');
-  const seconds = Number(environment.SCAN_INTERVAL_SECONDS ?? 900);
+  const seconds = Number(environment.SCAN_INTERVAL_SECONDS ?? 600);
   if (!Number.isInteger(seconds) || seconds < 60 || seconds > 86400) throw new Error('SCAN_INTERVAL_SECONDS must be between 60 and 86400');
   const aiProvider = environment.AI_PROVIDER?.trim() || (environment.DASHSCOPE_API_KEY?.trim() ? 'bailian' : 'jev');
   if (aiProvider !== 'bailian' && aiProvider !== 'jev') throw new Error('AI_PROVIDER must be bailian or jev');

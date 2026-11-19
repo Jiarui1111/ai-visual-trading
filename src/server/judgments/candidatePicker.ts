@@ -18,7 +18,7 @@ export class ReviewedCandidatePicker implements CandidatePicker {
   constructor(key: string, options: JudgeOptions = {}) { this.client = options.client ?? new JevClient(key, options); this.configured = this.client.configured; this.now = options.now ?? Date.now; }
   async pick(candidates: CandidateObservation[], signal: AbortSignal): Promise<PickJudgment> {
     if (!this.configured) throw new UpstreamError('judge_not_configured');
-    if (!candidates.length || candidates.length > 3 || new Set(candidates.map((c) => c.token.id)).size !== candidates.length
+    if (!candidates.length || candidates.length > AI_LIMITS.candidateLimit || new Set(candidates.map((c) => c.token.id)).size !== candidates.length
       || candidates.some((c) => c.status !== 'review_passed' || !eligibleForAi(c, this.now()) || !c.judgment?.passed || !c.chainJudgment?.passed)) throw new UpstreamError('evidence_incomplete');
     const options = candidates.map((_c, i) => `c${i}`);
     const input = { candidates: candidates.map((candidate, i) => ({ option_id: options[i], token_id: candidate.token.id,

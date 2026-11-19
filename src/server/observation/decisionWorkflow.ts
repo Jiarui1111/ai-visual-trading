@@ -30,7 +30,7 @@ export async function decideObservation(run: ObservationRun, options: Options): 
   if (!run.sources?.every((source) => source.state === 'ready')) return blocked('部分热门榜不可用；本轮来源不完整，暂停 AI 选币');
   if (!run.candidates.length) return noTrade('GMGN 热门榜未返回可观察的候选');
   if (run.candidates.every((candidate) => candidate.status === 'rejected')) return noTrade('已获取的热门候选均未通过当前观察检查');
-  const eligible = run.candidates.filter((candidate) => candidate.status === 'awaiting_review').slice(0, 3);
+  const eligible = run.candidates.filter((candidate) => candidate.status === 'awaiting_review');
   if (!eligible.length) return blocked('本轮没有具备完整初筛资料的候选，等待后续扫描');
   event('SOCIAL', 'blocked', '社交内容未核验', '仅有项目链接，未读取帖子与账号历史；拟交易意向保留资料缺口并降低仓位系数。');
   if (!judge.configured || !chainJudge?.configured || !picker?.configured) {
@@ -64,7 +64,7 @@ export async function decideObservation(run: ObservationRun, options: Options): 
     const survivors = eligible.filter((candidate) => candidate.status === 'review_passed');
     if (!survivors.length) return eligible.some((candidate) => candidate.status === 'incomplete')
       ? blocked('已深入审查的候选存在必要证据缺口；本轮未形成可供选择的候选')
-      : noTrade('本轮已深入审查的候选均未通过 AI 阈值；其余候选未深入审查');
+      : noTrade('本轮具备完整资料的候选均未通过 AI 阈值');
     checkAbort(signal);
     event('CHIEF', 'running', '正在比较已审查候选', `${survivors.length} 个候选；同时判断相对选择与是否值得交易。`);
     const judgment = await picker.pick(survivors, signal);

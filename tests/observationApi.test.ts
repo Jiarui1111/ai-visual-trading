@@ -52,7 +52,7 @@ test('observation API serves saved runs, rejects writes and validates run identi
 test('runtime config requires bounded scan intervals and valid ports', () => {
   const config = readRuntimeConfig({}, '/project');
   assert.equal(config.port, 8000);
-  assert.equal(config.intervalMs, 900000);
+  assert.equal(config.intervalMs, 600000);
   assert.equal(config.databasePath, '/project/data/office.sqlite');
   assert.throws(() => readRuntimeConfig({ SCAN_INTERVAL_SECONDS: '1' }, '/project'), /SCAN_INTERVAL_SECONDS/);
   assert.throws(() => readRuntimeConfig({ PORT: 'not-a-port' }, '/project'), /PORT/);

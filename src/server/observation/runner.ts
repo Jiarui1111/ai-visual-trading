@@ -12,7 +12,7 @@ import { UpstreamError } from '../sources/http.ts';
 import type { ObservationStore } from '../storage/observationStore.ts';
 import { evidenceStopsBatch, type TokenEvidenceSource } from '../sources/gmgn/evidence.ts';
 import { applyEvidence, reviewEvidence } from './evidenceReview.ts';
-import { evaluateBasicCandidate, evaluateCandidate, RULE_VERSION } from './rules.ts';
+import { evaluateCandidate, RULE_VERSION } from './rules.ts';
 
 export class ObservationRunner {
   private store: ObservationStore;
@@ -32,15 +32,10 @@ export class ObservationRunner {
   private stopped = false;
   private started = false;
   private nextRunAt: string | null = null;
-  private reviewHistory: Map<string, number>;
-  private reviewOrder: number;
 
   constructor(options: { riskMonitor?:PaperRiskMonitor; paperEntry?: PaperEntryWorkflow; logger?: Logger; store: ObservationStore; source: MarketSource; evidence?: TokenEvidenceSource; judge: MarketJudge; chainJudge?: ChainJudge; picker?: CandidatePicker; now?: () => number; intervalMs?: number }) {
     this.logger = options.logger ?? defaultLogger;
     this.store = options.store;
-    this.reviewHistory = this.store.evidenceReviewHistory();
-    this.reviewOrder = 0;
-    for (const order of this.reviewHistory.values()) this.reviewOrder = Math.max(this.reviewOrder, order);
     this.paperEntry = options.paperEntry;
     this.riskMonitor=options.riskMonitor;
     this.source = options.source;
@@ -48,7 +43,7 @@ export class ObservationRunner {
     this.judge = options.judge;
     this.chainJudge = options.chainJudge; this.picker = options.picker;
     this.now = options.now ?? Date.now;
-    this.intervalMs = options.intervalMs ?? 900000;
+    this.intervalMs = options.intervalMs ?? 600000;
   }
 
   snapshot(): ObservationSnapshot {
@@ -123,20 +118,15 @@ export class ObservationRunner {
           `${candidate.token.symbol} · ${candidate.reason}`, `${candidate.token.id} · 规则 ${RULE_VERSION}`, candidate.token.id);
       }
       if (this.evidence) {
-        const shortlist = run.candidates.filter((candidate) => candidate.token.source === 'GMGN'
-          && !evaluateBasicCandidate(candidate.token).some((check) => check.status === 'rejected'));
-        for (const candidate of shortlist) {
-          candidate.status = 'incomplete'; candidate.reason = '本轮未深入审查；每轮最多取证 3 个候选';
+        const selected = run.candidates.filter(candidate => candidate.token.source === 'GMGN');
+        for (const candidate of selected) {
+          candidate.status = 'incomplete'; candidate.reason = '等待本轮完整取证，尚未完成审查';
         }
-        const selected = [...shortlist].sort((a, b) =>
-          (this.reviewHistory.get(a.token.id) ?? -1) - (this.reviewHistory.get(b.token.id) ?? -1)).slice(0, 3);
-        const reviewOrder = ++this.reviewOrder;
         event('VET', 'running', '已安排本轮候选审查',
-          `${shortlist.length} 个候选可取证，本轮选择 ${selected.length} 个；优先从未审查及最久未审查的合约：${selected.map(c => c.token.symbol).join('、')}`);
+          `本轮 ${selected.length} 个 GMGN 候选全部顺序取证；遇到限流或来源故障时暂停，未完成的候选不会放行。`);
         for (const candidate of selected) {
           event('VET', 'running', `正在补充 ${candidate.token.symbol} 的 GMGN 证据`, '顺序读取详情、安全与池信息；缺失不等于通过。', candidate.token.id);
           candidate.evidence = await this.evidence.collect(candidate.token, controller.signal);
-          this.reviewHistory.set(candidate.token.id, reviewOrder);
           const updated = evaluateCandidate(applyEvidence(candidate.token, candidate.evidence), this.now());
           Object.assign(candidate, updated);
           const safety = reviewEvidence(candidate.evidence);

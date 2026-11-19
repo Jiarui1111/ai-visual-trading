@@ -87,3 +87,38 @@ test('CHIEF rejects invented options, malformed distributions and non-winning ch
   const missing = new JevCandidatePicker('');
   await assert.rejects(missing.pick([a], signal()), /judge_not_configured/);
 });
+
+test('all twenty reviewed candidates reach CHIEF and its result remains valid for the client', async () => {
+  const { decideObservation } = await import('../src/server/observation/decisionWorkflow.ts');
+  const { proposedRun } = await import('./fixtures/ai.ts');
+  const { validPickJudgment } = await import('../src/shared/aiDecisionValidation.ts');
+  const run: import('../src/shared/observation.ts').ObservationRun = await proposedRun();
+  const base = run.candidates[0];
+  run.candidates = Array.from({ length: 20 }, (_, i) => {
+    const c = structuredClone(base);
+    c.token.id = `solana:Review${i}`; c.token.address = `Review${i}`;
+    c.evidence!.tokenId = c.token.id;
+    c.judgment!.input.token_id = c.token.id;
+    c.chainJudgment!.input.token_id = c.token.id;
+    c.status = 'awaiting_review';
+    return c;
+  });
+  let marketCalls = 0, riskCalls = 0;
+  const picker = new JevCandidatePicker('fixture', { now: () => reviewNow, fetcher: async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.state.candidates.length, 20);
+    return modelResponse({best_candidate: {type: 'choice', choice: 'c19', confidence: 0.9,
+      probabilities: Object.fromEntries(Array.from({length:20}, (_,i)=>[`c${i}`,i===19?1:0]))},
+      worth_trading_at_all: {type:'noul',noul:0.8}});
+  }});
+  const decision = await decideObservation(run, {
+    judge: { configured:true, evaluate:async token=>{marketCalls++;return {...base.judgment!,input:{...base.judgment!.input,token_id:token.id}};} },
+    chainJudge: {configured:true,evaluate:async c=>{riskCalls++;return {...base.chainJudgment!,input:{...base.chainJudgment!.input,token_id:c.token.id}};}},
+    picker, signal:signal(), now:()=>reviewNow, event:()=>{}, logger:{log:()=>{}}
+  });
+  assert.equal(marketCalls,20); assert.equal(riskCalls,20);
+  assert.equal(decision.status,'proposed');
+  assert.ok('judgment' in decision && validPickJudgment(decision.judgment,run.candidates));
+  assert.equal(decision.judgment?.selectedTokenId,'solana:Review19');
+  await assert.rejects(picker.pick([...run.candidates, run.candidates[0]], signal()), /evidence_incomplete/);
+});

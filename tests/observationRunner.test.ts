@@ -112,22 +112,23 @@ test('all failed rankings do not create an empty-market no-trade result', async 
   } finally { await runner.stop(); store.close(); }
 });
 
-test('GMGN candidates missing detailed fields enter evidence collection and only the first three are reviewed', async () => {
+test('GMGN candidates missing detailed fields enter evidence collection and all ranked contracts are reviewed', async () => {
   const { gmgnToken, evidenceSource } = await import('./fixtures/gmgn.ts');
   const store = new ObservationStore(':memory:'); const calls: string[] = [];
   const evidence = evidenceSource({}, calls);
-  const tokens = [0, 1, 2, 3].map((index) => ({ ...gmgnToken, id: `solana:Token${index}`, address: `Token${index}` }));
+  const tokens = Array.from({ length: 20 }, (_, index) => index).map((index) => ({ ...gmgnToken, id: `solana:Token${index}`, address: `Token${index}` }));
+  tokens[19].liquidityUsd = 1; // Even an initial rejection must receive fresh evidence.
   const collected: string[] = [];
   const runner = new ObservationRunner({ store, source: { collect: async () => ({ ...readyBatch(tokens), reports: readyBatch(tokens).reports.filter((r) => r.source === 'GMGN') }) },
     evidence: { collect: async (token, signal) => { collected.push(token.id); const value = await evidence.collect(gmgnToken, signal); return { ...value, tokenId: token.id }; } },
     judge: new JevMarketJudge(''), now: () => Date.parse(observedToken.fetchedAt) });
   try {
     await runner.runOnce(); const run = store.latest()!;
-    assert.deepEqual(collected, tokens.slice(0, 3).map((token) => token.id));
+    assert.deepEqual(collected, tokens.map((token) => token.id));
     assert.equal(run.candidates[0].evidence?.info.state, 'ready');
     assert.equal(run.candidates[0].token.volume24hUsd, 50000);
-    assert.equal(run.candidates[3].evidence, undefined);
-    assert.match(run.candidates[3].reason, /未深入审查/);
+    assert.equal(run.candidates[19].evidence?.info.state, 'ready');
+    assert.equal(run.candidates[19].status, 'rejected');
     assert.equal(run.decision.status, 'blocked');
   } finally { await runner.stop(); store.close(); }
 });
@@ -145,35 +146,4 @@ test('a token evidence rate limit stops the rest of the candidate batch', async 
     assert.equal(run.candidates[1].evidence, undefined);
     assert.equal(run.decision.status, 'blocked');
   } finally { await runner.stop(); store.close(); }
-});
-
-test('evidence reviews rotate by contract across rounds and survive runner restart', async () => {
-  const { gmgnToken, evidenceSource } = await import('./fixtures/gmgn.ts');
-  const { mkdtempSync, rmSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
-  const { join } = await import('node:path');
-  const directory = mkdtempSync(join(tmpdir(), 'candidate-rotation-'));
-  const path = join(directory, 'office.sqlite');
-  let store = new ObservationStore(path);
-  const tokens = Array.from({ length: 7 }, (_, i) => ({ ...gmgnToken, id: `solana:Rotation${i}`, address: `Rotation${i}`, symbol: 'SAME' }));
-  const collected: string[] = [];
-  let now = Date.parse(observedToken.fetchedAt);
-  const makeRunner = () => new ObservationRunner({ store,
-    source: { collect: async () => readyBatch(tokens) },
-    evidence: { collect: async (token, signal) => {
-      collected.push(token.id);
-      return { ...await evidenceSource().collect(gmgnToken, signal), tokenId: token.id };
-    } }, judge: new JevMarketJudge(''), now: () => now });
-  let runner = makeRunner();
-  try {
-    await runner.runOnce(); now += 60000;
-    await runner.runOnce();
-    assert.deepEqual(collected, tokens.slice(0, 6).map(t => t.id));
-    await runner.stop(); store.close();
-    store = new ObservationStore(path);
-    runner = makeRunner(); now += 60000;
-    await runner.runOnce();
-    assert.deepEqual(collected.slice(6), [tokens[6].id, tokens[0].id, tokens[1].id]);
-    assert.equal(store.latest()!.candidates.length, 7);
-  } finally { await runner.stop(); store.close(); rmSync(directory, { recursive: true, force: true }); }
 });
