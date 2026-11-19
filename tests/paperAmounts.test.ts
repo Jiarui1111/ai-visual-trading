@@ -46,3 +46,21 @@ test('execution requires liquidity strictly above 5000 and accepts the reduced t
  assert.equal(isPaperBuyPlan(plan),true);
  assert.equal(isPaperBuyPlan({...plan,quote:{...plan.quote,liquidityMicros:5000000000}}),false);
 });
+
+test('canonical GMGN pool identity remains consistent through evidence, quote and buy plan',async()=>{
+ const {GmgnClient}=await import('../src/server/sources/gmgn/client.ts');
+ const {GmgnQuoteSource}=await import('../src/server/sources/gmgn/quote.ts');
+ const {run}=await entryFixture();
+ const c=run.candidates[0];
+ assert.equal(c.evidence!.pool.raw!.address,c.token.address);
+ assert.equal(c.evidence!.pool.raw!.pool_address,'PoolA');
+ assert.equal(c.token.poolAddress,'PoolA');
+ const source=new GmgnQuoteSource(new GmgnClient('fixture',{sleep:async()=>{},fetcher:async()=>Response.json({code:0,data:{
+   address:c.token.address,chain:'sol',biggest_pool_address:'PoolA',price:{price:'2'},liquidity:'20000'
+ }})}),()=>reviewNow);
+ const q=await source.collect(c.token,new AbortController().signal);
+ const plan=buildBuyPlan(run,q,account,reviewNow);
+ assert.equal(isPaperBuyPlan(plan),true);
+ assert.equal(plan.quote.poolAddress,'PoolA');
+ assert.throws(()=>buildBuyPlan(run,{...q,poolAddress:'OtherPool'},account,reviewNow),/paper_pool_mismatch/);
+});

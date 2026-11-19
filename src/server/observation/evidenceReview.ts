@@ -11,7 +11,7 @@ export function applyEvidence(token: ObservedToken, evidence: GmgnEvidence): Obs
 export function reviewEvidence(evidence: GmgnEvidence): CandidateObservation['status'] {
   const { mintRenounced, freezeRenounced } = evidence.normalized;
   if (mintRenounced === false || freezeRenounced === false) return 'rejected';
-  if ([evidence.info, evidence.security, evidence.pool].some((part) => part.state !== 'ready')
+  if (evidence.normalized.poolAddress === null || [evidence.info, evidence.security, evidence.pool].some((part) => part.state !== 'ready')
     || mintRenounced === null || freezeRenounced === null) return 'incomplete';
   return 'awaiting_review';
 }

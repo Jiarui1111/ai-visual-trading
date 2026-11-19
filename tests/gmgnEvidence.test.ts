@@ -54,3 +54,25 @@ test('authentication and rate limiting retain prior evidence and stop remaining 
     assert.equal(JSON.stringify(evidence).includes('private-detail'), false);
   }
 });
+
+test('pool_info uses pool_address when address identifies the token', async () => {
+  const e=await evidenceSource({'/v1/token/pool_info':{
+    base_address:'TokenA',address:'TokenA',pool_address:'PoolA',creation_timestamp:1
+  }}).collect(gmgnToken,new AbortController().signal);
+  assert.equal(e.normalized.poolAddress,'PoolA');
+  assert.equal(applyEvidence(gmgnToken,e).poolAddress,'PoolA');
+});
+
+test('missing or invalid explicit pool identities cannot fall back to the token address', async () => {
+  for(const row of [
+    {base_address:'TokenA',address:'TokenA'},
+    {base_address:'TokenA',address:'PoolA',pool_address:''},
+    {base_address:'TokenA',address:'PoolA',pool_address:'TokenA'},
+  ]){
+    const e=await evidenceSource({'/v1/token/pool_info':row}).collect(gmgnToken,new AbortController().signal);
+    assert.equal(e.normalized.poolAddress,null);
+    assert.equal(reviewEvidence(e),'incomplete');
+  }
+  const legacy=await evidenceSource({'/v1/token/pool_info':{base_address:'TokenA',address:'PoolA'}}).collect(gmgnToken,new AbortController().signal);
+  assert.equal(legacy.normalized.poolAddress,'PoolA');
+});

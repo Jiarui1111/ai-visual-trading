@@ -49,9 +49,12 @@ export class GmgnEvidenceSource implements TokenEvidenceSource {
       }
     }
     const price = object(evidence.info.raw?.price), security = evidence.security.raw ?? {}, pool = evidence.pool.raw ?? {};
+    // Current responses use address for the token and pool_address for the pool.
+    // Accept the legacy distinct-address shape only when no explicit pool field exists.
+    const poolAddress = address(pool.pool_address !== undefined ? pool.pool_address : pool.address);
     const projectX = object(evidence.info.raw?.link).twitter_username;
     evidence.normalized = { volume24hUsd: number(price.volume_24h), trades24h: number(price.swaps_24h),
-      poolAddress: address(pool.address), poolCreatedAt: timestamp(pool.creation_timestamp),
+      poolAddress: poolAddress === token.address ? null : poolAddress, poolCreatedAt: timestamp(pool.creation_timestamp),
       mintRenounced: boolean(security.renounced_mint), freezeRenounced: boolean(security.renounced_freeze_account),
       top10HolderRate: ratio(security.top_10_holder_rate), devHolderRate: developerHoldingRate(evidence),
       projectX: typeof projectX === 'string' && projectX.trim() ? projectX.slice(0, 1000) : null };
