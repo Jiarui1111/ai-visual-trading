@@ -68,8 +68,10 @@ export function isPaperAccount(v: unknown): v is PaperAccountSnapshot {
   const positions=openPositions(v as unknown as PaperAccountSnapshot);
   if(new Set(positions.map(p=>p.id)).size!==positions.length||new Set(positions.map(p=>p.tokenId)).size!==positions.length)return false;
   if(v.positions!==undefined&&Object.prototype.propertyIsEnumerable.call(v,'position')&&v.position!==undefined
-    && JSON.stringify(v.position)!==JSON.stringify(positions.length===1?positions[0]:null))return false;
+    && (positions.length>1||JSON.stringify(v.position)!==JSON.stringify(positions.length===1?positions[0]:null)))return false;
   if(v.positionRisks!==undefined&&(!isRecord(v.positionRisks)||!Object.entries(v.positionRisks).every(([id,r])=>isPaperRisk(r)&&(!r.assessment||r.assessment.positionId===id))))return false;
+  if(isRecord(v.positionRisks))for(const p of positions){const r=v.positionRisks[p.id];if(isRecord(r)&&isRecord(r.assessment)
+    &&(r.assessment.tokenId!==p.tokenId||r.assessment.costMicros!==p.costMicros||r.assessment.quantityAtoms!==p.quantityAtoms))return false;}
   let cost=0;
   for(const p of positions){
    if(!v.fills.some(f=>f.id===p.id&&f.tokenId===p.tokenId&&f.quantityAtoms===p.quantityAtoms&&f.executionPricePicoUsd===p.executionPricePicoUsd&&f.debitMicros===p.costMicros&&f.createdAt===p.openedAt))return false;

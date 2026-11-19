@@ -4,7 +4,7 @@ import {accountEquity} from '../src/shared/strategy.ts';
 import {paperAccount} from './fixtures/paper.ts';
 import type {PaperPosition,PaperRiskState} from '../src/shared/paperTrading.ts';
 const p:PaperPosition={id:'a',tokenId:'solana:A',symbol:'SAME',openedAt:new Date(0).toISOString(),quantityAtoms:'1',executionPricePicoUsd:'1',costMicros:50};
-const risk=(id:string,credit:number,time:number)=>({status:'holding',code:null,checkedAt:new Date(time).toISOString(),assessment:{positionId:id,quote:{fetchedAt:new Date(time).toISOString()},creditMicros:credit}} as PaperRiskState);
+const risk=(id:string,credit:number,time:number)=>({status:'holding',code:null,checkedAt:new Date(time).toISOString(),assessment:{positionId:id,tokenId:id==='a'?'solana:A':'solana:B',costMicros:50,quantityAtoms:'1',quote:{fetchedAt:new Date(time).toISOString()},creditMicros:credit}} as PaperRiskState);
 test('canonical arrays and legacy snapshots adapt without losing any holdings',()=>{
  assert.deepEqual(openPositions({...paperAccount,position:p}),[p]);
  const a={...paperAccount,position:undefined,positions:[p,{...p,id:'b',tokenId:'solana:B'}]};

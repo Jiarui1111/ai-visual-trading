@@ -2,7 +2,8 @@ import type {PaperAccountSnapshot,PaperPosition,PaperRiskState} from './paperTra
 export function openPositions(a:PaperAccountSnapshot):PaperPosition[]{return a.positions??(a.position?[a.position]:[]);}
 export function positionRisk(a:PaperAccountSnapshot,id:string):PaperRiskState|undefined{
  const risk=a.positionRisks?.[id]??(a.risk?.assessment?.positionId===id?a.risk:undefined);
- return risk?.assessment&&risk.assessment.positionId!==id?undefined:risk;
+ const p=openPositions(a).find(p=>p.id===id),x=risk?.assessment;
+ return x&&(x.positionId!==id||p&&(x.tokenId!==p.tokenId||x.costMicros!==p.costMicros||x.quantityAtoms!==p.quantityAtoms))?undefined:risk;
 }
 /** Derived aliases are not serialized or stored; canonical state remains arrays/maps. */
 export function accountCompatibility(a:PaperAccountSnapshot):PaperAccountSnapshot{

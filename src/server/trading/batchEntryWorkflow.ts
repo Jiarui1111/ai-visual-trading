@@ -1,3 +1,5 @@
+import {PaperTradingError} from './policy.ts';
+import {UpstreamError} from '../sources/http.ts';
 import type {ObservationRun} from '../../shared/observation.ts';import {openPositions} from '../../shared/tradingAccount.ts';
 import type {TradingAccountRepository} from './repository.ts';import type {PaperEntryWorkflow} from './entryWorkflow.ts';import type {PaperRiskMonitor} from './riskMonitor.ts';import type {EventWriter} from '../observation/decisionWorkflow.ts';
 export class BatchEntryWorkflow{
@@ -26,7 +28,7 @@ export class BatchEntryWorkflow{
     // A committed fill must never be overwritten by a subsequent event/transport failure.
     const intent=result.decision;const committed=intent?.status==='proposed'?this.store.snapshot().fills.find(f=>f.proposalId===intent.proposal.id):undefined;
     if(committed&&result.entry?.status!=='blocked'&&result.entry){result.status='filled';result.positionId=committed.id;result.entry={status:'filled',reason:'买入已成交',plan:result.entry.plan,fill:committed};result.reason='买入已成交';}
-    else{result.status='failed';result.reason=signal.aborted?'服务停止，本笔尚未成交':'本笔执行未完成';result.entry={status:'blocked',code:'batch_entry_failed',reason:result.reason};}
+    else{const code=error instanceof PaperTradingError||error instanceof UpstreamError?error.code:'batch_entry_failed';result.status='failed';result.reason=signal.aborted?'服务停止，本笔尚未成交':`本笔执行未完成（${code}）`;result.entry={status:'blocked',code,reason:result.reason};}
     this.save(run);if(signal.aborted)break;
    }
   }

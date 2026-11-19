@@ -1,4 +1,4 @@
-import type {DatabaseSync} from 'node:sqlite';import {mkdirSync,chmodSync} from 'node:fs';import {dirname,join,basename} from 'node:path';import {randomUUID} from 'node:crypto';import {FundedLedger} from './ledger.ts';
+import {DatabaseSync} from 'node:sqlite';import {mkdirSync,chmodSync,existsSync} from 'node:fs';import {dirname,join,basename} from 'node:path';import {randomUUID} from 'node:crypto';import {FundedLedger} from './ledger.ts';
 function backup(db:DatabaseSync,index:string):void{
  if(!db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name=?").get(index))return;
  const row=db.prepare('PRAGMA database_list').all().find(r=>r.name==='main');const file=String(row?.file??'');if(!file)return;
@@ -9,6 +9,17 @@ export function migrateMultiPosition(db:DatabaseSync):void{
  db.exec('CREATE TABLE IF NOT EXISTS funded_schema_versions(version TEXT PRIMARY KEY)');
  if(db.prepare("SELECT version FROM funded_schema_versions WHERE version='multi-position-v1'").get())return;
  for(const row of db.prepare('SELECT id FROM funded_tasks').all())new FundedLedger(db).reconcile(String(row.id));
+ const file=String(db.prepare('PRAGMA database_list').all().find(r=>r.name==='main')?.file??'');
+ if(file)for(const task of db.prepare('SELECT id FROM funded_tasks').all()){
+  const id=String(task.id);if(!/^[a-f0-9-]{36}$/.test(id))throw Error('funded_ledger_inconsistent');
+  const path=join(dirname(file),'strategies',id,'office.sqlite');if(!existsSync(path))continue;
+  const office=new DatabaseSync(path,{readOnly:true});try{
+   if(!office.prepare("SELECT name FROM sqlite_master WHERE name='runtime_lock'").get())continue;
+   const lock=office.prepare('SELECT pid FROM runtime_lock WHERE id=1').get();if(!lock)continue;
+   let alive=true;try{process.kill(Number(lock.pid),0);}catch(e){alive=(e as NodeJS.ErrnoException).code!=='ESRCH';}
+   if(alive)throw Error('database_in_use');
+  }finally{office.close();}
+ }
  backup(db,'funded_one_position');db.exec('BEGIN IMMEDIATE');try{
  db.exec(`DROP INDEX IF EXISTS funded_one_position;
  CREATE UNIQUE INDEX IF NOT EXISTS funded_open_contract ON funded_positions(task_id,json_extract(payload,'$.tokenId')) WHERE state='open';
