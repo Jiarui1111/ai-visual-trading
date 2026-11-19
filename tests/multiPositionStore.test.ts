@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {fundedFixture} from './fixtures/funded.ts';import {paperEntryFixture} from './fixtures/paper.ts';import {reviewNow} from './fixtures/ai.ts';import {FundedTradingStore} from '../src/server/funded/tradingStore.ts';import {openPositions} from '../src/shared/tradingAccount.ts';import {randomUUID} from 'node:crypto';
+import {orderFor} from './fixtures/multi.ts';
+test('multi-position buys use remaining cash and skip only the same contract',async()=>{const {funding,registry,input}=fundedFixture();try{const task=registry.start('owner',input,reviewNow).task;const s=new FundedTradingStore(funding,registry,'owner',task.id);const a=await orderFor('AAA'),b=await orderFor('BBB');
+ const pa=s.savePreview(a.run,a.quote,reviewNow);s.fill(pa.id,reviewNow,a.run);
+ const pb=s.savePreview(b.run,b.quote,reviewNow);assert.equal(pb.debitMicros,29100000);s.fill(pb.id,reviewNow,b.run);
+ assert.equal(s.snapshot().cashMicros,940900000);assert.equal(openPositions(s.snapshot()).length,2);
+ assert.equal(s.fill(pa.id,reviewNow,a.run).id,'paper-buy:'+pa.proposalId);
+ const dup=await orderFor('AAA');assert.throws(()=>s.savePreview(dup.run,dup.quote,reviewNow),/paper_position_exists/);
+ assert.equal(s.snapshot().cashMicros,940900000);registry.ledger.reconcile(task.id);
+}finally{funding.close();}});

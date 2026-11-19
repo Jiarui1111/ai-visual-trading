@@ -1,3 +1,5 @@
+import {openPositions} from '../../shared/tradingAccount.ts';
+import {entryIntent} from '../../shared/batchTrading.ts';
 import type { ObservationRun } from '../../shared/observation.ts';
 import { isObservationRun } from '../../shared/observationValidation.ts';
 import { mandatoryEvidence } from '../../shared/aiEvidence.ts';
@@ -7,9 +9,9 @@ import { ceilDivide, safeInteger } from './decimal.ts';
 
 const reject = (code: string): never => { throw new PaperTradingError(code); };
 export function buildBuyPlan(run: ObservationRun, quote: PaperQuote, account: PaperAccountSnapshot, now: number): PaperBuyPlan {
-  if (run.decision?.status !== 'proposed') return reject('paper_no_proposal');
+  const intent=entryIntent(run,quote.tokenId);if(!intent)return reject('paper_no_proposal');
   if (!isObservationRun(run) || !['running', 'completed'].includes(run.status) || run.error) return reject('paper_invalid_proposal');
-  const proposal = run.decision.proposal;
+  const proposal = intent.proposal;
   const selected = run.candidates.find((c) => c.token.id === proposal.tokenId)!;
   const proposalTime = Date.parse(proposal.createdAt);
   if (!Number.isFinite(now) || now < proposalTime || now - proposalTime > policy.proposalAgeMs || !mandatoryEvidence(selected, now)) return reject('paper_proposal_expired');
@@ -19,7 +21,7 @@ export function buildBuyPlan(run: ObservationRun, quote: PaperQuote, account: Pa
   if (!Number.isFinite(fetched) || fetched > now || now - fetched > policy.quoteAgeMs || fetched < proposalTime) return reject('paper_quote_stale');
   if (!/^[1-9]\d{0,24}$/.test(quote.pricePicoUsd) || BigInt(quote.pricePicoUsd) > 10n ** 24n || !Number.isSafeInteger(quote.liquidityMicros) || quote.liquidityMicros <= 0) return reject('paper_invalid_quote');
   if (quote.liquidityMicros <= policy.minimumLiquidityMicros) return reject('paper_liquidity_insufficient');
-  if (account.position) return reject('paper_position_exists');
+  if (openPositions(account).some(p=>p.tokenId===proposal.tokenId)) return reject('paper_position_exists');
   if (!Number.isSafeInteger(account.cashMicros) || account.cashMicros < 0 || !Number.isSafeInteger(account.version) || account.version < 0) return reject('paper_invalid_account');
   const cash = BigInt(account.cashMicros), factorBps = proposal.sizeFactor === 0.6 ? 6000n : proposal.sizeFactor === 0.24 ? 2400n : 0n;
   const cashLimit = cash * BigInt(policy.cashBudgetBps) * factorBps / 100000000n;

@@ -38,13 +38,13 @@ export class FundedLedger {
   const buys=this.db.prepare("SELECT payload FROM funded_events WHERE task_id=? AND kind='buy'").all(taskId).map(r=>JSON.parse(String(r.payload)));
   const sales=this.db.prepare("SELECT payload FROM funded_events WHERE task_id=? AND kind='sell'").all(taskId).map(r=>JSON.parse(String(r.payload)));
   const positions=this.db.prepare('SELECT id,state,payload FROM funded_positions WHERE task_id=?').all(taskId);
-  if(positions.length!==buys.length)throw Error('funded_ledger_inconsistent');let openCost=0n,openCount=0;
+  if(positions.length!==buys.length)throw Error('funded_ledger_inconsistent');let openCost=0n,openCount=0;const tokens=new Set<string>();
   for(const row of positions){const position=JSON.parse(String(row.payload)),fill=buys.find(f=>f.id===row.id),sale=sales.find(s=>s.positionId===row.id);
    if(!fill||position.id!==row.id||position.tokenId!==fill.tokenId||position.symbol!==fill.symbol||position.quantityAtoms!==fill.quantityAtoms||position.executionPricePicoUsd!==fill.executionPricePicoUsd||position.costMicros!==fill.debitMicros||position.openedAt!==fill.createdAt)throw Error('funded_ledger_inconsistent');
-   if(row.state==='open'){if(sale)throw Error('funded_ledger_inconsistent');openCount++;openCost+=BigInt(position.costMicros);}
+   if(row.state==='open'){if(tokens.has(position.tokenId))throw Error('funded_ledger_inconsistent');tokens.add(position.tokenId);if(sale)throw Error('funded_ledger_inconsistent');openCount++;openCost+=BigInt(position.costMicros);}
    else if(row.state!=='closed'||!sale||sale.quantityAtoms!==position.quantityAtoms||sale.tokenId!==position.tokenId||sale.costMicros!==position.costMicros)throw Error('funded_ledger_inconsistent');
   }
-  if(openCount>1||openCost!==b.cost||sales.length!==positions.length-openCount)throw Error('funded_ledger_inconsistent');
+  if(openCost!==b.cost||sales.length!==positions.length-openCount)throw Error('funded_ledger_inconsistent');
   return b;
  }
 }

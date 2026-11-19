@@ -50,18 +50,16 @@ export class FundedStrategyStore {
    if(old){if(old.task_id!==id||old.control!==control||control==='sell'&&JSON.parse(String(old.payload)).positionId!==positionId)throw new AccountError('idempotency_conflict',409);return task;}
    if(task.settledAt||task.control==='stop')return task;
    if(control==='sell'&&Number(this.funding.db.prepare("SELECT COUNT(*) AS n FROM funded_controls WHERE owner=? AND control='sell' AND json_extract(payload,'$.createdAt')>?").get(owner,now-60000)!.n)>=30)throw new AccountError('rate_limited',429);
-   const position=this.funding.db.prepare("SELECT id FROM funded_positions WHERE task_id=? AND state='open'").get(id);
-   if(control==='sell'&&!position)throw new AccountError('funded_position_missing',409);
-   if(control==='sell'&&position!.id!==positionId)throw new AccountError('funded_position_changed',409);
-   const next={...task,control,state:control==='stop'?'stopping' as const:task.state};
-   this.funding.db.prepare('INSERT INTO funded_controls VALUES(?,?,?,?,?)').run(owner,key,id,control,JSON.stringify({positionId:position?.id??null,createdAt:now}));return this.save(next);
+   const position=control==='sell'?this.funding.db.prepare("SELECT id FROM funded_positions WHERE task_id=? AND id=? AND state='open'").get(id,positionId!):undefined;
+   if(control==='sell'&&!position)throw new AccountError('funded_position_changed',409);
+   const next={...task,control:control==='stop'?'stop' as const:'run' as const,state:control==='stop'?'stopping' as const:task.state};
+   this.funding.db.prepare('INSERT INTO funded_controls VALUES(?,?,?,?,?)').run(owner,key,id,control,JSON.stringify({positionId:position?.id??null,createdAt:now}));
+   if(control==='sell')this.funding.db.prepare("INSERT INTO funded_pending_sells VALUES(?,?,'pending',?) ON CONFLICT(task_id,position_id) DO UPDATE SET status='pending',created=excluded.created").run(id,positionId!,now);
+   return this.save(next);
   });
  }
- completeSell(id:string,positionId:string,_now:number):void{
-  const row=this.funding.db.prepare('SELECT owner FROM funded_tasks WHERE id=?').get(id);if(!row)return;
-  const t=this.get(String(row.owner),id);
-  if(t.control==='sell'&&!this.funding.db.prepare("SELECT id FROM funded_positions WHERE task_id=? AND state='open'").get(id)&&this.funding.db.prepare("SELECT id FROM funded_positions WHERE task_id=? AND id=? AND state='closed'").get(id,positionId))this.save({...t,control:'run'});
- }
+ pendingSells(owner:string,id:string):string[]{this.get(owner,id);return this.funding.db.prepare("SELECT position_id FROM funded_pending_sells WHERE task_id=? AND status='pending' ORDER BY created").all(id).map(r=>String(r.position_id));}
+ completeSell(id:string,positionId:string,_now:number):void{this.funding.db.prepare("UPDATE funded_pending_sells SET status='completed' WHERE task_id=? AND position_id=?").run(id,positionId);}
  settle(owner:string,id:string,now:number):FundedTask{
   return transaction(this.funding.db,()=>{
    const t=this.get(owner,id);this.ledger.reconcile(id);if(t.settledAt)return t;const b=this.ledger.balance(id);
