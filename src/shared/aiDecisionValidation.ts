@@ -2,7 +2,7 @@ import { policyForAssessment, validAssessmentFor } from './modelAssessment.ts';
 import { mandatoryEvidence } from './aiEvidence.ts';
 import type { CandidateObservation } from './observation.ts';
 import type { ChainJudgment, PickJudgment } from './aiDecision.ts';
-import { AI_LIMITS } from './aiPolicy.ts';
+import { AI_LIMITS, SELECTION_POLICY, passesWorth } from './aiPolicy.ts';
 import { isRecord, modelId, probability, validChoice } from './judgmentValidation.ts';
 const date = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v));
 const usage = (v: unknown) => v === null || typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -27,7 +27,7 @@ export function hasValidReview(candidate: CandidateObservation): boolean {
     && !!e && e.tokenId === candidate.token.id && candidate.token.source === 'GMGN'
     && [e.info, e.security, e.pool].every((part) => part.state === 'ready')
     && e.normalized.mintRenounced === true && e.normalized.freezeRenounced === true && probability(e.normalized.top10HolderRate)
-    && candidate.checks.length >= 5 && candidate.checks.every((check) => check.status === 'passed')
+    && candidate.checks.length >= 4 && candidate.checks.every((check) => check.status === 'passed')
     && validChainJudgment(candidate.chainJudgment, candidate) && candidate.chainJudgment.passed;
 }
 export function validPickJudgment(v: unknown, candidates: CandidateObservation[]): v is PickJudgment {
@@ -35,12 +35,13 @@ export function validPickJudgment(v: unknown, candidates: CandidateObservation[]
     || !Array.isArray(v.candidateIds) || !v.candidateIds.length || v.candidateIds.length > AI_LIMITS.candidateLimit || new Set(v.candidateIds).size !== v.candidateIds.length
     || !v.candidateIds.every((id) => typeof id === 'string' && candidates.some((c) => c.token.id === id && hasValidReview(c) && c.chainJudgment?.policyVersion === v.policyVersion))
     || !isRecord(v.input) || !Array.isArray(v.input.candidates) || v.input.candidates.length !== v.candidateIds.length || !isRecord(v.answers)) return false;
+  if (v.input.selection_policy !== undefined && v.input.selection_policy !== SELECTION_POLICY) return false;
   const options = v.candidateIds.map((_id, i) => `c${i}`);
   if (!v.input.candidates.every((entry, i) => isRecord(entry) && entry.option_id === options[i] && entry.token_id === (v.candidateIds as string[])[i])) return false;
   const a = v.answers;
   if (!validChoice(a.best_candidate, options) || !probability(a.worth_trading_at_all)) return false;
   return v.selectedTokenId === v.candidateIds[options.indexOf(a.best_candidate.choice)]
-    && v.passed === (a.worth_trading_at_all >= AI_LIMITS.worthMin && (options.length === 1 || a.best_candidate.confidence >= AI_LIMITS.confidenceMin));
+    && v.passed === ((v.input.selection_policy === SELECTION_POLICY ? passesWorth(a.worth_trading_at_all) : a.worth_trading_at_all >= 0.65) && (options.length === 1 || a.best_candidate.confidence >= AI_LIMITS.confidenceMin));
 }
 export function validDecision(v: unknown, candidates: CandidateObservation[]): boolean {
   if (!isRecord(v) || typeof v.reason !== 'string') return false;

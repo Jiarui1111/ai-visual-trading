@@ -21,7 +21,7 @@ export function isPaperBuyPlan(v: unknown): v is PaperBuyPlan {
   if (!isRecord(v) || !text(v.proposalId,100) || v.id!==`paper-plan:${v.proposalId}` || !text(v.runId) || !token(v.tokenId)
     || !text(v.symbol,1000) || v.policyVersion!==policy.version || !date(v.createdAt) || !date(v.proposalCreatedAt)
     || !money(v.accountVersion) || !money(v.cashBeforeMicros)
-    || v.sizeFactor!==.6 && v.sizeFactor!==.24 || !isPaperQuote(v.quote) || v.quote.liquidityMicros<policy.minimumLiquidityMicros || v.quote.tokenId!==v.tokenId
+    || v.sizeFactor!==.6 && v.sizeFactor!==.24 || !isPaperQuote(v.quote) || v.quote.liquidityMicros<=policy.minimumLiquidityMicros || v.quote.tokenId!==v.tokenId
     || v.feeBps!==policy.feeBps || v.slippageBps!==policy.slippageBps || !executionPrice(v.executionPricePicoUsd) || !positiveInteger(v.quantityAtoms,80)
     || !money(v.budgetMicros) || !money(v.notionalMicros) || !money(v.feeMicros) || !money(v.debitMicros)) return false;
   const time=Date.parse(v.createdAt),proposal=Date.parse(v.proposalCreatedAt),quote=Date.parse(v.quote.fetchedAt);

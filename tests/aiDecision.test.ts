@@ -122,3 +122,30 @@ test('all twenty reviewed candidates reach CHIEF and its result remains valid fo
   assert.equal(decision.judgment?.selectedTokenId,'solana:Review19');
   await assert.rejects(picker.pick([...run.candidates, run.candidates[0]], signal()), /evidence_incomplete/);
 });
+
+test('CHIEF worth strictly exceeds 0.3 while historical decisions retain their recorded threshold', async () => {
+  const { validPickJudgment } = await import('../src/shared/aiDecisionValidation.ts');
+  const { proposedRun } = await import('./fixtures/ai.ts');
+  const run = await proposedRun(); const candidate = run.candidates[0];
+  for (const [worth, expected] of [[0.3,false],[0.3001,true],[0.42,true]] as const) {
+    const picker = new JevCandidatePicker('fixture', {now:()=>reviewNow,fetcher:async()=>modelResponse({
+      best_candidate:{type:'choice',choice:'c0',confidence:0.9,probabilities:{c0:1}},worth_trading_at_all:{type:'noul',noul:worth}
+    })});
+    const result = await picker.pick([candidate],signal());
+    assert.equal(result.passed,expected);
+    assert.equal(validPickJudgment(result,[candidate]),true);
+    const historical = structuredClone(result);
+    delete historical.input.selection_policy;
+    historical.passed = false;
+    assert.equal(validPickJudgment(historical,[candidate]),true);
+  }
+});
+
+test('AI evidence uses the same relaxed market rules without requiring pool age', async () => {
+  const { evaluateCandidate } = await import('../src/server/observation/rules.ts');
+  const c = await freshCandidate();
+  const token = {...c.token, poolCreatedAt:null, marketCapUsd:10000.01,liquidityUsd:5000.01};
+  assert.equal(eligibleForAi({...c,...evaluateCandidate(token,reviewNow)},reviewNow),true);
+  assert.equal(eligibleForAi({...c,token:{...token,marketCapUsd:10000}},reviewNow),false);
+  assert.equal(eligibleForAi({...c,token:{...token,liquidityUsd:5000}},reviewNow),false);
+});

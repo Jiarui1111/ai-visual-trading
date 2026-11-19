@@ -1,3 +1,4 @@
+import { SELECTION_POLICY } from '../../shared/aiPolicy.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type { ModelAssessment } from '../../shared/modelAssessment.ts';
 import type { CandidateObservation, ObservationRun } from '../../shared/observation.ts';
@@ -37,7 +38,7 @@ export function decisionMarkup(run: ObservationRun | null): string {
   if (d.judgment) {
     const j = d.judgment;
     html += assessmentMarkup(j.assessment) + row(tr("mba6b077f7b"), `${j.model} / ${j.questionVersion}`) + row(tr("mcf480120d5"), j.policyVersion)
-      + row(tr("mc1bdbf51ad",{"0":(j.assessment ? tr("m003107fe9a") : tr("m44ada3f560")),"1":(AI_LIMITS.worthMin)}), j.answers.worth_trading_at_all)
+      + row(tr("mc1bdbf51ad",{"0":(j.assessment ? tr("m003107fe9a") : tr("m44ada3f560")),"1":(j.input.selection_policy === SELECTION_POLICY ? `> ${AI_LIMITS.worthMin}` : ">= 0.65")}), j.answers.worth_trading_at_all)
       + row(tr("m37191d5808"), `${j.selectedTokenId} / ${j.answers.best_candidate.confidence}`);
   }
   if (d.status === 'proposed') html += row(tr("md767383d5d"), d.proposal.tokenId) + row(tr("m76c2f36fc9"), d.proposal.sizeFactor)

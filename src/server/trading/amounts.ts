@@ -18,7 +18,7 @@ export function buildBuyPlan(run: ObservationRun, quote: PaperQuote, account: Pa
   const fetched = Date.parse(quote.fetchedAt);
   if (!Number.isFinite(fetched) || fetched > now || now - fetched > policy.quoteAgeMs || fetched < proposalTime) return reject('paper_quote_stale');
   if (!/^[1-9]\d{0,24}$/.test(quote.pricePicoUsd) || BigInt(quote.pricePicoUsd) > 10n ** 24n || !Number.isSafeInteger(quote.liquidityMicros) || quote.liquidityMicros <= 0) return reject('paper_invalid_quote');
-  if (quote.liquidityMicros < policy.minimumLiquidityMicros) return reject('paper_liquidity_insufficient');
+  if (quote.liquidityMicros <= policy.minimumLiquidityMicros) return reject('paper_liquidity_insufficient');
   if (account.position) return reject('paper_position_exists');
   if (!Number.isSafeInteger(account.cashMicros) || account.cashMicros < 0 || !Number.isSafeInteger(account.version) || account.version < 0) return reject('paper_invalid_account');
   const cash = BigInt(account.cashMicros), factorBps = proposal.sizeFactor === 0.6 ? 6000n : proposal.sizeFactor === 0.24 ? 2400n : 0n;

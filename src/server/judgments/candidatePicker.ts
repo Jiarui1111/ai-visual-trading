@@ -1,3 +1,4 @@
+import { SELECTION_POLICY, passesWorth } from '../../shared/aiPolicy.ts';
 import type { PickJudgment } from '../../shared/aiDecision.ts';
 import type { CandidateObservation } from '../../shared/observation.ts';
 import { validChoice } from '../../shared/judgmentValidation.ts';
@@ -21,7 +22,7 @@ export class ReviewedCandidatePicker implements CandidatePicker {
     if (!candidates.length || candidates.length > AI_LIMITS.candidateLimit || new Set(candidates.map((c) => c.token.id)).size !== candidates.length
       || candidates.some((c) => c.status !== 'review_passed' || !eligibleForAi(c, this.now()) || !c.judgment?.passed || !c.chainJudgment?.passed)) throw new UpstreamError('evidence_incomplete');
     const options = candidates.map((_c, i) => `c${i}`);
-    const input = { candidates: candidates.map((candidate, i) => ({ option_id: options[i], token_id: candidate.token.id,
+    const input = { selection_policy: SELECTION_POLICY, candidates: candidates.map((candidate, i) => ({ option_id: options[i], token_id: candidate.token.id,
       liquidity_usd: candidate.token.liquidityUsd, volume_24h_usd: candidate.token.volume24hUsd,
       market_cap_usd: candidate.token.marketCapUsd, change_1h_percent: candidate.token.priceChange1hPercent,
       market_answers: candidate.judgment!.answers, platform_risk_answers: candidate.chainJudgment!.answers,
@@ -34,6 +35,6 @@ export class ReviewedCandidatePicker implements CandidatePicker {
     return { ...(result.assessment ? { assessment: result.assessment } : {}), model: result.model, inputTokens: result.inputTokens, questionVersion: 'pick-v1', policyVersion: policyForAssessment(result.assessment),
       candidateIds: candidates.map((c) => c.token.id), selectedTokenId: candidates[options.indexOf(choice.choice)].token.id,
       input, answers: { best_candidate: choice, worth_trading_at_all: worth },
-      passed: worth >= AI_LIMITS.worthMin && (candidates.length === 1 || choice.confidence >= AI_LIMITS.confidenceMin) };
+      passed: passesWorth(worth) && (candidates.length === 1 || choice.confidence >= AI_LIMITS.confidenceMin) };
   }
 }

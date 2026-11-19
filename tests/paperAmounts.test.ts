@@ -38,3 +38,11 @@ test('largest accepted quote remains valid after adverse slippage',async()=>{
  const plan=buildBuyPlan(run,quote,account,reviewNow);
  assert.equal(isPaperBuyPlan(plan),true);
 });
+
+test('execution requires liquidity strictly above 5000 and accepts the reduced threshold', async()=>{
+ const {run,quote}=await entryFixture();
+ assert.throws(()=>buildBuyPlan(run,{...quote,liquidityMicros:5000000000},account,reviewNow),/paper_liquidity_insufficient/);
+ const plan=buildBuyPlan(run,{...quote,liquidityMicros:5000000001},account,reviewNow);
+ assert.equal(isPaperBuyPlan(plan),true);
+ assert.equal(isPaperBuyPlan({...plan,quote:{...plan.quote,liquidityMicros:5000000000}}),false);
+});

@@ -134,7 +134,7 @@ test('token-wide market data is labeled separately from individual pool evidence
   const [token] = await provider.collect(signal());
   const candidate = evaluateCandidate(token, Date.now());
   assert.match(candidate.checks.find((check) => check.code === 'liquidity')!.label, /代币汇总/);
-  assert.equal(candidate.checks.find((check) => check.code === 'pool_age')!.status, 'unknown');
+  assert.equal(candidate.checks.some((check) => check.code === 'pool_age'), false);
 });
 
 test('GMGN can run alone while historical three-source records remain readable', async () => {

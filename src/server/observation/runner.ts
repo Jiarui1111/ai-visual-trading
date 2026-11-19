@@ -111,7 +111,7 @@ export class ObservationRunner {
       for (const report of batch.reports.filter((report) => report.state !== 'ready')) {
         event('CRAWLER', report.state === 'not_configured' ? 'blocked' : 'error', `${report.source} 1h 热门榜未完成`, report.errorCode ?? 'source_failed');
       }
-      event('SCAN', 'running', '正在检查版本化观察阈值', '池龄、流动性、24h 成交量、市值和交易次数逐项检查。');
+      event('SCAN', 'running', '正在检查版本化观察阈值', '流动性、24h 成交量、市值和交易次数逐项检查；池龄不限制。');
       run.candidates = batch.tokens.map((token) => evaluateCandidate(token, this.now()));
       for (const candidate of run.candidates) {
         event('SCAN', candidate.status === 'awaiting_review' ? 'completed' : candidate.status === 'waiting' ? 'waiting' : 'blocked',
