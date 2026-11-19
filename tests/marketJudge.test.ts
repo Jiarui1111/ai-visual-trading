@@ -52,3 +52,12 @@ test('GMGN normalized change and interval evidence drive market inputs without l
   } });
   await judge.evaluate({ ...observedToken, source: 'GMGN', priceChange1hPercent: -5, volume24hUsd: null, sourceSnapshot: {} }, new AbortController().signal);
 });
+
+test('market scoring accepts broader momentum and liquidity fit while retaining explicit boundaries', async () => {
+  for (const [momentum, fit, passed] of [[0.9,0.3,true],[0.9001,0.3,false],[0.9,0.2999,false]] as const) {
+    const judge = new JevMarketJudge('fixture',{fetcher:async()=>Response.json({model:'test',answers:{
+      momentum_already_spent:{type:'noul',noul:momentum},liquidity_fits_ticket:{type:'noul',noul:fit}
+    }})});
+    assert.equal((await judge.evaluate(observedToken,new AbortController().signal)).passed,passed);
+  }
+});

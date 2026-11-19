@@ -1,7 +1,7 @@
 import type { CandidateObservation, ObservedToken, RuleCheck } from '../../shared/observation.ts';
 
 // Pool age is informational and does not restrict admission.
-export const RULE_VERSION = 'solana-gmgn-evidence-v4';
+export const RULE_VERSION = 'solana-gmgn-evidence-v5';
 export { thresholds } from '../../shared/observationPolicy.ts';
 import { thresholds, passesThreshold } from '../../shared/observationPolicy.ts';
 

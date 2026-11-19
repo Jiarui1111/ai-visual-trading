@@ -1,3 +1,4 @@
+import { REVIEW_POLICY, passesMarketReview } from '../../shared/aiPolicy.ts';
 import type { MarketJudgment, ObservedToken } from '../../shared/observation.ts';
 import { object, UpstreamError } from '../sources/http.ts';
 import { JevClient } from './jevClient.ts';
@@ -24,7 +25,7 @@ export class MarketReviewJudge implements MarketJudge {
       const parsed = Number(value);
       return Number.isFinite(parsed) ? parsed : null;
     };
-    const input = {
+    const input = { review_policy: REVIEW_POLICY,
       token_id: token.id, fetched_at: token.fetchedAt, source: token.source,
       price_usd: token.priceUsd, liquidity_usd: token.liquidityUsd,
       market_data_scope: token.source === 'GMGN' ? 'token' : token.listings?.[0]?.scope ?? 'pool',
@@ -41,7 +42,7 @@ export class MarketReviewJudge implements MarketJudge {
     }, 'market-observation-v1', signal);
     const values = { momentum_already_spent: noul(result.answers, 'momentum_already_spent'), liquidity_fits_ticket: noul(result.answers, 'liquidity_fits_ticket') };
     return { ...(result.assessment ? { assessment: result.assessment } : {}), model: result.model, questionVersion: 'market-observation-v1', answers: values,
-      passed: values.momentum_already_spent <= 0.6 && values.liquidity_fits_ticket >= 0.6,
+      passed: passesMarketReview(values, input),
       input, inputTokens: result.inputTokens };
   }
 }

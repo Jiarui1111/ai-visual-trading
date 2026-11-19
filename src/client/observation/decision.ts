@@ -1,4 +1,4 @@
-import { SELECTION_POLICY } from '../../shared/aiPolicy.ts';
+import { reviewLimitsFor, selectionLimitsFor } from '../../shared/aiPolicy.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type { ModelAssessment } from '../../shared/modelAssessment.ts';
 import type { CandidateObservation, ObservationRun } from '../../shared/observation.ts';
@@ -23,11 +23,12 @@ export function runUsageMarkup(run: ObservationRun): string {
 export function aiReviewMarkup(candidate: CandidateObservation): string {
   const j = candidate.chainJudgment;
   if (!j) return row(tr("m2de01c76ef"), tr("m44658deabb"));
+  const limits = reviewLimitsFor(j.input) ?? AI_LIMITS;
   const score = j.assessment ? tr("m003107fe9a") : tr("m44ada3f560");
   return `<h4>${(th("m2de01c76ef"))}</h4>` + assessmentMarkup(j.assessment) + row(tr("mba6b077f7b"), `${j.model} / ${j.questionVersion}`)
     + row(tr("mcf480120d5"), j.policyVersion)
-    + row(tr("ma1bc877487",{"0":(score),"1":(AI_LIMITS.concentrationMax)}), j.answers.concentration_is_exit_risk)
-    + row(tr("mc7776f87e9",{"0":(score),"1":(AI_LIMITS.manipulationMax)}), j.answers.manipulated_activity_risk)
+    + row(tr("ma1bc877487",{"0":(score),"1":(limits.concentrationMax)}), j.answers.concentration_is_exit_risk)
+    + row(tr("mc7776f87e9",{"0":(score),"1":(limits.manipulationMax)}), j.answers.manipulated_activity_risk)
     + row(tr("mf323a5b83d"), j.passed ? tr("m114c6962b0") : tr("m460e73f829"));
 }
 export function decisionMarkup(run: ObservationRun | null): string {
@@ -37,8 +38,9 @@ export function decisionMarkup(run: ObservationRun | null): string {
   let html = `<h4>${(th("m44f696d247"))}</h4>` + row(tr("mbb7ef73495"), { blocked: tr("m3033b5e0d7"), no_trade: tr("mb549505787"), proposed: filled?tr("m1bf2ed8187"):tr("mb46f0efaee") }[d.status]) + row(filled?tr("maf198d8c35"):tr("mf029d9cb4a"), d.reason) + runUsageMarkup(run);
   if (d.judgment) {
     const j = d.judgment;
+    const limits = selectionLimitsFor(j.input);
     html += assessmentMarkup(j.assessment) + row(tr("mba6b077f7b"), `${j.model} / ${j.questionVersion}`) + row(tr("mcf480120d5"), j.policyVersion)
-      + row(tr("mc1bdbf51ad",{"0":(j.assessment ? tr("m003107fe9a") : tr("m44ada3f560")),"1":(j.input.selection_policy === SELECTION_POLICY ? `> ${AI_LIMITS.worthMin}` : ">= 0.65")}), j.answers.worth_trading_at_all)
+      + row(tr("mc1bdbf51ad",{"0":(j.assessment ? tr("m003107fe9a") : tr("m44ada3f560")),"1":(`${limits?.exclusive ? ">" : ">="} ${limits?.worthMin ?? "—"}`)}), j.answers.worth_trading_at_all)
       + row(tr("m37191d5808"), `${j.selectedTokenId} / ${j.answers.best_candidate.confidence}`);
   }
   if (d.status === 'proposed') html += row(tr("md767383d5d"), d.proposal.tokenId) + row(tr("m76c2f36fc9"), d.proposal.sizeFactor)

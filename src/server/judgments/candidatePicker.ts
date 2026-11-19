@@ -1,4 +1,4 @@
-import { SELECTION_POLICY, passesWorth } from '../../shared/aiPolicy.ts';
+import { SELECTION_POLICY, passesSelection } from '../../shared/aiPolicy.ts';
 import type { PickJudgment } from '../../shared/aiDecision.ts';
 import type { CandidateObservation } from '../../shared/observation.ts';
 import { validChoice } from '../../shared/judgmentValidation.ts';
@@ -35,6 +35,6 @@ export class ReviewedCandidatePicker implements CandidatePicker {
     return { ...(result.assessment ? { assessment: result.assessment } : {}), model: result.model, inputTokens: result.inputTokens, questionVersion: 'pick-v1', policyVersion: policyForAssessment(result.assessment),
       candidateIds: candidates.map((c) => c.token.id), selectedTokenId: candidates[options.indexOf(choice.choice)].token.id,
       input, answers: { best_candidate: choice, worth_trading_at_all: worth },
-      passed: passesWorth(worth) && (candidates.length === 1 || choice.confidence >= AI_LIMITS.confidenceMin) };
+      passed: passesSelection(worth, choice.confidence, candidates.length, input) };
   }
 }

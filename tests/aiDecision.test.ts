@@ -28,7 +28,7 @@ test('Solana review uses only supplied numeric evidence, records policy and resp
   const result = await judge.evaluate(candidate, signal());
   assert.equal(calls, 1); assert.equal(result.passed, true);
   assert.equal(result.questionVersion, 'solana-risk-v1'); assert.equal(result.policyVersion, 'observation-ai-v1');
-  for (const [concentration, manipulation, passed] of [[0.55, 0.4, true], [0.551, 0.1, false], [0.2, 0.401, false]] as const) {
+  for (const [concentration, manipulation, passed] of [[0.80, 0.75, true], [0.801, 0.1, false], [0.2, 0.751, false]] as const) {
     const bounded = new JevChainJudge('test', { now: () => reviewNow, fetcher: async () => modelResponse({
       concentration_is_exit_risk: { type: 'noul', noul: concentration }, manipulated_activity_risk: { type: 'noul', noul: manipulation } }) });
     assert.equal((await bounded.evaluate(candidate, signal())).passed, passed);
@@ -68,7 +68,7 @@ test('CHIEF ships choice and absolute worth together; lone-candidate confidence 
   const picked = await picker.pick([candidate], signal());
   assert.equal(picked.selectedTokenId, candidate.token.id); assert.equal(picked.passed, true); assert.equal(calls, 1);
   const low = new JevCandidatePicker('test', { now: () => reviewNow, fetcher: async () => modelResponse({
-    best_candidate: { type: 'choice', choice: 'c0', confidence: 1, probabilities: { c0: 1 } }, worth_trading_at_all: { type: 'noul', noul: 0.2 } }) });
+    best_candidate: { type: 'choice', choice: 'c0', confidence: 1, probabilities: { c0: 1 } }, worth_trading_at_all: { type: 'noul', noul: 0.19 } }) });
   assert.equal((await low.pick([candidate], signal())).passed, false);
 });
 
@@ -123,11 +123,11 @@ test('all twenty reviewed candidates reach CHIEF and its result remains valid fo
   await assert.rejects(picker.pick([...run.candidates, run.candidates[0]], signal()), /evidence_incomplete/);
 });
 
-test('CHIEF worth strictly exceeds 0.3 while historical decisions retain their recorded threshold', async () => {
+test('CHIEF accepts worth at least 0.20 while historical decisions retain their recorded threshold', async () => {
   const { validPickJudgment } = await import('../src/shared/aiDecisionValidation.ts');
   const { proposedRun } = await import('./fixtures/ai.ts');
   const run = await proposedRun(); const candidate = run.candidates[0];
-  for (const [worth, expected] of [[0.3,false],[0.3001,true],[0.42,true]] as const) {
+  for (const [worth, expected] of [[0.1999,false],[0.20,true],[0.3,true],[0.42,true]] as const) {
     const picker = new JevCandidatePicker('fixture', {now:()=>reviewNow,fetcher:async()=>modelResponse({
       best_candidate:{type:'choice',choice:'c0',confidence:0.9,probabilities:{c0:1}},worth_trading_at_all:{type:'noul',noul:worth}
     })});
@@ -144,8 +144,44 @@ test('CHIEF worth strictly exceeds 0.3 while historical decisions retain their r
 test('AI evidence uses the same relaxed market rules without requiring pool age', async () => {
   const { evaluateCandidate } = await import('../src/server/observation/rules.ts');
   const c = await freshCandidate();
-  const token = {...c.token, poolCreatedAt:null, marketCapUsd:10000.01,liquidityUsd:5000.01};
+  const token = {...c.token, poolCreatedAt:null, marketCapUsd:5000.01,liquidityUsd:5000.01};
   assert.equal(eligibleForAi({...c,...evaluateCandidate(token,reviewNow)},reviewNow),true);
-  assert.equal(eligibleForAi({...c,token:{...token,marketCapUsd:10000}},reviewNow),false);
+  assert.equal(eligibleForAi({...c,token:{...token,marketCapUsd:5000}},reviewNow),false);
   assert.equal(eligibleForAi({...c,token:{...token,liquidityUsd:5000}},reviewNow),false);
+});
+
+test('relaxed scores are consistent across live judgments and persisted review validation', async () => {
+  const { JevMarketJudge } = await import('../src/server/judgments/jevMarketJudge.ts');
+  const { hasValidReview, validChainJudgment } = await import('../src/shared/aiDecisionValidation.ts');
+  const candidate = await freshCandidate();
+  candidate.judgment = await new JevMarketJudge('fixture',{fetcher:async()=>modelResponse({
+    momentum_already_spent:{type:'noul',noul:0.9},liquidity_fits_ticket:{type:'noul',noul:0.3}
+  })}).evaluate(candidate.token,signal());
+  const chainJudgment = await new JevChainJudge('fixture',{now:()=>reviewNow,fetcher:async()=>modelResponse({
+    concentration_is_exit_risk:{type:'noul',noul:0.8},manipulated_activity_risk:{type:'noul',noul:0.75}
+  })}).evaluate(candidate,signal());
+  const reviewed = {...candidate,status:'review_passed' as const,chainJudgment};
+  assert.equal(hasValidReview(reviewed),true);
+  const legacy = structuredClone(reviewed);
+  delete legacy.chainJudgment.input.review_policy;
+  legacy.chainJudgment.passed=false;
+  assert.equal(validChainJudgment(legacy.chainJudgment,legacy),true);
+  assert.equal(hasValidReview(legacy),false);
+  const unknownChain=structuredClone(reviewed.chainJudgment);
+  unknownChain.input.review_policy='unknown-policy'; unknownChain.passed=false;
+  assert.equal(validChainJudgment(unknownChain,reviewed),false);
+  const unknown=structuredClone(reviewed);
+  unknown.judgment!.input.review_policy='unknown-policy';
+  assert.equal(hasValidReview(unknown),false);
+});
+
+test('multi-candidate confidence accepts 0.30 and retains old confidence and worth policies', async () => {
+  const {passesSelection}=await import('../src/shared/aiPolicy.ts');
+  assert.equal(passesSelection(0.2,0.3,2,{selection_policy:'market-selection-v3'}),true);
+  assert.equal(passesSelection(0.2,0.2999,2,{selection_policy:'market-selection-v3'}),false);
+  assert.equal(passesSelection(0.3,0.9,1,{selection_policy:'market-selection-v2'}),false);
+  assert.equal(passesSelection(0.3001,0.6,2,{selection_policy:'market-selection-v2'}),true);
+  assert.equal(passesSelection(0.65,0.59,2,{}),false);
+  assert.equal(passesSelection(0.65,0.6,2,{}),true);
+  assert.equal(passesSelection(1,1,1,{selection_policy:'unknown'}),false);
 });

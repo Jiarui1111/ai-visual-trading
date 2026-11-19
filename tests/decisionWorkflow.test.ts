@@ -23,7 +23,7 @@ async function setup(options: { marketFailsAt?: number; marketRejects?: boolean;
     evidence: { collect: async (token) => ({ ...base.evidence, tokenId: token.id, info: { ...base.evidence.info, raw: { ...base.evidence.info.raw, address: token.address } }, pool: { ...base.evidence.pool, raw: { ...base.evidence.pool.raw, base_address: token.address } } }) },
     judge: new JevMarketJudge(key, { logger: silent, fetcher: async () => {
       calls.market++; if (calls.market === options.marketFailsAt) throw new UpstreamError('unauthorized');
-      return modelResponse({ momentum_already_spent: { type: 'noul', noul: options.marketRejects ? 0.9 : 0.2 }, liquidity_fits_ticket: { type: 'noul', noul: 0.9 } });
+      return modelResponse({ momentum_already_spent: { type: 'noul', noul: options.marketRejects ? 0.95 : 0.2 }, liquidity_fits_ticket: { type: 'noul', noul: 0.9 } });
     } }),
     chainJudge: new JevChainJudge(key, { logger: silent, now: () => reviewNow, fetcher: async () => { calls.chain++; return modelResponse(chainAnswers); } }),
     picker: new JevCandidatePicker(key, { logger: silent, now: () => reviewNow, fetcher: async () => { calls.pick++; return modelResponse({
@@ -63,7 +63,7 @@ test('a later model failure prevents choosing an earlier passing candidate', asy
 });
 
 test('low absolute worth and all rejected reviews are honest no-trade outcomes', async () => {
-  for (const options of [{ worth: 0.2 }, { marketRejects: true }]) {
+  for (const options of [{ worth: 0.19 }, { marketRejects: true }]) {
     const { runner, store, calls } = await setup(options);
     try {
       await runner.runOnce(); const run = store.latest()!;

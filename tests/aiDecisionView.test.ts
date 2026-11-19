@@ -29,7 +29,7 @@ test('AI decision display shows evidence gaps, thresholds and observation-only s
   const run = await proposedRun();
   run.candidates[0].chainJudgment.model = '<script>alert(1)</script>';
   const review = aiReviewMarkup(run.candidates[0]); const decision = decisionMarkup(run);
-  assert.match(review, /0.55/); assert.match(review, /0.4/); assert.match(review, /&lt;script&gt;/); assert.doesNotMatch(review, /<script>/);
+  assert.match(review, /0.8/); assert.match(review, /0.75/); assert.match(review, /&lt;script&gt;/); assert.doesNotMatch(review, /<script>/);
   assert.match(decision, /未下单/); assert.match(decision, /社交/); assert.match(decision, /0.6/);
   assert.equal(decisionMarkup(null), '');
   assert.doesNotMatch(decisionMarkup(observationRun()), /拟交易意向已生成/);

@@ -8,7 +8,7 @@ test('threshold boundaries pass arithmetic but remain subject to evidence review
   const candidate = evaluateCandidate(observedToken, now);
   assert.equal(candidate.status, 'awaiting_review');
   assert.ok(candidate.checks.every((check) => check.status === 'passed'));
-  assert.equal(RULE_VERSION, 'solana-gmgn-evidence-v4');
+  assert.equal(RULE_VERSION, 'solana-gmgn-evidence-v5');
   assert.equal(candidate.token.id, 'solana:TokenA');
 });
 
@@ -28,8 +28,8 @@ test('pool age and missing pool timestamps never restrict admission', () => {
 
 test('market cap and liquidity use strict lower bounds without a market cap ceiling', () => {
   for (const [marketCapUsd, liquidityUsd, expected] of [
-    [10000, 5001, 'rejected'], [10000.01, 5000, 'rejected'],
-    [10000.01, 5000.01, 'awaiting_review'], [100000000, 5001, 'awaiting_review']
+    [5000, 5001, 'rejected'], [5000.01, 5000, 'rejected'],
+    [5000.01, 5000.01, 'awaiting_review'], [100000000, 5001, 'awaiting_review']
   ] as const) assert.equal(evaluateCandidate({...observedToken, marketCapUsd, liquidityUsd}, now).status, expected);
 });
 
