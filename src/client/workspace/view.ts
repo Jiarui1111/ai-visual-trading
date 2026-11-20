@@ -7,6 +7,12 @@ export const money=(micros:number)=>new Intl.NumberFormat(getLocale(),{minimumFr
 export const taskLabels:Record<StrategyTask['state'],string>={starting:'正在启动',running:'运行中',blocked:'等待恢复',stopping:'正在停止',stopped:'已停止',failed:'启动失败'};
 export const status=(task:StrategyTask)=>`<span class="task-status status-${task.state}"><i></i>${e(trText(taskLabels[task.state]))}</span>`;
 const date=(time:string)=>new Date(time).toLocaleString(getLocale(),{hour12:false});
+export function fundedAvailability(assets:FundingBalance[],selected:string):string{
+ const asset=assets.find(a=>a.network+':'+a.symbol===selected);
+ if(asset)return `<span class="funded-availability-label">${th('funded.available')}</span><strong>${e(formatUnits(asset.availableUnits,asset.decimals))} ${e(asset.symbol)}</strong>`;
+ if(!assets.length)return `<span class="funded-availability-empty">${th('funded.noFunds')}</span>`;
+ return `<span class="funded-availability-label">${th('funded.available')}</span><span class="funded-availability-list">${assets.map(a=>`<span><small>${e(a.network.toUpperCase())} / ${e(a.symbol)}</small><strong>${e(formatUnits(a.availableUnits,a.decimals))} ${e(a.symbol)}</strong></span>`).join('')}</span>`;
+}
 export function metrics(detail:StrategyDetail|null):string{
  if(!detail)return '';
  const a=detail.snapshot.paperAccount;if(!a)return '';
@@ -25,7 +31,7 @@ export function workspaceView(tasks:StrategyTask[],detail:StrategyDetail|null,fu
 
  if(!funding)return html;
  const asset=funding.assets.find(a=>a.network+':'+a.symbol===funding.selected);
- const source=`<label class="funded-source-label" for="strategyAsset">${th('funded.funds')}</label><select id="strategyAsset" name="asset"><option value="">${th('funded.choose')}</option>${funding.assets.map(a=>`<option value="${a.network}:${a.symbol}"${funding.selected===a.network+':'+a.symbol?' selected':''}${!canAllocateAsset(a)?' disabled':''}>${e(a.network.toUpperCase()+' / '+a.symbol+' · '+formatUnits(a.availableUnits,a.decimals))}</option>`).join('')}</select><p id="fundedAvailable">${th('funded.available')}: ${e(asset?formatUnits(asset.availableUnits,asset.decimals)+' '+asset.symbol:'—')}</p><p id="fundedStartReason" class="funded-start-reason" role="status" hidden></p>`;
+ const source=`<label class="funded-source-label" for="strategyAsset">${th('funded.funds')}</label><select id="strategyAsset" name="asset"><option value="">${th('funded.choose')}</option>${funding.assets.map(a=>`<option value="${a.network}:${a.symbol}"${funding.selected===a.network+':'+a.symbol?' selected':''}${!canAllocateAsset(a)?' disabled':''}>${e(a.network.toUpperCase()+' / '+a.symbol+' · '+formatUnits(a.availableUnits,a.decimals))}</option>`).join('')}</select><div id="fundedAvailable" class="funded-availability">${fundedAvailability(funding.assets,funding.selected)}</div><p id="fundedStartReason" class="funded-start-reason" role="status" hidden></p>`;
  return html.replace('<form id="strategyForm">','<form id="strategyForm">'+source)
   .replace(th('m529490b3c1'),e(asset?asset.symbol+' / '+asset.network.toUpperCase():tr('funded.choose')))
   .replace(th('mcf692ff866'),th('funded.amount'))

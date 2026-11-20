@@ -6,6 +6,16 @@ test('funded setup selects real funding source and discloses internal settlement
  assert.match(html,/strategyAsset/);assert.match(html,/USDC/);assert.match(html,/内部记账/);assert.match(html,/停止/);
  assert.doesNotMatch(html,/虚拟资金|虚拟资金及其收益不能提现/);
 });
+test('funded setup lists each available balance instead of a dash before source selection',()=>{
+ const html=workspaceView([],null,{assets:[...assets,{...assets[0],network:'bsc',symbol:'USDT',availableUnits:'2500000'}],selected:''});
+ assert.match(html,/ETHEREUM \/ USDC/);assert.match(html,/1000 USDC/);
+ assert.match(html,/BSC \/ USDT/);assert.match(html,/2\.5 USDT/);
+ assert.doesNotMatch(html,/可用余额: —/);
+});
+test('funded setup explains when the account has no available funding assets',()=>{
+ const html=workspaceView([],null,{assets:[],selected:''});
+ assert.match(html,/请先充值，再开始运行/);assert.doesNotMatch(html,/可用余额: —/);
+});
 import {officeMetrics} from '../src/client/workspace/portfolio.ts';
 import {paperAccount} from './fixtures/paper.ts';
 import type {StrategyDetail} from '../src/shared/strategy.ts';

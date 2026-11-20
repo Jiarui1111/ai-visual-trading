@@ -1,6 +1,5 @@
 import {strategyStartReason} from './startState.ts';
 import {canAllocateAsset} from '../../shared/funding/types.ts';
-import {parseUnits,formatUnits} from '../../shared/funding/types.ts';
 import type {WorkspaceConfig} from './api.ts';
 import {normalizeAmountInput} from '../i18n/numberInput.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
@@ -13,7 +12,7 @@ import {getAccountSession} from '../account/api.ts';
 import {landingView} from '../landing/view.ts';
 import {renderObservation} from '../observation/render.ts';
 import {escapeHtml as e} from '../render/html.ts';
-import {workspaceView,historyView,metrics,status,taskActions,equityChart,officePortfolio,officeMetrics} from './view.ts';
+import {workspaceView,historyView,metrics,status,taskActions,equityChart,officePortfolio,officeMetrics,fundedAvailability} from './view.ts';
 import {getWorkspace,getTask,getScan,startTask,stopTask,sellTask,AuthenticationRequired} from './api.ts';
 const root=document.getElementById('productApp')!;
 const stopDialog=document.getElementById('strategyStopDialog') as HTMLDialogElement;
@@ -61,7 +60,7 @@ function updateFundingForm(){
  if(!input||!button)return;let valid=false;
  const reason=strategyStartReason(asset,input.value);valid=reason===null;const reasonBox=document.getElementById('fundedStartReason');if(reasonBox){reasonBox.textContent=reason?tr(reason):'';reasonBox.hidden=reason===null;}
  button.disabled=busy||!valid;
- const available=document.getElementById('fundedAvailable');if(available)available.textContent=tr('funded.available')+': '+(asset?formatUnits(asset.availableUnits,asset.decimals)+' '+asset.symbol:'—');
+ const available=document.getElementById('fundedAvailable');if(available)available.innerHTML=fundedAvailability(workspaceConfig.assets,assetDraft);
 }
 function render(){
  nav();const footer=document.querySelector('.product-footer>span:nth-child(2)');if(footer)footer.textContent=tr(workspaceConfig?.mode==='funded'?'funded.mode':workspaceConfig?.mode==='paper'?'m8ca4ee4753':'product.tagline');root.classList.toggle('office-terminal',page()==='/office'&&authorized());
