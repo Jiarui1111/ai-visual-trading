@@ -24,3 +24,10 @@ test('withdrawal freeze and unsupported assets block strategy allocation',()=>{
   assert.throws(()=>registry.start('owner',{...input,symbol:'USDT'},1000));
  }finally{funding.close();}
 });
+test('funded strategy can start with an available balance without a deposit address binding',()=>{
+ const {funding,registry,input}=fundedFixture();try{
+  funding.db.prepare('DELETE FROM funding_bindings WHERE owner=? AND network=?').run('owner',network);
+  const task=registry.start('owner',input,1000).task;
+  assert.equal(task.state,'starting');assert.equal(funding.balance('owner',network,symbol),'0');
+ }finally{funding.close();}
+});

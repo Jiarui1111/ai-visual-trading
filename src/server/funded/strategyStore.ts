@@ -22,7 +22,7 @@ export class FundedStrategyStore {
    if(this.unfinished().length>=10)throw new AccountError('strategy_capacity',503);
    if(this.list(owner).filter(t=>now-Date.parse(t.createdAt)<3600000).length>=10)throw new AccountError('rate_limited',429);
    const asset=this.funding.db.prepare('SELECT decimals FROM funding_assets WHERE network=? AND symbol=?').get(input.network,input.symbol);
-   if(!asset||!this.funding.binding(owner,input.network))throw new AccountError('funded_asset_unavailable',503);
+   if(!asset)throw new AccountError('funded_asset_unavailable',503);
    const decimals=Number(asset.decimals) as 6|18,units=microsToUnits(BigInt(amount),decimals),id=randomUUID();
    if(BigInt(this.funding.balance(owner,input.network,input.symbol))<BigInt(units))throw new AccountError('funded_insufficient_balance',409);
    const task:FundedTask={id,ownerId:owner,amountMicros:amount,state:'starting',createdAt:new Date(now).toISOString(),finishedAt:null,error:null,funding:{network:input.network,symbol:input.symbol,decimals},control:'run',settledAt:null};
