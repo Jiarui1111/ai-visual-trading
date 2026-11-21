@@ -129,6 +129,7 @@ function globalClick(event:MouseEvent){
  if(target.hasAttribute('data-account')){window.dispatchEvent(new Event('account:assets'));return;}
  if(busy)return;
  if(target.dataset.amount){const input=document.getElementById('strategyAmount') as HTMLInputElement;input.value=target.dataset.amount;input.dispatchEvent(new Event('input',{bubbles:true}));return;}
+ if(target.dataset.fundingAsset){const asset=workspaceConfig?.assets.find(a=>a.network+':'+a.symbol===target.dataset.fundingAsset);if(asset&&canAllocateAsset(asset)){assetDraft=target.dataset.fundingAsset;pendingStart=null;viewKey='';render();}return;}
  if(target.dataset.openTask){navigate('/office?task='+encodeURIComponent(target.dataset.openTask));return;}
  if(target.dataset.sellTask){sellId=target.dataset.sellTask;sellPosition=target.dataset.sellPosition??'';if(!sellPosition)return;sellDialog.showModal();return;}
  if(target.dataset.stopTask){stopId=target.dataset.stopTask;stopDialog.showModal();return;}
@@ -137,7 +138,7 @@ function globalClick(event:MouseEvent){
  if(target.id==='refreshObservation')void refresh();
 }
 document.addEventListener('click',globalClick);
-root.addEventListener('change',event=>{const select=event.target as HTMLSelectElement;if(select.id==='strategyAsset'){assetDraft=select.value;viewKey='';render();return;}if(select.id==='runSelect'){selection.runId=select.value;selection.role=null;selection.candidate=null;void refresh();}});
+root.addEventListener('change',event=>{const select=event.target as HTMLSelectElement;if(select.id==='runSelect'){selection.runId=select.value;selection.role=null;selection.candidate=null;void refresh();}});
 document.getElementById('cancelStrategySell')!.addEventListener('click',()=>sellDialog.close());
 document.getElementById('confirmStrategySell')!.addEventListener('click',()=>{if(busy)return;const id=sellId;if(!pendingSell||pendingSell.task!==id||pendingSell.position!==sellPosition)pendingSell={task:id,position:sellPosition,key:crypto.randomUUID()};const pending=pendingSell;sellDialog.close();void mutation(async isCurrent=>{await sellTask(id,pending.key,pending.position);if(!isCurrent())return;pendingSell=null;notice=tr('funded.pending');});});
 document.getElementById('cancelStrategyStop')!.addEventListener('click',()=>stopDialog.close());
