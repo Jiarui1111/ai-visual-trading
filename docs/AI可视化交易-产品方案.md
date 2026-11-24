@@ -1,4 +1,4 @@
-# 迹策 TraceTrade｜产品方案
+# TraceTrade｜产品方案
 
 ## 产品定位
 

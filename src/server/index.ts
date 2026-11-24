@@ -140,7 +140,7 @@ if (executedDirectly) {
     process.once('SIGINT', () => { void shutdown(); });
     process.once('SIGTERM', () => { void shutdown(); });
     server.listen(config.port, '127.0.0.1', () => {
-      console.log(`迹策 TraceTrade 已启动：${account.config.origin} · ${strategies.funded?'资金策略工作台':'虚拟策略工作台'}`);
+      console.log(`TraceTrade 已启动：${account.config.origin} · ${strategies.funded?'资金策略工作台':'虚拟策略工作台'}`);
       logger.log('info', 'server.started', { status:strategies.funded?'funded':'paper', port: config.port, intervalSeconds: config.intervalMs / 1000, gmgnConfigured: Boolean(config.gmgnKey.trim()), judgeConfigured: judges.judge.configured, aiProvider: config.aiProvider });
       strategies.run();funds.service.start();funds.withdrawals.start();
     });
