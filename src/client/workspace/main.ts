@@ -21,6 +21,7 @@ let sellId='',sellPosition='',pendingSell:{task:string;position:string;key:strin
 let workspaceConfig:WorkspaceConfig|null=null,assetDraft='';
 const accountDialog=document.getElementById('accountDialog') as HTMLDialogElement;
 let session:AccountSession|null=null,tasks:StrategyTask[]=[],detail:StrategyDetail|null=null,scan:ObservationRun|null=null;
+let detailLoading=false;
 let timer:ReturnType<typeof setTimeout>|null=null,request:AbortController|null=null,version=0,busy=false,disposed=false;
 let identityEpoch=0;
 let actionFailure=false,amountDraft='1000';
@@ -32,10 +33,10 @@ function auth(mode:AuthenticationPurpose){window.dispatchEvent(new CustomEvent('
 function invalidate(){version++;request?.abort();request=null;if(timer)clearTimeout(timer);timer=null;}
 function acceptIdentity(next:AccountSession|null):boolean {
  const changed=session?.user?.id!==next?.user?.id;session=next;
- if(changed){identityEpoch++;invalidate();tasks=[];detail=null;scan=null;viewKey='';selection.runId='';selection.candidate=null;selection.role=null;pendingStart=null;amountDraft='1000';failure='';notice='';actionFailure=false;if(stopDialog.open)stopDialog.close();stopId='';if(sellDialog.open)sellDialog.close();sellId='';sellPosition='';pendingSell=null;workspaceConfig=null;assetDraft='';}
+ if(changed){identityEpoch++;invalidate();tasks=[];detail=null;scan=null;detailLoading=false;viewKey='';selection.runId='';selection.candidate=null;selection.role=null;pendingStart=null;amountDraft='1000';failure='';notice='';actionFailure=false;if(stopDialog.open)stopDialog.close();stopId='';if(sellDialog.open)sellDialog.close();sellId='';sellPosition='';pendingSell=null;workspaceConfig=null;assetDraft='';}
  return changed;
 }
-function navigate(path:string){invalidate();history.pushState(null,'',path);viewKey='';detail=null;scan=null;selection.runId='';selection.candidate=null;selection.role=null;failure='';actionFailure=false;notice='';render();void refresh();window.scrollTo({top:0});}
+function navigate(path:string){invalidate();history.pushState(null,'',path);viewKey='';detail=null;scan=null;detailLoading=false;selection.runId='';selection.candidate=null;selection.role=null;failure='';actionFailure=false;notice='';render();void refresh();window.scrollTo({top:0});}
 function nav(){
  const paths=[['/workspace',tr("mf9e02d3c13"),'▦'],['/office',tr("me8bfbc191c"),'◇'],['/history',tr("m6e55e0f207"),'≡']];
  const links=paths.map(([path,label])=>`<a href="${path}" data-navigate="${path}"${page()===path?' aria-current="page"':''}>${label}</a>`).join('');
@@ -79,6 +80,7 @@ function render(){
   for(const id of ['eventTitle','eventDescription','activityList'])document.getElementById(id)?.setAttribute('dir','auto');message();return;
  }
  if(page()==='/office'){
+  if(detailLoading){viewKey='office-loading';root.innerHTML=`<div id="workspaceMessage"></div><div class="app-loading" role="status">${th('m1301ac26a1')}</div>`;message();return;}
   const current=tasks.find(activeStrategy);viewKey='office-empty';
   root.innerHTML='<div id="workspaceMessage"></div>'+(current?`<section class="workspace-gate"><span class="strategy-symbol">◇</span><h1>${(th("m9b5aedf810"))}</h1><p>${(th("m8b0e0edcc1"))}</p>${(status(current))}${current.error==='funded_ledger_inconsistent'?`<p class="ws-error" role="alert">${th('funded.ledgerBlocked')}</p>`:''}<div>${(current.state!=='stopping'?`<button class="ws-stop" data-stop-task="${(e(current.id))}">${(th("m56fe21dfdf"))}</button>`:'')}<button class="ws-secondary" data-navigate="/workspace">${(th("mde7efab05d"))}</button></div></section>`:`<section class="workspace-gate"><span class="strategy-symbol">◇</span><h1>${(th("m751e8e5877"))}</h1><p>${(th("m770db608e8"))}</p><button class="ws-primary" data-navigate="/workspace">${(th("m8918a18e71"))}</button></section>`);message();return;
  }
@@ -97,15 +99,17 @@ async function refresh(){
   const previousActive=tasks.find(activeStrategy)?.id;tasks=nextTasks;
   if(previousActive!==tasks.find(activeStrategy)?.id&&page()==='/workspace')viewKey='';
   const selected=page()==='/office'?new URLSearchParams(location.search).get('task')??nextTasks.find(activeStrategy)?.id??nextTasks[0]?.id:nextTasks.find(activeStrategy)?.id;
-  if(detail?.task.id!==selected){detail=null;scan=null;}render();
+  if(detail?.task.id!==selected){detail=null;scan=null;}
+  detailLoading=page()==='/office'&&Boolean(selected)&&!detail;render();
   const nextDetail=selected?await getTask(selected,controller.signal):null;
   const nextScan=nextDetail&&selection.runId?await getScan(nextDetail.task.id,selection.runId,controller.signal):null;
   if(current!==version||!authorized())return;
-  detail=nextDetail;scan=nextScan;if(!actionFailure)failure='';render();
+  detail=nextDetail;scan=nextScan;detailLoading=false;if(!actionFailure)failure='';render();
  }catch(error){
   if(current!==version||controller.signal.aborted)return;
+  detailLoading=false;
   if(error instanceof AuthenticationRequired){acceptIdentity(null);render();window.dispatchEvent(new Event('account:refresh'));auth('login');}
-  else{failure=error instanceof Error?error.message:tr("mdaca0cb843");if(!document.getElementById('workspaceMessage')||page()==='/office'&&detail)render();message();}
+  else{failure=error instanceof Error?error.message:tr("mdaca0cb843");if(!document.getElementById('workspaceMessage')||page()==='/office')render();message();}
  }finally{if(current===version&&!disposed&&authorized()){request=null;timer=setTimeout(()=>{void refresh();},5000);}}
 }
 async function mutation(work:(isCurrent:()=>boolean)=>Promise<void>){
@@ -147,7 +151,7 @@ window.addEventListener('account:session',event=>{
  const next=(event as CustomEvent<AccountSession>).detail;if(acceptIdentity(next)){render();void refresh();}else nav();
 });
 window.addEventListener('account:authenticated',()=>{if(accountDialog.open)accountDialog.close();navigate('/workspace');});
-window.addEventListener('popstate',()=>{invalidate();viewKey='';detail=null;scan=null;selection.runId='';render();void refresh();});
+window.addEventListener('popstate',()=>{invalidate();viewKey='';detail=null;scan=null;detailLoading=false;selection.runId='';render();void refresh();});
 window.addEventListener('pagehide',()=>{disposed=true;invalidate();});
 window.addEventListener('pageshow',event=>{if(event.persisted){disposed=false;void initialize();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
