@@ -42,7 +42,7 @@ function acceptIdentity(next:AccountSession|null):boolean {
  if(changed){identityEpoch++;invalidate();tasks=[];detail=null;scan=null;detailLoading=false;viewKey='';selection.runId='';selection.candidate=null;selection.role=null;pendingStart=null;amountDraft='1000';failure='';notice='';actionFailure=false;if(stopDialog.open)stopDialog.close();stopId='';if(sellDialog.open)sellDialog.close();sellId='';sellPosition='';pendingSell=null;workspaceConfig=null;assetDraft='';}
  return changed;
 }
-function navigate(path:string){invalidate();history.pushState(null,'',path);viewKey='';detail=null;scan=null;detailLoading=false;selection.runId='';selection.candidate=null;selection.role=null;failure='';actionFailure=false;notice='';render();void refresh();window.scrollTo({top:0});}
+function navigate(path:string){invalidate();history.pushState(null,'',path);viewKey='';detail=null;scan=null;detailLoading=path.split('?')[0]==='/office';selection.runId='';selection.candidate=null;selection.role=null;failure='';actionFailure=false;notice='';render();void refresh();window.scrollTo({top:0});}
 function nav(){
  const paths=[['/workspace',tr("mf9e02d3c13"),'▦'],['/office',tr("me8bfbc191c"),'◇'],['/history',tr("m6e55e0f207"),'≡']];
  const links=paths.map(([path,label])=>`<a href="${path}" data-navigate="${path}"${page()===path?' aria-current="page"':''}>${label}</a>`).join('');
@@ -158,7 +158,7 @@ window.addEventListener('account:session',event=>{
  const next=(event as CustomEvent<AccountSession>).detail;if(acceptIdentity(next)){render();void refresh();}else nav();
 });
 window.addEventListener('account:authenticated',()=>{if(accountDialog.open)accountDialog.close();navigate('/workspace');});
-window.addEventListener('popstate',()=>{invalidate();viewKey='';detail=null;scan=null;detailLoading=false;selection.runId='';render();void refresh();});
+window.addEventListener('popstate',()=>{invalidate();viewKey='';detail=null;scan=null;detailLoading=page()==='/office';selection.runId='';render();void refresh();});
 window.addEventListener('pagehide',()=>{disposed=true;disposeLanding?.();disposeLanding=null;invalidate();});
 window.addEventListener('pageshow',event=>{if(event.persisted){disposed=false;void initialize();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
