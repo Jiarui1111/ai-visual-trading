@@ -667,4 +667,11 @@ export default {
   "funded.ledgerBlocked": "Ledger verification failed. New trades are paused; contact support.",
   "product.tagline": "Traceable strategies · AI trading teams",
   "product.settlement": "Trades settle internally using market quotes; no on-chain tokens are held. Strategy returns are not guaranteed.",
+  'home.metricsTitle': 'Platform özeti',
+  'home.tradeVolume': 'Kümülatif strateji işlem hacmi',
+  'home.deposits': 'Toplam onaylanmış yatırma',
+  'home.loading': 'Yükleniyor…',
+  'home.unavailable': 'Kullanılamıyor',
+  'home.usdEquivalent': 'USD karşılığı',
+  'home.disclosure': 'Veriler dahili defterden alınır. Yatırmalar yalnızca onaylanmış USDT ve USDC tutarlarını içerir; zincir üstü hacmi veya platform varlıklarını göstermez.',
 } as Record<string,string>;

@@ -667,4 +667,11 @@ export default {
   "funded.ledgerBlocked": "Ledger verification failed. New trades are paused; contact support.",
   "product.tagline": "Traceable strategies · AI trading teams",
   "product.settlement": "Trades settle internally using market quotes; no on-chain tokens are held. Strategy returns are not guaranteed.",
+  'home.metricsTitle': 'Przegląd platformy',
+  'home.tradeVolume': 'Łączny wolumen strategii',
+  'home.deposits': 'Łączna kwota potwierdzonych wpłat',
+  'home.loading': 'Ładowanie…',
+  'home.unavailable': 'Niedostępne',
+  'home.usdEquivalent': 'Równowartość w USD',
+  'home.disclosure': 'Dane pochodzą z wewnętrznej księgi. Wpłaty obejmują tylko potwierdzone USDT i USDC; nie oznaczają wolumenu on-chain ani aktywów platformy.',
 } as Record<string,string>;

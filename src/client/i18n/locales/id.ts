@@ -667,4 +667,11 @@ export default {
   "funded.ledgerBlocked": "Ledger verification failed. New trades are paused; contact support.",
   "product.tagline": "Traceable strategies · AI trading teams",
   "product.settlement": "Trades settle internally using market quotes; no on-chain tokens are held. Strategy returns are not guaranteed.",
+  'home.metricsTitle': 'Ikhtisar platform',
+  'home.tradeVolume': 'Volume strategi kumulatif',
+  'home.deposits': 'Total deposit terkonfirmasi',
+  'home.loading': 'Memuat…',
+  'home.unavailable': 'Tidak tersedia',
+  'home.usdEquivalent': 'Setara USD',
+  'home.disclosure': 'Angka berasal dari buku besar internal. Deposit hanya mencakup USDT dan USDC yang terkonfirmasi; bukan volume on-chain atau aset platform.',
 } as Record<string,string>;

@@ -667,4 +667,11 @@ export default {
   "funded.ledgerBlocked": "Ledger verification failed. New trades are paused; contact support.",
   "product.tagline": "Traceable strategies · AI trading teams",
   "product.settlement": "Trades settle internally using market quotes; no on-chain tokens are held. Strategy returns are not guaranteed.",
+  'home.metricsTitle': 'نظرة عامة على المنصة',
+  'home.tradeVolume': 'إجمالي حجم تداول الاستراتيجيات',
+  'home.deposits': 'إجمالي الإيداعات المؤكدة',
+  'home.loading': 'جارٍ التحميل…',
+  'home.unavailable': 'غير متاح',
+  'home.usdEquivalent': 'ما يعادله بالدولار',
+  'home.disclosure': 'الأرقام من السجل الداخلي. تشمل الإيداعات USDT وUSDC المؤكدة فقط، ولا تمثل حجم التداول على السلسلة أو أصول المنصة.',
 } as Record<string,string>;

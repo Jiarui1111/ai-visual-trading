@@ -667,4 +667,11 @@ export default {
   "funded.ledgerBlocked": "Ledger verification failed. New trades are paused; contact support.",
   "product.tagline": "Traceable strategies · AI trading teams",
   "product.settlement": "Trades settle internally using market quotes; no on-chain tokens are held. Strategy returns are not guaranteed.",
+  'home.metricsTitle': '플랫폼 개요',
+  'home.tradeVolume': '누적 전략 거래액',
+  'home.deposits': '누적 확인 입금액',
+  'home.loading': '불러오는 중…',
+  'home.unavailable': '사용할 수 없음',
+  'home.usdEquivalent': 'USD 환산',
+  'home.disclosure': '수치는 내부 원장에서 집계됩니다. 입금액에는 확인된 USDT와 USDC만 포함되며 온체인 거래량이나 플랫폼 자산을 의미하지 않습니다.',
 } as Record<string,string>;

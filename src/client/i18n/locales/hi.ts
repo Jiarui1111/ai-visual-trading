@@ -667,4 +667,11 @@ export default {
   "funded.ledgerBlocked": "Ledger verification failed. New trades are paused; contact support.",
   "product.tagline": "Traceable strategies · AI trading teams",
   "product.settlement": "Trades settle internally using market quotes; no on-chain tokens are held. Strategy returns are not guaranteed.",
+  'home.metricsTitle': 'प्लेटफ़ॉर्म अवलोकन',
+  'home.tradeVolume': 'कुल रणनीति ट्रेडिंग वॉल्यूम',
+  'home.deposits': 'कुल पुष्ट जमा',
+  'home.loading': 'लोड हो रहा है…',
+  'home.unavailable': 'उपलब्ध नहीं',
+  'home.usdEquivalent': 'USD समतुल्य',
+  'home.disclosure': 'आंकड़े आंतरिक लेज़र से हैं। जमा में केवल पुष्ट USDT और USDC शामिल हैं; यह ऑन-चेन वॉल्यूम या प्लेटफ़ॉर्म की संपत्ति नहीं है।',
 } as Record<string,string>;

@@ -667,4 +667,11 @@ export default {
   "funded.ledgerBlocked": "Ledger verification failed. New trades are paused; contact support.",
   "product.tagline": "Traceable strategies · AI trading teams",
   "product.settlement": "Trades settle internally using market quotes; no on-chain tokens are held. Strategy returns are not guaranteed.",
+  'home.metricsTitle': 'Tổng quan nền tảng',
+  'home.tradeVolume': 'Tổng khối lượng giao dịch chiến lược',
+  'home.deposits': 'Tổng tiền nạp đã xác nhận',
+  'home.loading': 'Đang tải…',
+  'home.unavailable': 'Không khả dụng',
+  'home.usdEquivalent': 'Tương đương USD',
+  'home.disclosure': 'Số liệu lấy từ sổ cái nội bộ. Tiền nạp chỉ gồm USDT và USDC đã xác nhận; không phải khối lượng on-chain hay tài sản nền tảng.',
 } as Record<string,string>;

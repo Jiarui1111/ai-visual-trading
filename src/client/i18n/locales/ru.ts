@@ -667,4 +667,11 @@ export default {
   "funded.ledgerBlocked": "Ledger verification failed. New trades are paused; contact support.",
   "product.tagline": "Traceable strategies · AI trading teams",
   "product.settlement": "Trades settle internally using market quotes; no on-chain tokens are held. Strategy returns are not guaranteed.",
+  'home.metricsTitle': 'Обзор платформы',
+  'home.tradeVolume': 'Совокупный объем стратегий',
+  'home.deposits': 'Всего подтверждено депозитов',
+  'home.loading': 'Загрузка…',
+  'home.unavailable': 'Недоступно',
+  'home.usdEquivalent': 'Эквивалент в USD',
+  'home.disclosure': 'Данные внутреннего реестра. Депозиты включают только подтвержденные USDT и USDC и не являются ончейн-объемом или активами платформы.',
 } as Record<string,string>;

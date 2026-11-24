@@ -10,6 +10,7 @@ import type {RoleId} from '../../shared/types.ts';
 import {roles} from '../../shared/roles.ts';
 import {getAccountSession} from '../account/api.ts';
 import {landingView} from '../landing/view.ts';
+import {mountLandingEffects} from '../landing/effects.ts';
 import {renderObservation} from '../observation/render.ts';
 import {escapeHtml as e} from '../render/html.ts';
 import {workspaceView,historyView,metrics,status,taskActions,equityChart,officePortfolio,officeMetrics,fundedAvailability} from './view.ts';
@@ -30,6 +31,7 @@ let timer:ReturnType<typeof setTimeout>|null=null,request:AbortController|null=n
 let identityEpoch=0;
 let actionFailure=false,amountDraft='1000';
 let notice='',failure='',stopId='',viewKey='',pendingStart:{amount:string;key:string;asset:string}|null=null;
+let disposeLanding:(()=>void)|null=null;
 const selection:{role:RoleId|null;candidate:string|null;runId:string}={role:null,candidate:null,runId:''};
 const page=()=>location.pathname;
 const authorized=()=>Boolean(session?.authenticated);
@@ -68,8 +70,9 @@ function updateFundingForm(){
  const available=document.getElementById('fundedAvailable');if(available)available.innerHTML=fundedAvailability(workspaceConfig.assets,assetDraft);
 }
 function render(){
+ disposeLanding?.();disposeLanding=null;
  nav();const footer=document.querySelector('.product-footer>span:nth-child(2)');if(footer)footer.textContent=tr(workspaceConfig?.mode==='funded'?'funded.mode':workspaceConfig?.mode==='paper'?'m8ca4ee4753':'product.tagline');root.classList.toggle('office-terminal',page()==='/office'&&authorized());
- if(page()==='/'){viewKey='landing';root.innerHTML=landingView(authorized());return;}
+ if(page()==='/'){viewKey='landing';root.innerHTML=landingView(authorized());disposeLanding=mountLandingEffects(root);return;}
  if(!authorized()){
   viewKey='guest';root.innerHTML=`<section class="workspace-gate"><span class="strategy-symbol">✦</span><h1>${(th("m97e0d75da0"))}</h1><p>${(th("m745affee3c"))}</p><div><button class="ws-primary" data-auth="register">${(th("m3505fbbdaa"))}</button><button class="ws-secondary" data-auth="login">${(th("m2b0abae625"))}</button></div></section>`;return;
  }
@@ -156,7 +159,7 @@ window.addEventListener('account:session',event=>{
 });
 window.addEventListener('account:authenticated',()=>{if(accountDialog.open)accountDialog.close();navigate('/workspace');});
 window.addEventListener('popstate',()=>{invalidate();viewKey='';detail=null;scan=null;detailLoading=false;selection.runId='';render();void refresh();});
-window.addEventListener('pagehide',()=>{disposed=true;invalidate();});
+window.addEventListener('pagehide',()=>{disposed=true;disposeLanding?.();disposeLanding=null;invalidate();});
 window.addEventListener('pageshow',event=>{if(event.persisted){disposed=false;void initialize();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
 async function initialize(){const current=version;try{const next=await getAccountSession();if(current!==version||disposed)return;acceptIdentity(next);}catch{if(current!==version||disposed)return;failure=tr("m4c03c37072");}render();void refresh();}

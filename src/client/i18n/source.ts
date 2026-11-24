@@ -667,4 +667,11 @@ export const sourceMessages:Record<string,string>={
   "funded.ledgerBlocked": "账本核验失败，已暂停新增交易，请联系支持。",
   "product.tagline": "策略有迹可循 · AI 协同交易",
   "product.settlement": "交易按行情在内部账本结算，不在链上持有代币。策略运行不保证收益。",
+  "home.metricsTitle": "平台概览",
+  "home.tradeVolume": "累计策略交易额",
+  "home.deposits": "累计确认存入资金",
+  "home.loading": "读取中…",
+  "home.unavailable": "暂不可用",
+  "home.usdEquivalent": "美元等值",
+  "home.disclosure": "数据来自平台内部账本；存入金额仅统计已确认的 USDT 与 USDC，不代表链上成交量或平台资产。",
 };

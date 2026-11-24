@@ -667,4 +667,11 @@ export default {
   "funded.ledgerBlocked": "帳本核驗失敗，已暫停新增交易，請聯絡支援。",
   "product.tagline": "策略有跡可循 · AI 協同交易",
   "product.settlement": "交易依行情在內部帳本結算，不在鏈上持有代幣。策略運行不保證收益。",
+  'home.metricsTitle': '平台總覽',
+  'home.tradeVolume': '累計策略交易額',
+  'home.deposits': '累計確認存入資金',
+  'home.loading': '讀取中…',
+  'home.unavailable': '暫不可用',
+  'home.usdEquivalent': '美元等值',
+  'home.disclosure': '資料來自平台內部帳本；存入金額僅統計已確認的 USDT 與 USDC，不代表鏈上成交量或平台資產。',
 } as Record<string,string>;

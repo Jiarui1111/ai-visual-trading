@@ -667,4 +667,11 @@ export default {
   "funded.ledgerBlocked": "Ledger verification failed. New trades are paused; contact support.",
   "product.tagline": "Traceable strategies · AI trading teams",
   "product.settlement": "Trades settle internally using market quotes; no on-chain tokens are held. Strategy returns are not guaranteed.",
+  'home.metricsTitle': 'ภาพรวมแพลตฟอร์ม',
+  'home.tradeVolume': 'ปริมาณการซื้อขายกลยุทธ์สะสม',
+  'home.deposits': 'ยอดฝากที่ยืนยันแล้ว',
+  'home.loading': 'กำลังโหลด…',
+  'home.unavailable': 'ไม่พร้อมใช้งาน',
+  'home.usdEquivalent': 'เทียบเท่า USD',
+  'home.disclosure': 'ข้อมูลจากบัญชีแยกประเภทภายใน ยอดฝากนับเฉพาะ USDT และ USDC ที่ยืนยันแล้ว ไม่ใช่ปริมาณบนเชนหรือสินทรัพย์ของแพลตฟอร์ม',
 } as Record<string,string>;
