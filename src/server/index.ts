@@ -2,6 +2,8 @@ import {FundedStrategyStore} from './funded/strategyStore.ts';
 import {createFundedRuntimeFactory} from './funded/runtime.ts';
 import {localDocumentRedirect} from './identity/localOrigin.ts';
 import {handleWithdrawalRequest} from './api/withdrawals.ts';
+import {handlePublicMetricsRequest} from './api/publicMetrics.ts';
+import type {DatabaseSync} from 'node:sqlite';
 import type {WithdrawalService} from './withdrawals/service.ts';
 import {handleFundingRequest} from './api/funding.ts';
 import {createFundingApplication} from './funding/application.ts';
@@ -51,7 +53,7 @@ const securityHeaders = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://gmgn.ai https://*.gmgn.ai; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
 };
 
-export function createApplicationServer(publicDirectory: string, observation?: ObservationView, account?:AccountApplication,strategies?:StrategyService,funding?:FundingService,withdrawals?:WithdrawalService): Server {
+export function createApplicationServer(publicDirectory: string, observation?: ObservationView, account?:AccountApplication,strategies?:StrategyService,funding?:FundingService,withdrawals?:WithdrawalService,metricsDatabase?:DatabaseSync): Server {
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://localhost');
@@ -68,7 +70,7 @@ export function createApplicationServer(publicDirectory: string, observation?: O
         response.end(Buffer.from(await accountResponse.arrayBuffer()));return;
       }
       const apiRequest = new Request(url, { method: request.method });
-      const apiResponse = handleObservationRequest(apiRequest, observation) ?? handleApiRequest(apiRequest);
+      const apiResponse = handlePublicMetricsRequest(apiRequest,metricsDatabase) ?? handleObservationRequest(apiRequest, observation) ?? handleApiRequest(apiRequest);
       if (apiResponse) {
         response.writeHead(apiResponse.status, { ...securityHeaders, ...Object.fromEntries(apiResponse.headers) });
         response.end(Buffer.from(await apiResponse.arrayBuffer()));
@@ -119,7 +121,7 @@ if (executedDirectly) {
     if(!funded&&funds.store.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='funded_tasks'").get()&&funds.store.db.prepare("SELECT id FROM funded_tasks WHERE state NOT IN ('stopped','failed') LIMIT 1").get())throw Error('funded_mode_required');
     const historyService=funded?new StrategyService(registry,createStrategyRuntimeFactory(directory,dependencies)):undefined;
     const strategies=new StrategyService(funded??registry,funded?createFundedRuntimeFactory(directory,funds.store,funded,dependencies):createStrategyRuntimeFactory(directory,dependencies),Date.now,historyService);
-    const server=createApplicationServer(publicDirectory,undefined,account,strategies,funds.service,funds.withdrawals);
+    const server=createApplicationServer(publicDirectory,undefined,account,strategies,funds.service,funds.withdrawals,funds.store.db);
     let stopping = false;
     const shutdown = async () => {
       if (stopping) return;
