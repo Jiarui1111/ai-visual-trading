@@ -35,6 +35,9 @@ await Promise.all([
   copyFile(resolve(root, 'src/client/account/styles.css'), resolve(publicDir, 'account.css')),
   copyFile(resolve(root, 'src/client/workspace/styles.css'), resolve(publicDir, 'workspace.css')),
   copyFile(resolve(root, 'src/client/i18n/styles.css'), resolve(publicDir, 'i18n.css')),
+  copyFile(resolve(root, 'src/client/assets/brand-mark.svg'), resolve(publicDir, 'brand-mark.svg')),
+  copyFile(resolve(root, 'src/client/assets/brand-mark-light.svg'), resolve(publicDir, 'brand-mark-light.svg')),
+  copyFile(resolve(root, 'src/client/assets/apple-touch-icon.png'), resolve(publicDir, 'apple-touch-icon.png')),
 ]);
 
 console.log('Built client and server in dist/');
