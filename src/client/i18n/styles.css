@@ -4,3 +4,10 @@
 @media(max-width:370px){.product-header{padding-inline:10px;gap:6px}.product-header .product-brand{font-size:11px;max-width:125px;gap:6px}.product-header .product-mark{width:28px;height:28px}.product-header .account-trigger{padding:6px 7px;font-size:9px}.header-tools{gap:4px}.language-trigger{width:32px;min-width:32px}.language-dialog{padding:17px}.language-option{padding:9px;gap:5px}.language-option small{font-size:8px}.hero-actions .ws-primary,.hero-actions .ws-secondary{padding:11px 14px}.hero-copy h1{font-size:33px}.product-header .product-brand small{letter-spacing:.1em}.private-office .agent-grid{grid-template-columns:1fr 1fr}}
 /* Keep short state labels readable beside long translated strategy titles. */
 .strategy-card-head>.task-status{flex-shrink:0;max-width:100px;overflow-wrap:normal;word-break:normal;margin-left:0;margin-inline-start:auto}.task-status i{flex-shrink:0}.strategy-card-head .strategy-symbol{flex-shrink:0}.strategy-card-head>div{flex:1}
+
+/* Locale resilience for the shared product system */
+html,body{font-family:var(--font-sans)}
+:where(.product-page,.account-drawer,.admin-page) :where(button,a,label,p,span,strong,small,dt,dd){min-width:0}
+:where(.product-page,.account-drawer) :where(h1,h2,h3,p,label,button){overflow-wrap:anywhere}
+html[dir=rtl] .product-page,html[dir=rtl] .account-drawer{direction:rtl}
+html[dir=rtl] .product-page :where([dir=ltr],code,input[type=email]){direction:ltr;unicode-bidi:plaintext}

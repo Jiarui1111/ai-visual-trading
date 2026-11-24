@@ -1,10 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap');
-
-:root{font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:#f3f2f6;background:#080912;font-synthesis:none}
+:root{--canvas:#0d1016;--canvas-raised:#11151d;--surface:#151a23;--surface-raised:#1b222d;--surface-soft:#121720;--border:#28313d;--border-strong:#394656;--text:#edf1f6;--text-secondary:#aab5c3;--text-muted:#798697;--brand:#a993df;--brand-strong:#c2b2ed;--brand-soft:#262332;--positive:#68c6a2;--positive-soft:#192c27;--negative:#ee7f91;--negative-soft:#321e25;--warning:#e0b86f;--warning-soft:#302719;--focus:#c5b4f0;--radius-sm:8px;--radius-md:12px;--radius-lg:18px;--shadow-panel:0 16px 44px #0003;--font-sans:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;font-family:var(--font-sans);color:var(--text);background:var(--canvas);font-synthesis:none;text-rendering:optimizeLegibility}
 *{box-sizing:border-box}
-body{margin:0;min-width:320px;background:radial-gradient(circle at 50% -8%,#371329 0,#10101c 28%,#080912 66%);}
+body{margin:0;min-width:320px;background:var(--canvas);}
 button,input{font:inherit}button{cursor:pointer}
-.page-glow{pointer-events:none;position:fixed;inset:0;background:linear-gradient(90deg,rgba(232,65,151,.045),transparent 18%,transparent 82%,rgba(232,65,151,.045));z-index:0}
+.page-glow{pointer-events:none;position:fixed;inset:0;background:linear-gradient(180deg,#171d281f,transparent 44%);z-index:0}
 .shell{position:relative;z-index:1;max-width:1540px;margin:auto;padding:24px 24px 48px}
 .masthead{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:5px 3px 23px}
 .brand-wrap{display:flex;align-items:center;gap:16px}.brand-mark{height:53px;width:53px;display:grid;place-items:center;background:#f152a5;color:#0d0814;box-shadow:5px 5px 0 #8b285f;font-weight:800;font-size:35px;border-radius:11px;line-height:1}
@@ -54,3 +52,11 @@ h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:-.045em;line-height:1.1;font-w
 @media(max-width:700px){.observation-controls{gap:8px}.observation-controls select{min-width:0;flex:1}.observation-controls #syncStatus{flex-basis:100%;margin-left:0}.observation-stats{gap:15px;padding:16px;grid-template-columns:repeat(2,minmax(0,1fr))}.observation-stats strong{font-size:22px}.market-snapshot{padding:8px;gap:5px}.market-snapshot strong{font-size:11px}.market-snapshot small{font-size:6px}.market-snapshot p{font-size:7px}}
 
 .paper-account-content{padding:12px 16px}.paper-preview{margin:12px 0;padding:12px;border:1px solid #52314f}.paper-preview h3{font-size:12px;color:#67e2bb}.paper-account-content strong,.paper-preview strong{overflow-wrap:anywhere;min-width:0}
+
+/* Shared professional trading terminal foundation. */
+:root{color-scheme:dark}
+body,button,input,select,textarea{font-family:var(--font-sans)}
+button,input,select,textarea{font-variant-numeric:tabular-nums}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--focus)!important;outline-offset:3px}
+::selection{color:#0d1016;background:#b9a8e8}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

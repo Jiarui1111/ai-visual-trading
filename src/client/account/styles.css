@@ -58,3 +58,19 @@ html[dir=rtl] .account-drawer .direction-icon{transform:rotate(180deg)}
 @media(prefers-reduced-motion:reduce){.account-drawer button{transition:none}}
 .withdrawal-cash{display:flex;gap:12px;flex-wrap:wrap;padding:14px;background:#1c1d2b;border:1px solid #323246;border-radius:12px;font-size:11px;color:#9791ac}.withdrawal-cash span{display:flex;gap:8px;flex:1;min-width:100px}.withdrawal-cash b{color:#d8c9ed;overflow-wrap:anywhere}.withdrawal-amount{position:relative}.withdrawal-amount input{padding-inline-end:70px}.withdrawal-amount button{position:absolute;inset-inline-end:7px;top:4px;height:42px;border:0;background:transparent;color:#bba3de;font:inherit;font-size:11px}.withdrawal-confirm h3,.withdrawal-records h3{font-size:16px;color:#d4c7e4}.withdrawal-records{margin-top:30px;padding-top:20px;border-top:1px solid #333044}.withdrawal-records article{padding:16px;background:#191b27;border:1px solid #303244;border-radius:13px;margin:12px 0}.withdrawal-records header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:11px}.withdrawal-state{border:1px solid #5b4b71;border-radius:5px;padding:3px 6px;color:#cbb6e7;font-size:9px}.withdrawal-records strong{display:block;font-size:22px;color:#dfd3f0;margin:12px 0}.withdrawal-records code,.withdrawal-records small{display:block;font-size:10px;color:#9790ac;overflow-wrap:anywhere;margin:8px 0;line-height:1.8}.withdrawal-records p{font-size:10px;color:#ab9eb8}.withdrawal-records .account-secondary{margin-top:14px!important}.funding-balances .asset-frozen{grid-column:1/-1;color:#bca4cf;font-size:9px}.withdrawal-confirm .account-costs dt{white-space:normal;flex-shrink:1}.withdrawal-confirm .account-costs dd{max-width:70%}
 .account-drawer[data-mode=assets] .account-text-button{color:#bba3de}.account-drawer[data-mode=assets] .account-text-button:hover{color:#decbfb}
+
+/* Account and funding shared surface tokens */
+.account-drawer[data-mode=assets]{background:var(--canvas-raised);border-inline-start:1px solid var(--border);color:var(--text);box-shadow:-20px 0 56px #0005}
+.account-drawer[data-mode=assets] .account-drawer-header{background:var(--canvas-raised);border-color:var(--border)}
+.account-drawer .account-close,.account-drawer .account-back{background:var(--surface);border-color:var(--border-strong);color:var(--text-secondary)}
+.account-drawer .account-primary{background:var(--brand);border-color:var(--brand);color:#17131f;box-shadow:none}
+.account-drawer .account-secondary{background:var(--surface);border-color:var(--border-strong);color:var(--text-secondary)}
+.account-drawer[data-mode=assets] input,.account-drawer[data-mode=assets] textarea{background:var(--canvas);border-color:var(--border-strong);color:var(--text)}
+.account-drawer .account-menu{border-color:var(--border);color:var(--text-secondary)}
+.account-drawer[data-mode=assets] .account-paper-card,.account-paper-card,.funding-deposit,.funding-records article,.withdrawal-records article,.account-security,.funding-empty{background:var(--surface);border-color:var(--border)!important;border-radius:var(--radius-md)}
+.funding-balances>.asset-balance-card,.account-drawer[data-mode=assets] .account-costs,.funding-address{background:var(--surface-soft);border-color:var(--border);border-radius:var(--radius-md)}
+.funding-tabs{background:var(--surface-soft);border-color:var(--border);border-radius:var(--radius-md)}
+.funding-tabs button[aria-pressed=true],.funding-networks button[aria-pressed=true]{background:var(--brand-soft);border-color:#625678;color:var(--brand-strong);box-shadow:none}
+.funding-networks button{background:var(--surface-soft);border-color:var(--border-strong);color:var(--text-secondary)}
+.account-drawer[data-mode=assets] .account-primary:hover:not(:disabled){background:var(--brand-strong)}
+.account-drawer[data-mode=assets] [data-action=logout]{background:var(--negative-soft);border-color:#68404b;color:var(--negative)}
