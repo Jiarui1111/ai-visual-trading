@@ -8,6 +8,7 @@ import type { PaperAccountSnapshot, PaperEntryResult } from '../../shared/paperT
 import { escapeHtml } from '../render/html.ts';
 
 const dollars = (micros: number): string => `$${(micros / 1e6).toLocaleString(getLocale(), { maximumFractionDigits: 6 })}`;
+const signedDollars = (micros: number): string => micros > 0 ? `+${dollars(micros)}` : micros < 0 ? `-${dollars(Math.abs(micros))}` : dollars(0);
 const rows = (values: [string, string][]): string => values.map(([label, value]) => `<div class="evidence-row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('');
 const quantity = (atoms: string): string => {
   const digits = atoms.padStart(19, '0');
@@ -67,8 +68,12 @@ const orderToken=(symbol:string,imageUrl:string|undefined,showImage:boolean):str
 export function paperOrdersMarkup(account:PaperAccountSnapshot|undefined,historical:boolean,showTokenImages=false):string {
  if(historical)return `<div class="order-empty">${(th("ma3575b2353"))}</div>`;
  if(!account)return `<div class="order-empty">${(th("m46a4cabf48"))}</div>`;
- const entries=[...account.fills.map(f=>({time:f.createdAt,id:f.id,markup:`<div class="order-row"><span>${orderToken(f.symbol,f.imageUrl,showTokenImages)}${showTokenImages?' ':''}${(escapeHtml(f.createdAt))} ${(th("m85e1e8226a"))} ${(escapeHtml(f.symbol))}</span><strong>${(th("me679096865"))} ${(dollars(f.debitMicros))} ${(th("mae37c7aa72"))} ${(dollars(f.feeMicros))}</strong></div>`})),
-  ...(account.sales??[]).map(s=>({time:s.createdAt,id:s.id,markup:`<div class="order-row sell"><span>${orderToken(s.symbol,s.imageUrl,showTokenImages)}${showTokenImages?' ':''}${(escapeHtml(s.createdAt))} ${(th("m747734b1c6"))} ${(escapeHtml(s.symbol))} · ${(exitLabel(s.reason))}</span><strong>${(th("maa0c22bf14"))} ${(dollars(s.creditMicros))} ${(th("mae37c7aa72"))} ${(dollars(s.feeMicros))} ${(th("mdd73c47d7b"))} ${(dollars(s.pnlMicros))}</strong></div>`}))];
+ const entries=[...account.fills.map(f=>({time:f.createdAt,id:f.id,markup:showTokenImages
+  ?`<article class="office-execution-row buy"><div class="office-execution-asset">${orderToken(f.symbol,f.imageUrl,true)}<span><strong>${escapeHtml(f.symbol)} ${th("m85e1e8226a")}</strong><time>${escapeHtml(new Date(f.createdAt).toLocaleString(getLocale(),{hour12:false}))}</time></span></div><div><small>${th("me679096865")}</small><strong>${dollars(f.debitMicros)}</strong></div><div><small>${th("mae37c7aa72")}</small><strong>${dollars(f.feeMicros)}</strong></div><div><small>${th("mdd73c47d7b")}</small><strong>—</strong></div></article>`
+  :`<div class="order-row"><span>${(escapeHtml(f.createdAt))} ${(th("m85e1e8226a"))} ${(escapeHtml(f.symbol))}</span><strong>${(th("me679096865"))} ${(dollars(f.debitMicros))} ${(th("mae37c7aa72"))} ${(dollars(f.feeMicros))}</strong></div>`})),
+  ...(account.sales??[]).map(s=>({time:s.createdAt,id:s.id,markup:showTokenImages
+   ?`<article class="office-execution-row sell"><div class="office-execution-asset">${orderToken(s.symbol,s.imageUrl,true)}<span><strong>${escapeHtml(s.symbol)} ${(th("m747734b1c6"))} · ${exitLabel(s.reason)}</strong><time>${escapeHtml(new Date(s.createdAt).toLocaleString(getLocale(),{hour12:false}))}</time></span></div><div><small>${th("maa0c22bf14")}</small><strong>${dollars(s.creditMicros)}</strong></div><div><small>${th("mae37c7aa72")}</small><strong>${dollars(s.feeMicros)}</strong></div><div><small>${th("mdd73c47d7b")}</small><strong class="${s.pnlMicros>=0?'positive':'negative'}">${signedDollars(s.pnlMicros)}</strong></div></article>`
+   :`<div class="order-row sell"><span>${(escapeHtml(s.createdAt))} ${(th("m747734b1c6"))} ${(escapeHtml(s.symbol))} · ${(exitLabel(s.reason))}</span><strong>${(th("maa0c22bf14"))} ${(dollars(s.creditMicros))} ${(th("mae37c7aa72"))} ${(dollars(s.feeMicros))} ${(th("mdd73c47d7b"))} ${(dollars(s.pnlMicros))}</strong></div>`}))];
  return entries.sort((a,b)=>b.time.localeCompare(a.time)||b.id.localeCompare(a.id)).map(e=>e.markup).join('')||`<div class="order-empty">${(th("m5aff8c8cef"))}</div>`;
 }
 export function paperRiskRoleState(account:PaperAccountSnapshot|undefined) {
