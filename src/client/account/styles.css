@@ -101,3 +101,39 @@ html[dir=rtl] .account-drawer .direction-icon{transform:rotate(180deg)}
  .account-drawer-content{padding:22px 20px calc(28px + env(safe-area-inset-bottom))}
  .account-auth-heading h3{font-size:29px}
 }
+
+/* Funding, withdrawal, records, and profile details */
+.account-balance{background:linear-gradient(145deg,#1c222c,#171c25);border-color:var(--border-strong);border-radius:var(--radius-lg)}
+.account-balance-top,.account-balance-split span{color:var(--text-secondary)}
+.account-balance>strong,.account-balance-split b{color:var(--text);font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.account-balance>p,.account-balance-split span{color:var(--text-muted)}
+.account-balance-split{border-color:var(--border)}
+.account-status{background:var(--surface);border-color:var(--border-strong);color:var(--text-secondary);border-radius:999px}
+.account-actions button{background:var(--surface);border-color:var(--border-strong);border-radius:10px;color:var(--text-secondary)}
+.account-actions button:first-child{background:var(--brand-soft);border-color:#625678;color:var(--brand-strong)}
+.account-asset-chip{border-color:var(--border);background:var(--surface-soft);border-radius:10px;color:var(--text-muted)}
+.account-asset-chip b{color:var(--text-secondary)}
+.withdrawal-cash{background:var(--surface-soft);border-color:var(--border);border-radius:var(--radius-md);color:var(--text-secondary)}
+.withdrawal-cash b{color:var(--text);font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.withdrawal-amount button{color:var(--brand-strong)}
+.withdrawal-confirm h3,.withdrawal-records h3{color:var(--text);font-size:15px;font-weight:620}
+.withdrawal-records{border-color:var(--border)}
+.withdrawal-records article{background:var(--surface);border-color:var(--border);border-radius:var(--radius-md)}
+.withdrawal-records header,.withdrawal-records code,.withdrawal-records small{color:var(--text-secondary)}
+.withdrawal-records strong{color:var(--text);font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.withdrawal-state{background:var(--surface-soft);border-color:var(--border-strong);color:var(--text-secondary);border-radius:999px}
+.funding-selected{border-color:var(--border)}
+.funding-address{font-family:var(--font-mono);font-size:11px;overflow-wrap:anywhere}
+.funding-qr img{background:#fff;box-shadow:0 0 0 8px #fff;border-radius:8px}
+.funding-status-icon{background:var(--brand-soft);border-color:#4c435e;color:var(--brand-strong)}
+.account-empty,.funding-not-ready{color:var(--text-muted)}
+.account-profile-avatar{background:var(--brand-soft);border-color:#625678;color:var(--brand-strong)}
+.account-security h3,.account-security p{color:var(--text-secondary)}
+.account-costs{border-color:var(--border)}
+.account-costs dt{color:var(--text-muted)}
+.account-costs dd{color:var(--text-secondary)}
+@media(max-width:600px){
+ .account-balance{padding:18px}.account-actions{gap:9px}.account-actions button{min-height:48px;font-size:12px}
+ .withdrawal-cash{padding:12px;gap:8px}.withdrawal-cash span{min-width:calc(50% - 8px);font-size:10px}
+ .withdrawal-records article{padding:14px}.funding-address{font-size:10px}
+}
