@@ -5,7 +5,7 @@ export function landingView(authenticated:boolean):string {
   <canvas class="landing-network" aria-hidden="true"></canvas>
   <div class="hero-copy"><span class="ws-eyebrow"><i></i> YOUR AI TRADING WORKSPACE</span><h1><span class="hero-title-line">${(th("m9fafe4f5f1"))}</span><span class="hero-title-line">${(th("mf7bd858d5c"))}<span class="hero-title-accent">${(th("m90ba82ee95"))}</span></span></h1><p class="hero-description"><span class="hero-description-line">${(th("m0e912b44b4"))}</span><span class="hero-description-line">${(th("mad22197daf"))}</span></p>
   <div class="hero-actions"><button class="ws-primary" data-${(authenticated?'navigate="/workspace"':'auth="register"')}>${(authenticated?tr("me2584b8adb"):tr("m2a789ae25f"))} <span>↗</span></button><a class="ws-secondary" href="#how-it-works">${(th("m16958c3a36"))} <span>↓</span></a></div>
-  <div class="hero-support"><span>◈ SOLANA</span><span>${(th("mf80ad0296a"))}</span><span>${(th("m5bd55169ea"))}</span></div>
+  <div class="hero-support"><span>${(th("mf80ad0296a"))}</span><span>${(th("home.feature.team"))}</span><span>${(th("m5bd55169ea"))}</span></div>
   <div class="public-metrics" aria-label="${th('home.metricsTitle')}" aria-live="polite" aria-atomic="true" aria-busy="true">
    <article class="public-metric" data-public-metric="tradingVolume" data-state="loading"><span>${th('home.tradeVolume')}</span><strong>${th('home.loading')}</strong><small>${th('home.usdEquivalent')}</small></article>
    <article class="public-metric" data-public-metric="deposited" data-state="loading"><span>${th('home.deposits')}</span><strong>${th('home.loading')}</strong><small>${th('home.usdEquivalent')}</small></article>
