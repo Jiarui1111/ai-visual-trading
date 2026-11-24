@@ -673,5 +673,4 @@ export default {
   'home.loading': '読み込み中…',
   'home.unavailable': '利用できません',
   'home.usdEquivalent': '米ドル相当',
-  'home.disclosure': '数値は内部台帳に基づきます。入金額には確認済みの USDT と USDC のみを含み、オンチェーン取引量やプラットフォーム資産を示すものではありません。',
 } as Record<string,string>;

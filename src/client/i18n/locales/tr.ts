@@ -673,5 +673,4 @@ export default {
   'home.loading': 'Yükleniyor…',
   'home.unavailable': 'Kullanılamıyor',
   'home.usdEquivalent': 'USD karşılığı',
-  'home.disclosure': 'Veriler dahili defterden alınır. Yatırmalar yalnızca onaylanmış USDT ve USDC tutarlarını içerir; zincir üstü hacmi veya platform varlıklarını göstermez.',
 } as Record<string,string>;

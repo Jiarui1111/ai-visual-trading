@@ -673,5 +673,4 @@ export default {
   'home.loading': 'लोड हो रहा है…',
   'home.unavailable': 'उपलब्ध नहीं',
   'home.usdEquivalent': 'USD समतुल्य',
-  'home.disclosure': 'आंकड़े आंतरिक लेज़र से हैं। जमा में केवल पुष्ट USDT और USDC शामिल हैं; यह ऑन-चेन वॉल्यूम या प्लेटफ़ॉर्म की संपत्ति नहीं है।',
 } as Record<string,string>;

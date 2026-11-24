@@ -673,5 +673,4 @@ export default {
   'home.loading': 'Memuat…',
   'home.unavailable': 'Tidak tersedia',
   'home.usdEquivalent': 'Setara USD',
-  'home.disclosure': 'Angka berasal dari buku besar internal. Deposit hanya mencakup USDT dan USDC yang terkonfirmasi; bukan volume on-chain atau aset platform.',
 } as Record<string,string>;

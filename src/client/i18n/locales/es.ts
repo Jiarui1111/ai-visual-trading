@@ -673,5 +673,4 @@ export default {
   'home.loading': 'Cargando…',
   'home.unavailable': 'No disponible',
   'home.usdEquivalent': 'Equivalente en USD',
-  'home.disclosure': 'Cifras del libro interno. Los depósitos incluyen solo USDT y USDC confirmados; no representan volumen en cadena ni activos de la plataforma.',
 } as Record<string,string>;

@@ -673,5 +673,4 @@ export default {
   "home.loading": "Loading…",
   "home.unavailable": "Unavailable",
   "home.usdEquivalent": "USD equivalent",
-  "home.disclosure": "Figures come from the internal ledger. Deposits include confirmed USDT and USDC only; they are not on-chain volume or platform assets.",
 } as Record<string,string>;

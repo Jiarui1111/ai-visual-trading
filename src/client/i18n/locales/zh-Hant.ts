@@ -673,5 +673,4 @@ export default {
   'home.loading': '讀取中…',
   'home.unavailable': '暫不可用',
   'home.usdEquivalent': '美元等值',
-  'home.disclosure': '資料來自平台內部帳本；存入金額僅統計已確認的 USDT 與 USDC，不代表鏈上成交量或平台資產。',
 } as Record<string,string>;

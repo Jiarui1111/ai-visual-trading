@@ -673,5 +673,4 @@ export const sourceMessages:Record<string,string>={
   "home.loading": "读取中…",
   "home.unavailable": "暂不可用",
   "home.usdEquivalent": "美元等值",
-  "home.disclosure": "数据来自平台内部账本；存入金额仅统计已确认的 USDT 与 USDC，不代表链上成交量或平台资产。",
 };

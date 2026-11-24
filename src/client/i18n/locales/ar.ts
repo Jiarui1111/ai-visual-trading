@@ -673,5 +673,4 @@ export default {
   'home.loading': 'جارٍ التحميل…',
   'home.unavailable': 'غير متاح',
   'home.usdEquivalent': 'ما يعادله بالدولار',
-  'home.disclosure': 'الأرقام من السجل الداخلي. تشمل الإيداعات USDT وUSDC المؤكدة فقط، ولا تمثل حجم التداول على السلسلة أو أصول المنصة.',
 } as Record<string,string>;

@@ -673,5 +673,4 @@ export default {
   'home.loading': 'Wird geladen…',
   'home.unavailable': 'Nicht verfügbar',
   'home.usdEquivalent': 'USD-Gegenwert',
-  'home.disclosure': 'Die Zahlen stammen aus dem internen Hauptbuch. Einzahlungen umfassen nur bestätigte USDT und USDC und sind weder On-Chain-Volumen noch Plattformvermögen.',
 } as Record<string,string>;

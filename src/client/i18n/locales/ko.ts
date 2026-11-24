@@ -673,5 +673,4 @@ export default {
   'home.loading': '불러오는 중…',
   'home.unavailable': '사용할 수 없음',
   'home.usdEquivalent': 'USD 환산',
-  'home.disclosure': '수치는 내부 원장에서 집계됩니다. 입금액에는 확인된 USDT와 USDC만 포함되며 온체인 거래량이나 플랫폼 자산을 의미하지 않습니다.',
 } as Record<string,string>;

@@ -673,5 +673,4 @@ export default {
   'home.loading': 'Chargement…',
   'home.unavailable': 'Indisponible',
   'home.usdEquivalent': 'Équivalent USD',
-  'home.disclosure': 'Données issues du registre interne. Les dépôts incluent uniquement les USDT et USDC confirmés ; ils ne représentent ni le volume on-chain ni les actifs de la plateforme.',
 } as Record<string,string>;

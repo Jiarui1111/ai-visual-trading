@@ -673,5 +673,4 @@ export default {
   'home.loading': 'Laden…',
   'home.unavailable': 'Niet beschikbaar',
   'home.usdEquivalent': 'USD-equivalent',
-  'home.disclosure': 'Cijfers uit het interne grootboek. Stortingen omvatten alleen bevestigde USDT en USDC; dit is geen on-chain volume of platformvermogen.',
 } as Record<string,string>;

@@ -673,5 +673,4 @@ export default {
   'home.loading': 'Загрузка…',
   'home.unavailable': 'Недоступно',
   'home.usdEquivalent': 'Эквивалент в USD',
-  'home.disclosure': 'Данные внутреннего реестра. Депозиты включают только подтвержденные USDT и USDC и не являются ончейн-объемом или активами платформы.',
 } as Record<string,string>;

@@ -673,5 +673,4 @@ export default {
   'home.loading': 'กำลังโหลด…',
   'home.unavailable': 'ไม่พร้อมใช้งาน',
   'home.usdEquivalent': 'เทียบเท่า USD',
-  'home.disclosure': 'ข้อมูลจากบัญชีแยกประเภทภายใน ยอดฝากนับเฉพาะ USDT และ USDC ที่ยืนยันแล้ว ไม่ใช่ปริมาณบนเชนหรือสินทรัพย์ของแพลตฟอร์ม',
 } as Record<string,string>;

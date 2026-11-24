@@ -673,5 +673,4 @@ export default {
   'home.loading': 'Đang tải…',
   'home.unavailable': 'Không khả dụng',
   'home.usdEquivalent': 'Tương đương USD',
-  'home.disclosure': 'Số liệu lấy từ sổ cái nội bộ. Tiền nạp chỉ gồm USDT và USDC đã xác nhận; không phải khối lượng on-chain hay tài sản nền tảng.',
 } as Record<string,string>;

@@ -673,5 +673,4 @@ export default {
   'home.loading': 'Ładowanie…',
   'home.unavailable': 'Niedostępne',
   'home.usdEquivalent': 'Równowartość w USD',
-  'home.disclosure': 'Dane pochodzą z wewnętrznej księgi. Wpłaty obejmują tylko potwierdzone USDT i USDC; nie oznaczają wolumenu on-chain ani aktywów platformy.',
 } as Record<string,string>;
