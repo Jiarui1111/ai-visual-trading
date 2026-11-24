@@ -36,6 +36,7 @@ export function buildBuyPlan(run: ObservationRun, quote: PaperQuote, account: Pa
   const fee = ceilDivide(notional * BigInt(policy.feeBps), 10000n), debit = notional + fee;
   if (debit > budget || debit > cash) return reject('paper_budget_exceeded');
   return { id: `paper-plan:${proposal.id}`, runId: run.id, proposalId: proposal.id, tokenId: proposal.tokenId, symbol: selected.token.symbol,
+    ...(selected.token.imageUrl ? { imageUrl: selected.token.imageUrl } : {}),
     policyVersion: policy.version, createdAt: new Date(now).toISOString(), proposalCreatedAt: proposal.createdAt,
     accountVersion: account.version, cashBeforeMicros: account.cashMicros, sizeFactor: proposal.sizeFactor, quote: structuredClone(quote),
     budgetMicros: safeInteger(budget), notionalMicros: safeInteger(notional), feeMicros: safeInteger(fee), debitMicros: safeInteger(debit),

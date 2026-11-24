@@ -2,6 +2,7 @@ import type {PaperExitAssessment,PaperRiskState,PaperSale} from './paperTrading.
 import {isRecord} from './judgmentValidation.ts';
 import {isPaperQuote} from './paperTradingValidation.ts';
 import {PAPER_ENTRY_POLICY as entry,PAPER_EXIT_POLICY as policy} from './paperPolicy.ts';
+import { hasValidOptionalGmgnImageUrl } from './tokenImage.ts';
 const integer=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v);
 const money=(v:unknown):v is number=>integer(v)&&v>=0;
 const text=(v:unknown):v is string=>typeof v==='string'&&v.length>0&&v.length<=2000;
@@ -24,7 +25,7 @@ export function isExitAssessment(v:unknown):v is PaperExitAssessment {
   &&(v.reason==='manual_stop'||(stop?v.reason==='stop_loss':profit?v.reason==='take_profit':['hold','max_hold'].includes(String(v.reason))));
 }
 export function isPaperSale(v:unknown):v is PaperSale {
- return isExitAssessment(v)&&isRecord(v)&&v.reason!=='hold'&&v.id===`paper-sell:${v.positionId}`&&text(v.symbol)&&date(v.createdAt)
+ return isExitAssessment(v)&&isRecord(v)&&v.reason!=='hold'&&v.id===`paper-sell:${v.positionId}`&&text(v.symbol)&&hasValidOptionalGmgnImageUrl(v)&&date(v.createdAt)
   &&v.createdAt===v.checkedAt&&money(v.cashAfterMicros);
 }
 export function isPaperRisk(v:unknown):v is PaperRiskState {

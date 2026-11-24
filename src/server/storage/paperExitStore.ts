@@ -75,7 +75,7 @@ export class PaperExitStore {
    const cash=BigInt(String(account.cash_micros)),ledger=this.db.prepare('SELECT SUM(delta_micros) AS cash FROM paper_ledger').get()!;
    if(cash!==BigInt(String(ledger.cash)))throw new PaperTradingError('paper_ledger_inconsistent');
    const after=safeInteger(cash+BigInt(a.creditMicros));
-   const sale:PaperSale={...a,reason:a.reason,id:`paper-sell:${positionId}`,symbol:ctx.position.symbol,createdAt:a.checkedAt,cashAfterMicros:after};
+   const sale:PaperSale={...a,reason:a.reason,id:`paper-sell:${positionId}`,symbol:ctx.position.symbol,...(ctx.position.imageUrl?{imageUrl:ctx.position.imageUrl}:{}),createdAt:a.checkedAt,cashAfterMicros:after};
    this.db.prepare('INSERT INTO paper_sales(id,position_id,pnl_micros,payload) VALUES(?,?,?,?)').run(sale.id,positionId,sale.pnlMicros,JSON.stringify(sale));
    const closed=this.db.prepare("UPDATE paper_positions SET state='closed' WHERE id=? AND state='open'").run(positionId);if(Number(closed.changes)!==1)throw new PaperTradingError('paper_position_changed');
    this.db.prepare('UPDATE paper_accounts SET cash_micros=?,version=version+1 WHERE id=1').run(after);

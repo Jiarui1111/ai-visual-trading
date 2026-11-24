@@ -42,10 +42,10 @@
 - Add optional `ObservedToken.imageUrl?: string`.
 - Read the documented GMGN rank-row `logo` field and store only the sanitized result; retain the raw source snapshot as currently done.
 
-- [ ] Confirm the deployed rank response's `logo` uses `gmgn.ai` or a subdomain; record the observed origin without logging API credentials or full user data.
-- [ ] Implement the sanitizer to require HTTPS, an exact `gmgn.ai` apex/subdomain hostname boundary, no URL credentials, and a bounded URL length.
-- [ ] Add `imageUrl` to token normalization and validate it when present; invalid values must not invalidate otherwise usable token market data.
-- [ ] Run `npm run typecheck` and `npm run build`.
+- [x] Confirm the documented GMGN rank response exposes a `logo` field and its examples use the `gmgn.ai` domain; no live account response was queried.
+- [x] Implement the sanitizer to require HTTPS, an exact `gmgn.ai` apex/subdomain hostname boundary, no URL credentials, and a bounded URL length.
+- [x] Add `imageUrl` to token normalization and validate it when present; invalid values do not invalidate otherwise usable token market data.
+- [x] Run `npm run typecheck` and `npm run build`.
 
 ### Task 2: Preserve image metadata in transaction history
 
@@ -62,10 +62,10 @@
 - Add optional `imageUrl?: string` to `PaperBuyPlan`, `PaperFill`, `PaperPosition`, and `PaperSale`.
 - Every store copies the sanitized candidate image URL from the buy plan to its fill and position; sell data copies the URL from the position.
 
-- [ ] Extend plan construction and both account stores to persist the optional URL through buy, position, and sell records.
-- [ ] Extend validators to accept a valid optional GMGN URL and continue accepting legacy records with no `imageUrl`.
-- [ ] Confirm the URL is never used in ledger identity, deduplication, trade calculations, or position matching.
-- [ ] Run `npm run typecheck` and `npm run build`.
+- [x] Extend plan construction and both account stores to persist the optional URL through buy, position, and sell records.
+- [x] Extend validators to accept a valid optional GMGN URL and continue accepting legacy records with no `imageUrl`.
+- [x] Confirm the URL is never used in ledger identity, deduplication, trade calculations, or position matching.
+- [x] Run `npm run typecheck` and `npm run build`.
 
 ### Task 3: Render token images safely in the office
 
@@ -80,17 +80,17 @@
 - Keep `paperOrdersMarkup(account, historical)` compatible; add an optional `showTokenImages` boolean defaulting to `false`, and enable it for the office executions panel.
 - Render image plus a symbol-based fallback in the position and execution markup; a capture-phase image `error` handler hides failed images and reveals the fallback.
 
-- [ ] Add accessible, fixed-size, lazy-loaded coin images to position cards and office buy/sell rows; escape the URL and symbol in markup.
-- [ ] Add an image error fallback that works with the existing CSP, which disallows inline event handlers.
-- [ ] Style consistent circular icons and verify the layout remains usable at desktop and narrow mobile widths.
-- [ ] Add only `https://gmgn.ai` and `https://*.gmgn.ai` to the CSP `img-src` directive; leave scripts, connections, and other policies unchanged.
-- [ ] Run `npm run typecheck` and `npm run build`; inspect the changed render paths and CSP directive for the three logo states: valid, absent, and failed.
+- [x] Add accessible, fixed-size, lazy-loaded coin images to position cards and office buy/sell rows; escape the URL and symbol in markup.
+- [x] Add an image error fallback that works with the existing CSP, which disallows inline event handlers.
+- [x] Style consistent icons and mobile sizing for the office positions and executions panels.
+- [x] Add only `https://gmgn.ai` and `https://*.gmgn.ai` to the CSP `img-src` directive; leave scripts, connections, and other policies unchanged.
+- [x] Run `npm run typecheck` and `npm run build`; inspect the changed render paths and CSP directive for valid, absent, and failed image states.
 
 ### Task 4: Final compatibility review
 
 **Files:**
 - Review: all files changed in Tasks 1–3.
 
-- [ ] Check `git diff --check` and review the complete diff for unrelated accounting changes.
-- [ ] Confirm legacy records with no image metadata still render the fallback and remain usable.
-- [ ] Confirm the final CSP permits only the specified GMGN image hosts and image URLs remain absent from any financial calculation.
+- [x] Check `git diff --check` and review the complete diff for unrelated accounting changes.
+- [x] Confirm legacy records with no image metadata still render the fallback and remain usable.
+- [x] Confirm the final CSP permits only the specified GMGN image hosts and image URLs remain absent from any financial calculation.

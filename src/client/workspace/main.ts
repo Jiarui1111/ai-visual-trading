@@ -15,6 +15,10 @@ import {escapeHtml as e} from '../render/html.ts';
 import {workspaceView,historyView,metrics,status,taskActions,equityChart,officePortfolio,officeMetrics,fundedAvailability} from './view.ts';
 import {getWorkspace,getTask,getScan,startTask,stopTask,sellTask,AuthenticationRequired} from './api.ts';
 const root=document.getElementById('productApp')!;
+document.addEventListener('error',event=>{
+ const image=event.target;
+ if(image instanceof HTMLImageElement&&image.hasAttribute('data-token-image'))image.remove();
+},true);
 const stopDialog=document.getElementById('strategyStopDialog') as HTMLDialogElement;
 const sellDialog=document.getElementById('strategySellDialog') as HTMLDialogElement;
 let sellId='',sellPosition='',pendingSell:{task:string;position:string;key:string}|null=null;

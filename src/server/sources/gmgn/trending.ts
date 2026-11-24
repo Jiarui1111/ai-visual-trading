@@ -25,7 +25,7 @@ export class GmgnTrendingSource implements TrendingProvider {
       return [asTrendingToken({ source: this.name, address, symbol: row.symbol, sourceUrl, rank: index + 1,
         poolAddress: null, poolCreatedAt: null, scope: 'token', priceUsd: number(row.price),
         liquidityUsd: number(row.liquidity), marketCapUsd: number(row.market_cap), volume1hUsd: number(row.volume),
-        trades1h: number(row.swaps), priceChange1hPercent: signedNumber(row.price_change_percent), raw: row })];
+        trades1h: number(row.swaps), priceChange1hPercent: signedNumber(row.price_change_percent), imageUrl: row.logo, raw: row })];
     });
   }
 }

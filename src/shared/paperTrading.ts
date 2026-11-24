@@ -5,6 +5,7 @@ export interface PaperQuote {
 }
 export interface PaperBuyPlan {
   id: string; runId: string; proposalId: string; tokenId: string; symbol: string;
+  imageUrl?: string;
   policyVersion: 'paper-entry-v1'; createdAt: string; proposalCreatedAt: string;
   accountVersion: number; cashBeforeMicros: number; sizeFactor: number; quote: PaperQuote;
   budgetMicros: number; notionalMicros: number; feeMicros: number; debitMicros: number;
@@ -12,11 +13,13 @@ export interface PaperBuyPlan {
 }
 export interface PaperFill {
   id: string; planId: string; runId: string; proposalId: string; tokenId: string; symbol: string;
+  imageUrl?: string;
   policyVersion: 'paper-entry-v1'; createdAt: string; quantityAtoms: string; executionPricePicoUsd: string;
   notionalMicros: number; feeMicros: number; debitMicros: number; cashAfterMicros: number;
 }
 export interface PaperPosition {
   id: string; tokenId: string; symbol: string; openedAt: string;
+  imageUrl?: string;
   quantityAtoms: string; executionPricePicoUsd: string; costMicros: number;
 }
 export interface PaperAccountSnapshot {
@@ -40,7 +43,7 @@ export interface PaperExitAssessment {
   reason: PaperExitReason | 'hold';
 }
 export interface PaperSale extends Omit<PaperExitAssessment,'reason'> {
-  id: string; symbol: string; reason: PaperExitReason; createdAt: string; cashAfterMicros: number;
+  id: string; symbol: string; imageUrl?: string; reason: PaperExitReason; createdAt: string; cashAfterMicros: number;
 }
 export interface PaperRiskState {
   status: 'flat' | 'holding' | 'signal' | 'sold' | 'blocked' | 'error';

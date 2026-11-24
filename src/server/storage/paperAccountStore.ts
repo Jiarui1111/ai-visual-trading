@@ -84,10 +84,10 @@ export class PaperAccountStore {
       if (JSON.stringify(fresh) !== JSON.stringify(original)) throw new PaperTradingError('paper_plan_mismatch');
       const cashAfter = account.cashMicros - plan.debitMicros;
       const fill: PaperFill = { id:`paper-buy:${plan.proposalId}`,planId:plan.id,runId:plan.runId,proposalId:plan.proposalId,
-        tokenId:plan.tokenId,symbol:plan.symbol,policyVersion:plan.policyVersion,createdAt:new Date(now).toISOString(),
+        tokenId:plan.tokenId,symbol:plan.symbol,...(plan.imageUrl?{imageUrl:plan.imageUrl}:{}),policyVersion:plan.policyVersion,createdAt:new Date(now).toISOString(),
         quantityAtoms:plan.quantityAtoms,executionPricePicoUsd:plan.executionPricePicoUsd,
         notionalMicros:plan.notionalMicros,feeMicros:plan.feeMicros,debitMicros:plan.debitMicros,cashAfterMicros:cashAfter };
-      const position: PaperPosition = { id:fill.id,tokenId:fill.tokenId,symbol:fill.symbol,openedAt:fill.createdAt,
+      const position: PaperPosition = { id:fill.id,tokenId:fill.tokenId,symbol:fill.symbol,...(fill.imageUrl?{imageUrl:fill.imageUrl}:{}),openedAt:fill.createdAt,
         quantityAtoms:fill.quantityAtoms,executionPricePicoUsd:fill.executionPricePicoUsd,costMicros:fill.debitMicros };
       this.db.prepare('INSERT INTO paper_fills(id,plan_id,proposal_id,payload) VALUES(?,?,?,?)').run(fill.id,plan.id,plan.proposalId,JSON.stringify(fill));
       this.db.prepare("INSERT INTO paper_positions(id,state,payload) VALUES(?,'open',?)").run(fill.id,JSON.stringify(position));

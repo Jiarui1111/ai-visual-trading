@@ -5,6 +5,7 @@ import { hasValidReview, validChainJudgment, validDecision } from './aiDecisionV
 import { isGmgnEvidence } from './gmgnEvidenceValidation.ts';
 import { MARKET_PROVIDERS, type CandidateObservation, type ObservationRun, type ObservationSnapshot } from './observation.ts';
 import { roles } from './roles.ts';
+import { hasValidOptionalGmgnImageUrl } from './tokenImage.ts';
 
 type RecordValue = Record<string, unknown>;
 const record = (value: unknown): value is RecordValue => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -44,7 +45,7 @@ export function isObservationRun(value: unknown): value is ObservationRun {
     if (!record(candidate) || !record(candidate.token) || !member(candidate.status, ['rejected', 'waiting', 'incomplete', 'awaiting_review', 'review_passed'])
       || !text(candidate.reason) || !(candidate.nextReviewAt === null || date(candidate.nextReviewAt))) return false;
     const token = candidate.token;
-    if (token.chain !== 'solana' || !text(token.address) || token.id !== `solana:${token.address}` || !text(token.symbol)
+    if (token.chain !== 'solana' || !text(token.address) || token.id !== `solana:${token.address}` || !text(token.symbol) || !hasValidOptionalGmgnImageUrl(token)
       || !(token.poolAddress === null || text(token.poolAddress)) || !(token.poolCreatedAt === null || date(token.poolCreatedAt)) || !date(token.fetchedAt)
       || !provider(token.source) || !text(token.sourceUrl) || !record(token.sourceSnapshot)
       || !['priceUsd', 'liquidityUsd', 'volume24hUsd', 'marketCapUsd', 'trades24h'].every((key) => metric(token[key]))) return false;

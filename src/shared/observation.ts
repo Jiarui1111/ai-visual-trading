@@ -40,6 +40,7 @@ export interface ObservedToken {
   chain: 'solana';
   address: string;
   symbol: string;
+  imageUrl?: string;
   poolAddress: string | null;
   poolCreatedAt: string | null;
   fetchedAt: string;

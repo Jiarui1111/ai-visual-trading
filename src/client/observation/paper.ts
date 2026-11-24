@@ -62,11 +62,13 @@ export function paperEntryMarkup(result?: PaperEntryResult): string {
 
 export const exitLabel=(reason:string):string=>({hold:tr("m0921ad9728"),stop_loss:tr("m5331a0a346"),take_profit:tr("m63adcc562a"),max_hold:tr("m65c2651317"),manual_stop:tr("m601e6d2bac")}[reason]??reason);
 const riskLabel=(status:string):string=>({flat:tr("mc741c7a746"),holding:tr("me23dcee71d"),signal:tr("md875513f99"),sold:tr("m15299e70fe"),blocked:tr("m8f31a776d5"),error:tr("m4f6f06254d")}[status]??status);
-export function paperOrdersMarkup(account:PaperAccountSnapshot|undefined,historical:boolean):string {
+const orderToken=(symbol:string,imageUrl:string|undefined,showImage:boolean):string=>showImage
+ ? `<span class="order-token-icon" aria-hidden="true"><span>${escapeHtml(symbol.slice(0,2).toUpperCase())}</span>${imageUrl?`<img src="${escapeHtml(imageUrl)}" alt="" data-token-image loading="lazy" decoding="async">`:''}</span>`:'';
+export function paperOrdersMarkup(account:PaperAccountSnapshot|undefined,historical:boolean,showTokenImages=false):string {
  if(historical)return `<div class="order-empty">${(th("ma3575b2353"))}</div>`;
  if(!account)return `<div class="order-empty">${(th("m46a4cabf48"))}</div>`;
- const entries=[...account.fills.map(f=>({time:f.createdAt,id:f.id,markup:`<div class="order-row"><span>${(escapeHtml(f.createdAt))} ${(th("m85e1e8226a"))} ${(escapeHtml(f.symbol))}</span><strong>${(th("me679096865"))} ${(dollars(f.debitMicros))} ${(th("mae37c7aa72"))} ${(dollars(f.feeMicros))}</strong></div>`})),
-  ...(account.sales??[]).map(s=>({time:s.createdAt,id:s.id,markup:`<div class="order-row sell"><span>${(escapeHtml(s.createdAt))} ${(th("m747734b1c6"))} ${(escapeHtml(s.symbol))} · ${(exitLabel(s.reason))}</span><strong>${(th("maa0c22bf14"))} ${(dollars(s.creditMicros))} ${(th("mae37c7aa72"))} ${(dollars(s.feeMicros))} ${(th("mdd73c47d7b"))} ${(dollars(s.pnlMicros))}</strong></div>`}))];
+ const entries=[...account.fills.map(f=>({time:f.createdAt,id:f.id,markup:`<div class="order-row"><span>${orderToken(f.symbol,f.imageUrl,showTokenImages)}${showTokenImages?' ':''}${(escapeHtml(f.createdAt))} ${(th("m85e1e8226a"))} ${(escapeHtml(f.symbol))}</span><strong>${(th("me679096865"))} ${(dollars(f.debitMicros))} ${(th("mae37c7aa72"))} ${(dollars(f.feeMicros))}</strong></div>`})),
+  ...(account.sales??[]).map(s=>({time:s.createdAt,id:s.id,markup:`<div class="order-row sell"><span>${orderToken(s.symbol,s.imageUrl,showTokenImages)}${showTokenImages?' ':''}${(escapeHtml(s.createdAt))} ${(th("m747734b1c6"))} ${(escapeHtml(s.symbol))} · ${(exitLabel(s.reason))}</span><strong>${(th("maa0c22bf14"))} ${(dollars(s.creditMicros))} ${(th("mae37c7aa72"))} ${(dollars(s.feeMicros))} ${(th("mdd73c47d7b"))} ${(dollars(s.pnlMicros))}</strong></div>`}))];
  return entries.sort((a,b)=>b.time.localeCompare(a.time)||b.id.localeCompare(a.id)).map(e=>e.markup).join('')||`<div class="order-empty">${(th("m5aff8c8cef"))}</div>`;
 }
 export function paperRiskRoleState(account:PaperAccountSnapshot|undefined) {

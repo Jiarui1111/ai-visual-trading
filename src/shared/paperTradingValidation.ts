@@ -6,6 +6,7 @@ import type { ObservationRun } from './observation.ts';
 import type { PaperAccountSnapshot, PaperBuyPlan, PaperEntryResult, PaperFill, PaperPosition, PaperQuote } from './paperTrading.ts';
 import { isRecord } from './judgmentValidation.ts';
 import { PAPER_ENTRY_POLICY as policy } from './paperPolicy.ts';
+import { hasValidOptionalGmgnImageUrl } from './tokenImage.ts';
 const text = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
 const date = (v: unknown): v is string => text(v,100) && Number.isFinite(Date.parse(v));
 const money = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -21,7 +22,7 @@ export function isPaperQuote(v: unknown): v is PaperQuote {
 }
 export function isPaperBuyPlan(v: unknown): v is PaperBuyPlan {
   if (!isRecord(v) || !text(v.proposalId,100) || v.id!==`paper-plan:${v.proposalId}` || !text(v.runId) || !token(v.tokenId)
-    || !text(v.symbol,1000) || v.policyVersion!==policy.version || !date(v.createdAt) || !date(v.proposalCreatedAt)
+    || !text(v.symbol,1000) || !hasValidOptionalGmgnImageUrl(v) || v.policyVersion!==policy.version || !date(v.createdAt) || !date(v.proposalCreatedAt)
     || !money(v.accountVersion) || !money(v.cashBeforeMicros)
     || v.sizeFactor!==.6 && v.sizeFactor!==.24 || !isPaperQuote(v.quote) || v.quote.liquidityMicros<=policy.minimumLiquidityMicros || v.quote.tokenId!==v.tokenId
     || v.feeBps!==policy.feeBps || v.slippageBps!==policy.slippageBps || !executionPrice(v.executionPricePicoUsd) || !positiveInteger(v.quantityAtoms,80)
@@ -41,7 +42,7 @@ export function isPaperBuyPlan(v: unknown): v is PaperBuyPlan {
 }
 export function isPaperFill(v: unknown): v is PaperFill {
   if(!isRecord(v) || !text(v.proposalId,100) || v.id!==`paper-buy:${v.proposalId}` || v.planId!==`paper-plan:${v.proposalId}`
-    || !text(v.runId) || !token(v.tokenId) || !text(v.symbol,1000) || v.policyVersion!==policy.version || !date(v.createdAt)
+    || !text(v.runId) || !token(v.tokenId) || !text(v.symbol,1000) || !hasValidOptionalGmgnImageUrl(v) || v.policyVersion!==policy.version || !date(v.createdAt)
     || !positiveInteger(v.quantityAtoms,80) || !executionPrice(v.executionPricePicoUsd)
     || !money(v.notionalMicros) || !money(v.feeMicros) || !money(v.debitMicros) || !money(v.cashAfterMicros)) return false;
   const n=ceil(BigInt(v.quantityAtoms)*BigInt(v.executionPricePicoUsd),10n**24n);
@@ -49,7 +50,7 @@ export function isPaperFill(v: unknown): v is PaperFill {
     && v.debitMicros===v.notionalMicros+v.feeMicros && Number.isSafeInteger(v.cashAfterMicros+v.debitMicros);
 }
 function isPosition(v: unknown): v is PaperPosition {
-  return isRecord(v) && text(v.id) && token(v.tokenId) && text(v.symbol,1000) && date(v.openedAt)
+  return isRecord(v) && text(v.id) && token(v.tokenId) && text(v.symbol,1000) && hasValidOptionalGmgnImageUrl(v) && date(v.openedAt)
     && positiveInteger(v.quantityAtoms,80) && executionPrice(v.executionPricePicoUsd) && money(v.costMicros) && v.costMicros>0;
 }
 export function isPaperAccount(v: unknown): v is PaperAccountSnapshot {
