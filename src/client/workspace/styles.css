@@ -255,3 +255,94 @@
  .team-preview article{border-radius:11px}.history-task{border-radius:11px}
 }
 @media(max-width:390px){.product-main{padding-inline:14px}.strategy-setup,.strategy-summary,.strategy-rules{padding:16px}.strategy-card-head{gap:9px}.task-status{font-size:10px;padding:5px 8px}.workspace-metrics article{padding:12px 10px}.workspace-metrics strong{font-size:18px}}
+
+/* Trading office and portfolio presentation */
+.office-terminal .office-task-banner{background:var(--surface);border-color:var(--border);color:var(--text-secondary);border-radius:var(--radius-md)}
+.office-terminal .workspace-metrics{background:var(--surface);border-color:var(--border)}
+.office-terminal .office-board{background:var(--surface);border-color:var(--border-strong);border-radius:var(--radius-lg);box-shadow:var(--shadow-panel)}
+.office-terminal .board-head{background:var(--surface);border-color:var(--border);padding:17px 20px}
+.office-terminal .board-head h2{color:var(--text);font-size:16px;font-weight:620}
+.office-terminal .section-kicker{color:var(--text-muted);letter-spacing:.12em}
+.office-terminal .phase-chip{background:var(--surface-soft);border-color:var(--border-strong);color:var(--text-secondary);border-radius:999px}
+.office-terminal .pulse-dot{background:var(--positive);box-shadow:none}
+.office-terminal .office-scene{height:436px;background:linear-gradient(180deg,#141b25,#11161e 63%,#10141b);filter:none}
+.office-terminal .office-scene:before{background:linear-gradient(90deg,transparent,transparent);opacity:0}
+.office-terminal .scene-scanlines,.office-terminal .wall-label,.office-terminal .side-monitor,.office-terminal .office-floor-grid,.office-terminal .floor-caption{display:none}
+.office-terminal .main-screen{top:20px;width:min(56%,640px);height:190px;border:1px solid var(--border-strong);border-bottom:4px solid #394555;border-radius:12px;background:#0d1219;box-shadow:0 12px 28px #0003;overflow:hidden}
+.office-terminal .main-screen:after{height:5px;background:#394555;bottom:-9px}
+.office-terminal .screen-top,.office-terminal .screen-bottom{color:var(--text-muted);font-family:var(--font-mono);font-size:10px;letter-spacing:.02em;border-color:var(--border)}
+.office-terminal .screen-logo,.office-terminal .screen-top span:last-child{color:var(--brand-strong)}
+.office-terminal .screen-bottom span:last-child{color:var(--text-secondary)}
+.office-terminal .workstations{left:8%;right:8%;bottom:25px;gap:12px 14px}
+.office-terminal .station{color:var(--text-secondary)}
+.office-terminal .station-name{font-family:var(--font-sans);font-size:10px;letter-spacing:.02em;color:var(--text-muted);text-shadow:none}
+.office-terminal .station.active .station-name{color:var(--brand-strong);text-shadow:none}
+.office-terminal .station-avatar{box-shadow:inset -4px -4px #0002,0 0 0 3px #1b222d,0 5px 0 #0b1017;border-radius:12px}
+.office-terminal .station.active .station-avatar{animation:none;box-shadow:inset -4px -4px #0002,0 0 0 3px #282332,0 0 0 5px #a993df33}
+.office-terminal .station-body{box-shadow:none;opacity:.8}
+.office-terminal .station-desk{background:linear-gradient(180deg,#26313e,#1b232e);border-color:#3c4958;box-shadow:0 5px 0 #0d1219;border-radius:8px;transform:none}
+.office-terminal .station-desk:before{background:#111821;border-color:#344252;box-shadow:none;border-radius:4px}
+.office-terminal .station-desk:after{background:var(--brand);box-shadow:none;opacity:.7;border-radius:50%}
+.office-terminal .portfolio-panel,.office-terminal .live-trades-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-panel)}
+.office-terminal .portfolio-heading{padding:17px 20px;border-color:var(--border);background:var(--surface)}
+.office-terminal .portfolio-heading h2{font-size:16px;font-weight:620;color:var(--text)}
+.office-terminal .portfolio-context{color:var(--text-muted);font-size:11px}
+.office-terminal .position-count{background:var(--brand-soft);color:var(--brand-strong);border:1px solid #4c435e;border-radius:999px}
+.office-terminal .position-table-head{background:var(--surface-soft);border-color:var(--border);color:var(--text-muted);font-size:10px}
+.office-terminal .office-position-row{grid-template-columns:minmax(155px,1.2fr) minmax(78px,.7fr) minmax(80px,.72fr) minmax(125px,1fr) minmax(98px,.82fr) minmax(100px,.82fr) minmax(90px,.65fr);column-gap:10px;border-color:var(--border);min-height:92px;padding:13px 16px;background:transparent}
+.office-terminal .office-position-row:hover{background:#ffffff03}
+.office-terminal .office-position-token-copy h3{font-size:14px;color:var(--text);font-weight:620}
+.office-terminal .office-position-token-copy>span{font-size:10px;color:var(--text-muted)}
+.office-terminal .office-position-token-copy .position-contract{color:var(--text-muted);font-size:9px}
+.office-terminal .position-fields dd{color:var(--text-secondary);font-family:var(--font-mono);font-size:11px;font-variant-numeric:tabular-nums}
+.office-terminal .office-position-price>span{gap:5px}
+.office-terminal .office-position-price small{color:var(--text-muted);font-size:9px}
+.office-terminal .office-position-price strong{color:var(--text-secondary);font-family:var(--font-mono);font-size:10px;font-variant-numeric:tabular-nums}
+.office-terminal .position-profit strong{font-size:19px;font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.office-terminal .position-profit small{font-family:var(--font-mono);font-size:10px}
+.office-terminal .position-profit.unpriced{color:var(--text-muted)}
+.office-terminal .position-sell{background:var(--negative-soft);border-color:#68404b;color:#f0a5af;border-radius:9px;font-size:11px;min-height:40px;padding:8px 10px}
+.office-terminal .position-sell:hover:not(:disabled){background:#40242b;border-color:#8a5360}
+.office-terminal .position-quote-warning{color:var(--warning)}
+.office-terminal .office-position-update{color:var(--text-muted);font-size:9px}
+.office-terminal .portfolio-controls{border-color:var(--border);padding:14px 18px}
+.office-terminal .position-exit{background:var(--negative-soft);border-color:#68404b;color:#f0a5af;border-radius:9px}
+.office-terminal .portfolio-footnote{border-color:var(--border);background:var(--surface-soft);color:var(--text-muted)}
+.office-terminal .live-trades-list{max-height:420px}
+.office-terminal .live-trades-list .order-row{border-color:var(--border);border-radius:0;border-inline-start-width:3px}
+.office-terminal .office-execution-row{border-color:var(--border);color:var(--text-secondary)}
+.office-terminal .office-execution-row small{color:var(--text-muted)}
+.office-terminal .office-disclosure,.office-terminal .office-disclosure>summary{background:var(--surface);border-color:var(--border);color:var(--text-secondary)}
+.office-terminal .performance,.office-terminal .detail-panel,.office-terminal .activity-panel{background:var(--surface);border-color:var(--border);border-radius:var(--radius-md)}
+.office-terminal .office-mini-header{border-color:var(--border);color:var(--text-secondary)}
+.office-terminal .topline{background:var(--surface);border-color:var(--border);border-radius:var(--radius-md);color:var(--text-secondary)}
+.office-terminal .observation-controls select,.office-terminal .observation-controls button{background:var(--surface);border-color:var(--border-strong);color:var(--text-secondary);border-radius:9px}
+.office-terminal .observation-alert{background:var(--surface);border-color:var(--border);color:var(--text-secondary)}
+@media(max-width:900px){
+ .office-terminal .office-position-row{grid-template-columns:minmax(140px,1.15fr) repeat(3,minmax(74px,.7fr)) minmax(86px,.78fr) minmax(90px,.8fr) minmax(82px,.6fr);column-gap:8px;padding-inline:12px}
+ .office-terminal .office-position-row .position-fields dd{font-size:10px}
+ .office-terminal .office-position-token-copy .position-contract{max-width:150px}
+}
+@media(max-width:640px){
+ .office-terminal .office-scene{height:370px;border-radius:0 0 12px 12px}
+ .office-terminal .main-screen{top:14px;left:5%;transform:none;width:90%;height:158px;border-width:1px;border-bottom-width:3px}
+ .office-terminal .screen-top,.office-terminal .screen-bottom{height:25px;padding-inline:8px;font-size:9px}
+ .office-terminal .workstations{left:5%;right:5%;bottom:19px;gap:7px 5px;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .office-terminal .station{min-height:59px}
+ .office-terminal .station-avatar{width:32px;height:32px;font-size:18px;border-radius:10px}
+ .office-terminal .station-body,.office-terminal .station-desk{display:none}
+ .office-terminal .station-name{margin-top:5px;font-size:9px;line-height:1.3;overflow-wrap:anywhere}
+ .office-terminal .portfolio-heading{padding:14px 15px}
+ .office-terminal .office-position-row{grid-template-columns:minmax(0,1fr) minmax(110px,.7fr);gap:10px 12px;padding:14px}
+ .office-terminal .office-position-row .position-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1;gap:9px 12px}
+ .office-terminal .office-position-row .position-fields dt{display:block;color:var(--text-muted);font-size:9px}
+ .office-terminal .office-position-row .position-fields dd{font-size:11px;overflow-wrap:anywhere}
+ .office-terminal .office-position-row .office-position-price>span{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+ .office-terminal .office-position-row .position-profit{grid-column:1;grid-row:auto;text-align:start}
+ .office-terminal .office-position-row .position-profit strong{font-size:17px}
+ .office-terminal .office-position-action{grid-column:2;grid-row:auto;align-self:center}
+ .office-terminal .office-position-update{grid-column:1/-1;grid-row:auto;display:flex;flex-direction:column;gap:4px;font-size:9px}
+ .office-terminal .position-contract{font-size:9px}
+ .office-terminal .live-trades-list{max-height:none}
+}
+@media(max-width:360px){.office-terminal .office-scene{height:348px}.office-terminal .workstations{left:3%;right:3%;gap:6px 2px}.office-terminal .station-name{font-size:8px}.office-terminal .office-position-row{padding:12px 10px;grid-template-columns:minmax(0,1fr) minmax(96px,.7fr)}}
