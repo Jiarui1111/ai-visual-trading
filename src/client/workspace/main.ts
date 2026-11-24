@@ -11,6 +11,7 @@ import {roles} from '../../shared/roles.ts';
 import {getAccountSession} from '../account/api.ts';
 import {landingView} from '../landing/view.ts';
 import {mountLandingEffects} from '../landing/effects.ts';
+import {setWorkspaceAtmosphereEnabled} from './atmosphere.ts';
 import {renderObservation} from '../observation/render.ts';
 import {escapeHtml as e} from '../render/html.ts';
 import {workspaceView,historyView,metrics,status,taskActions,equityChart,officePortfolio,officeMetrics,fundedAvailability} from './view.ts';
@@ -50,6 +51,7 @@ function nav(){
  const mobile=document.getElementById('mobileNavigation')!;mobile.hidden=!authorized();
  mobile.innerHTML=paths.map(([path,label,icon])=>`<a href="${path}" data-navigate="${path}"${page()===path?' aria-current="page"':''}><span>${icon}</span>${label}</a>`).join('')+`<button type="button" data-account><span>◎</span>${(th("m061246bd31"))}</button>`;
  document.body.classList.toggle('signed-in',authorized());
+ setWorkspaceAtmosphereEnabled(authorized()&&page()!=='/');
 }
 function message(){const box=document.getElementById('workspaceMessage');if(box){box.innerHTML=`${failure?`<p class="ws-error" role="alert">${e(trText(failure))}</p>`:''}${notice?`<p class="ws-notice" role="status">${e(trText(notice))}</p>`:''}`;}}
 function organizeOffice(){
