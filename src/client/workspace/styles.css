@@ -148,7 +148,7 @@
 .landing-hero{padding:76px 0 66px;gap:48px}
 .landing-hero:before{display:none}
 .hero-copy h1{font-weight:620;line-height:1.17;letter-spacing:-.04em;margin:18px 0}
-.hero-copy h1>span{display:inline;color:var(--brand-strong);background:none}
+.hero-copy h1>span{display:block;color:var(--brand-strong);background:none}
 .hero-description{max-width:540px;color:var(--text-secondary);line-height:1.8}
 .hero-actions{margin-top:26px}
 .hero-actions .ws-primary,.hero-actions .ws-secondary{min-height:48px;border-radius:10px}
@@ -288,7 +288,7 @@
 .office-terminal .portfolio-heading h2{font-size:16px;font-weight:620;color:var(--text)}
 .office-terminal .portfolio-context{color:var(--text-muted);font-size:11px}
 .office-terminal .position-count{background:var(--brand-soft);color:var(--brand-strong);border:1px solid #4c435e;border-radius:999px}
-.office-terminal .position-table-head{background:var(--surface-soft);border-color:var(--border);color:var(--text-muted);font-size:10px}
+.office-terminal .position-table-head{grid-template-columns:minmax(155px,1.2fr) minmax(78px,.7fr) minmax(80px,.72fr) minmax(125px,1fr) minmax(98px,.82fr) minmax(100px,.82fr) minmax(90px,.65fr);column-gap:10px;padding-inline:16px;background:var(--surface-soft);border-color:var(--border);color:var(--text-muted);font-size:10px}
 .office-terminal .office-position-row{grid-template-columns:minmax(155px,1.2fr) minmax(78px,.7fr) minmax(80px,.72fr) minmax(125px,1fr) minmax(98px,.82fr) minmax(100px,.82fr) minmax(90px,.65fr);column-gap:10px;border-color:var(--border);min-height:92px;padding:13px 16px;background:transparent}
 .office-terminal .office-position-row:hover{background:#ffffff03}
 .office-terminal .office-position-token-copy h3{font-size:14px;color:var(--text);font-weight:620}
@@ -318,9 +318,16 @@
 .office-terminal .topline{background:var(--surface);border-color:var(--border);border-radius:var(--radius-md);color:var(--text-secondary)}
 .office-terminal .observation-controls select,.office-terminal .observation-controls button{background:var(--surface);border-color:var(--border-strong);color:var(--text-secondary);border-radius:9px}
 .office-terminal .observation-alert{background:var(--surface);border-color:var(--border);color:var(--text-secondary)}
-@media(max-width:900px){
- .office-terminal .office-position-row{grid-template-columns:minmax(140px,1.15fr) repeat(3,minmax(74px,.7fr)) minmax(86px,.78fr) minmax(90px,.8fr) minmax(82px,.6fr);column-gap:8px;padding-inline:12px}
- .office-terminal .office-position-row .position-fields dd{font-size:10px}
+@media(max-width:1000px){
+ .office-terminal .office-position-row{grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;padding-inline:16px}
+ .office-terminal .office-position-row .position-fields{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px 15px;margin:0;padding:10px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+ .office-terminal .office-position-row .position-fields>div{text-align:start}
+ .office-terminal .office-position-row .position-fields dt{display:block;color:var(--text-muted);font-size:9px;margin-bottom:3px}
+ .office-terminal .office-position-row .position-fields dd{font-size:11px}
+ .office-terminal .office-position-row .office-position-price>span{justify-content:flex-start}
+ .office-terminal .office-position-row .position-profit{grid-column:1;grid-row:3;text-align:start}
+ .office-terminal .office-position-action{grid-column:2;grid-row:3}
+ .office-terminal .office-position-update{grid-column:1/-1;grid-row:4}
  .office-terminal .office-position-token-copy .position-contract{max-width:150px}
 }
 @media(max-width:640px){
