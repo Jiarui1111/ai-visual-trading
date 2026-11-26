@@ -29,6 +29,10 @@
 
 ## Findings
 
-No Critical or High findings identified in the static review. Automated tests were intentionally not run under the workspace instruction; implementation verification used typecheck, build and diff checks.
+No Critical or High findings identified in the static review. The independent reviewer identified one minor login throttling issue: oversized credentials were counted but skipped the rate-limit lookup. This was fixed by applying the bounded username/requester throttling check before size rejection.
+
+The reviewer also asked whether every admin must map to an existing identity user. This is intentional: withdrawal email verification and the existing payout allowlist are tied to that identity, as required by the approved design and documented provisioning flow. Configuration changes are loaded on restart; each authenticated request checks the current in-memory configured actor, so removed or remapped actors cannot authorize after restart. Admin SQLite sidecars reside under the private `0700` data directory.
+
+Automated tests were intentionally not run under the workspace instruction; implementation verification used typecheck, build and diff checks.
 
 **Review status:** PASS — static review; automated coverage remains unverified.

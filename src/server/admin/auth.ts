@@ -44,10 +44,10 @@ export class AdminAuth {
     const username=typeof usernameValue==='string'?usernameValue.trim():'';
     const password=typeof passwordValue==='string'?passwordValue:'';
     const requester=typeof requesterValue==='string'&&requesterValue.length<=200?requesterValue:'unknown';
-    const normalized=username.toLowerCase();
-    if(username.length>64||password.length>1024){this.store.recordLoginFailure(normalized,requester,this.now());throw new Error('admin_invalid_credentials');}
+    const normalized=username.toLowerCase().slice(0,64);
     const now=this.now();
     if(this.store.rateLimited(normalized,requester,now)){this.store.recordLoginRejected(normalized,now);throw new Error('admin_rate_limited');}
+    if(username.length>64||password.length>1024){this.store.recordLoginFailure(normalized,requester,now);throw new Error('admin_invalid_credentials');}
     const credential=this.credential(username);
     const encoded=credential?.passwordHash??await this.dummyPasswordHash();
     let valid=false;
