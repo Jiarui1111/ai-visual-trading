@@ -1,4 +1,5 @@
 import type {PaperLedgerEntry} from './paperLedger.ts';
+import type {ExitPolicySnapshot} from './exitPolicy.ts';
 export interface PaperQuote {
   source: 'GMGN'; tokenId: string; poolAddress: string; fetchedAt: string;
   pricePicoUsd: string; liquidityMicros: number;
@@ -38,6 +39,8 @@ export type PaperEntryResult = { status: 'preview'; reason: string; plan: PaperB
 export type PaperExitReason = 'stop_loss' | 'take_profit' | 'max_hold' | 'manual_stop';
 export interface PaperExitAssessment {
   policyVersion: 'paper-exit-v1'; positionId: string; tokenId: string; checkedAt: string;
+  exitPolicy?:ExitPolicySnapshot;
+  openedAt?:string;
   quote: PaperQuote; quantityAtoms: string; executionPricePicoUsd: string;
   notionalMicros: number; feeMicros: number; creditMicros: number; costMicros: number; pnlMicros: number;
   reason: PaperExitReason | 'hold';

@@ -7,12 +7,13 @@ import type { ObservationRun } from '../../shared/observation.ts';
 import type { PaperAccountSnapshot, PaperBuyPlan, PaperFill, PaperPosition, PaperQuote } from '../../shared/paperTrading.ts';
 import { buildBuyPlan } from '../trading/amounts.ts';
 import { PAPER_POLICY, PaperTradingError } from '../trading/policy.ts';
+import {DEFAULT_EXIT_POLICY,type ExitPolicySnapshot} from '../../shared/exitPolicy.ts';
 
 interface SavedPreview { plan: PaperBuyPlan; run: ObservationRun; quote: PaperQuote; }
 export class PaperAccountStore {
   private db: DatabaseSync;
   readonly exits:PaperExitStore;
-  constructor(db: DatabaseSync, initialCashMicros:number=PAPER_POLICY.initialCashMicros) {
+  constructor(db: DatabaseSync, initialCashMicros:number=PAPER_POLICY.initialCashMicros,exitPolicy:ExitPolicySnapshot=DEFAULT_EXIT_POLICY) {
     if(!Number.isSafeInteger(initialCashMicros)||initialCashMicros<=0)throw new PaperTradingError('paper_invalid_initial_cash');
     this.db = db;
     db.exec(`CREATE TABLE IF NOT EXISTS paper_accounts (
@@ -31,7 +32,7 @@ export class PaperAccountStore {
         db.prepare("INSERT INTO paper_ledger(id,kind,delta_micros,fee_micros,balance_after_micros,order_id) VALUES('initial-deposit','deposit',?,0,?,NULL)").run(cash,cash);
       }
     });
-    this.exits=new PaperExitStore(db);
+    this.exits=new PaperExitStore(db,exitPolicy);
   }
   private transaction<T>(work: () => T): T {
     this.db.exec('BEGIN IMMEDIATE');

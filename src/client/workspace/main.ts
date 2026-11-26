@@ -5,6 +5,7 @@ import {normalizeAmountInput} from '../i18n/numberInput.ts';
 import {tr,th,trText,getLocale,formatNumber,formatDate} from '../i18n/index.ts';
 import type {AccountSession,AuthenticationPurpose} from '../../shared/account.ts';
 import {activeStrategy,parseStrategyAmount,type StrategyTask,type StrategyDetail} from '../../shared/strategy.ts';
+import {DEFAULT_EXIT_POLICY,isExitPolicySnapshot,type ExitPolicySnapshot} from '../../shared/exitPolicy.ts';
 import type {ObservationRun} from '../../shared/observation.ts';
 import type {RoleId} from '../../shared/types.ts';
 import {roles} from '../../shared/roles.ts';
@@ -14,7 +15,7 @@ import {mountLandingEffects} from '../landing/effects.ts';
 import {setWorkspaceAtmosphereEnabled} from './atmosphere.ts';
 import {renderObservation} from '../observation/render.ts';
 import {escapeHtml as e} from '../render/html.ts';
-import {workspaceView,historyView,metrics,status,taskActions,equityChart,officePortfolio,officeMetrics,fundedAvailability} from './view.ts';
+import {workspaceView,historyView,metrics,status,taskActions,equityChart,officePortfolio,officeMetrics,fundedAvailability,strategyPolicySummary} from './view.ts';
 import {getWorkspace,getTask,getScan,startTask,stopTask,sellTask,AuthenticationRequired} from './api.ts';
 const root=document.getElementById('productApp')!;
 document.addEventListener('error',event=>{
@@ -31,7 +32,8 @@ let detailLoading=false;
 let timer:ReturnType<typeof setTimeout>|null=null,request:AbortController|null=null,version=0,busy=false,disposed=false;
 let identityEpoch=0;
 let actionFailure=false,amountDraft='1000';
-let notice='',failure='',stopId='',viewKey='',pendingStart:{amount:string;key:string;asset:string}|null=null;
+let policyDraft={stopLoss:String(DEFAULT_EXIT_POLICY.stopLossBps/100),takeProfit:String(DEFAULT_EXIT_POLICY.takeProfitBps/100),maximumHold:String(DEFAULT_EXIT_POLICY.maximumHoldMs/60000)};
+let notice='',failure='',stopId='',viewKey='',pendingStart:{amount:string;key:string;asset:string;exitPolicy:ExitPolicySnapshot}|null=null;
 let disposeLanding:(()=>void)|null=null;
 const selection:{role:RoleId|null;candidate:string|null;runId:string}={role:null,candidate:null,runId:''};
 const page=()=>location.pathname;
@@ -40,7 +42,7 @@ function auth(mode:AuthenticationPurpose){window.dispatchEvent(new CustomEvent('
 function invalidate(){version++;request?.abort();request=null;if(timer)clearTimeout(timer);timer=null;}
 function acceptIdentity(next:AccountSession|null):boolean {
  const changed=session?.user?.id!==next?.user?.id;session=next;
- if(changed){identityEpoch++;invalidate();tasks=[];detail=null;scan=null;detailLoading=false;viewKey='';selection.runId='';selection.candidate=null;selection.role=null;pendingStart=null;amountDraft='1000';failure='';notice='';actionFailure=false;if(stopDialog.open)stopDialog.close();stopId='';if(sellDialog.open)sellDialog.close();sellId='';sellPosition='';pendingSell=null;workspaceConfig=null;assetDraft='';}
+ if(changed){identityEpoch++;invalidate();tasks=[];detail=null;scan=null;detailLoading=false;viewKey='';selection.runId='';selection.candidate=null;selection.role=null;pendingStart=null;amountDraft='1000';policyDraft={stopLoss:String(DEFAULT_EXIT_POLICY.stopLossBps/100),takeProfit:String(DEFAULT_EXIT_POLICY.takeProfitBps/100),maximumHold:String(DEFAULT_EXIT_POLICY.maximumHoldMs/60000)};failure='';notice='';actionFailure=false;if(stopDialog.open)stopDialog.close();stopId='';if(sellDialog.open)sellDialog.close();sellId='';sellPosition='';pendingSell=null;workspaceConfig=null;assetDraft='';}
  return changed;
 }
 function navigate(path:string){invalidate();history.pushState(null,'',path);viewKey='';detail=null;scan=null;detailLoading=path.split('?')[0]==='/office';selection.runId='';selection.candidate=null;selection.role=null;failure='';actionFailure=false;notice='';render();void refresh();window.scrollTo({top:0});}
@@ -63,13 +65,27 @@ function organizeOffice(){
  }
 }
 function fundingInput(){return workspaceConfig?.mode==='funded'?workspaceConfig.assets.find(a=>a.network+':'+a.symbol===assetDraft):undefined;}
+function readExitPolicy():ExitPolicySnapshot{
+ const stopLossBps=Number((document.getElementById('exitStopLoss') as HTMLInputElement|null)?.value)*100;
+ const takeProfitBps=Number((document.getElementById('exitTakeProfit') as HTMLInputElement|null)?.value)*100;
+ const maximumHoldMs=Number((document.getElementById('exitMaximumHold') as HTMLInputElement|null)?.value)*60000;
+ const policy={version:'paper-exit-v1' as const,stopLossBps,takeProfitBps,maximumHoldMs};
+ if(!isExitPolicySnapshot(policy))throw new Error('strategy.invalidPolicy');
+ return policy;
+}
 function updateFundingForm(){
- if(workspaceConfig?.mode!=='funded')return;
- const asset=fundingInput(),input=document.getElementById('strategyAmount') as HTMLInputElement|null,button=document.querySelector<HTMLButtonElement>('#strategyForm button[type=submit]');
- if(!input||!button)return;let valid=false;
- const reason=strategyStartReason(asset,input.value);valid=reason===null;const reasonBox=document.getElementById('fundedStartReason');if(reasonBox){reasonBox.textContent=reason?tr(reason):'';reasonBox.hidden=reason===null;}
+ const input=document.getElementById('strategyAmount') as HTMLInputElement|null,button=document.querySelector<HTMLButtonElement>('#strategyForm button[type=submit]');
+ if(!input||!button)return;
+ let valid=true;const policyError=document.getElementById('strategyPolicyError');
+ try{readExitPolicy();if(policyError){policyError.textContent='';policyError.hidden=true;}}
+ catch{valid=false;if(policyError){policyError.textContent=tr('strategy.invalidPolicy');policyError.hidden=false;}}
+ let reason:string|null=null;
+ if(workspaceConfig?.mode==='funded'){
+  reason=strategyStartReason(fundingInput(),input.value);valid=valid&&reason===null;
+  const reasonBox=document.getElementById('fundedStartReason');if(reasonBox){reasonBox.textContent=reason?tr(reason):'';reasonBox.hidden=reason===null;}
+  const available=document.getElementById('fundedAvailable');if(available)available.innerHTML=fundedAvailability(workspaceConfig.assets,assetDraft);
+ }
  button.disabled=busy||!valid;
- const available=document.getElementById('fundedAvailable');if(available)available.innerHTML=fundedAvailability(workspaceConfig.assets,assetDraft);
 }
 function render(){
  disposeLanding?.();disposeLanding=null;
@@ -83,7 +99,7 @@ function render(){
   const key='office:'+detail.task.id;
   if(viewKey!==key){root.innerHTML=`<div id="workspaceMessage"></div><section class="workspace-heading"><div><span class="ws-eyebrow">YOUR LIVE OFFICE</span><h1>${(th("m27201543de"))}<span>${(th("m490f2aa4b7"))}</span></h1></div><div id="taskOfficeActions"></div></section><div id="taskOfficeStatus"></div><div class="office-overview-label"><span>${th("office.live")}</span><small>${th(detail.fundedAccount?"funded.mode":"office.virtual")}</small></div><div id="taskMetrics"></div><div id="taskPortfolio"></div><details class="office-disclosure"><summary>${th("office.curve")}</summary><section class="equity-panel" id="taskEquity"></section></details><div id="privateOffice"></div>`;document.getElementById('privateOffice')!.append((document.getElementById('officeTemplate') as HTMLTemplateElement).content.cloneNode(true));organizeOffice();viewKey=key;}
   document.getElementById('taskOfficeActions')!.innerHTML=activeStrategy(detail.task)&&detail.task.state!=='stopping'?`<button class="ws-stop" data-stop-task="${(e(detail.task.id))}">${(th("mfbc8aea48b"))}</button>`:`<button class="ws-secondary" data-navigate="/workspace">${(th("mde7efab05d"))}</button>`;
-  document.getElementById('taskOfficeStatus')!.innerHTML=`<div class="office-task-banner">${(status(detail.task))}<span>${(th("m51a05fe3ca"))} ${(e(detail.task.id.slice(0,8)))}</span><span>${(detail.task.state==='stopping'?tr("m949f099d73"):detail.task.state==='stopped'?tr("m88f50b6605"):tr("m81caaafb21"))}</span></div>`;
+  document.getElementById('taskOfficeStatus')!.innerHTML=`<div class="office-task-banner">${(status(detail.task))}<span>${(th("m51a05fe3ca"))} ${(e(detail.task.id.slice(0,8)))}</span><span>${e(strategyPolicySummary(detail.task.exitPolicy))}</span><span>${(detail.task.state==='stopping'?tr("m949f099d73"):detail.task.state==='stopped'?tr("m88f50b6605"):tr("m81caaafb21"))}</span></div>`;
   document.getElementById('taskPortfolio')!.innerHTML=officePortfolio(detail);document.getElementById('taskMetrics')!.innerHTML=officeMetrics(detail);document.getElementById('taskEquity')!.innerHTML=equityChart(detail);
   renderObservation(detail.snapshot,scan??detail.snapshot.latestRun,selection,Boolean(detail.fundedAccount));document.querySelector('.original-language-note')?.remove();const original=document.createElement('p');original.className='original-language-note';original.textContent=tr('locale.original');document.getElementById('privateOffice')!.prepend(original);if(detail.fundedAccount){document.getElementById('paperAccountPanel')!.hidden=true;const wrapper=document.getElementById('paperAccountPanel')!.closest('details');if(wrapper)wrapper.hidden=true;document.getElementById('modeDescription')!.textContent=tr('funded.disclosure');}
   for(const id of ['eventTitle','eventDescription','activityList'])document.getElementById(id)?.setAttribute('dir','auto');message();return;
@@ -96,7 +112,9 @@ function render(){
  const key=page();
  // Preserve partially entered amount while polling an empty workspace.
  if(viewKey===key&&workspaceConfig.mode!=='funded'&&!tasks.some(activeStrategy)&&document.getElementById('strategyForm')){message();return;}
- root.innerHTML='<div id="workspaceMessage"></div>'+(page()==='/history'?historyView(tasks):workspaceView(tasks,detail,workspaceConfig.mode==='funded'?{assets:workspaceConfig.assets,selected:assetDraft}:undefined));viewKey=key;const amountInput=document.getElementById('strategyAmount') as HTMLInputElement|null;if(amountInput)amountInput.value=amountDraft;updateFundingForm();message();
+ root.innerHTML='<div id="workspaceMessage"></div>'+(page()==='/history'?historyView(tasks):workspaceView(tasks,detail,workspaceConfig.mode==='funded'?{assets:workspaceConfig.assets,selected:assetDraft}:undefined));viewKey=key;const amountInput=document.getElementById('strategyAmount') as HTMLInputElement|null;if(amountInput)amountInput.value=amountDraft;
+ for(const [id,value] of [['exitStopLoss',policyDraft.stopLoss],['exitTakeProfit',policyDraft.takeProfit],['exitMaximumHold',policyDraft.maximumHold]] as const){const field=document.getElementById(id) as HTMLInputElement|null;if(field)field.value=value;}
+ updateFundingForm();message();
 }
 async function refresh(){
  if(disposed||!authorized()||page()==='/'||busy)return;
@@ -130,17 +148,20 @@ root.addEventListener('submit',event=>{
  const form=event.target as HTMLFormElement;if(form.id!=='strategyForm')return;event.preventDefault();
  const input=document.getElementById('strategyAmount') as HTMLInputElement;let amount:string;
  try{amount=normalizeAmountInput(input.value);}catch{failure=tr("m47a4b9cf8e");message();input.focus();return;}
+ let exitPolicy:ExitPolicySnapshot;
+ try{exitPolicy=readExitPolicy();}catch{failure='strategy.invalidPolicy';message();document.querySelector<HTMLInputElement>('#strategyForm input[type=number]:invalid')?.focus();return;}
  if(workspaceConfig?.mode==='funded'){const reason=strategyStartReason(fundingInput(),amount);if(reason){failure=tr(reason);message();return;}}
- if(!pendingStart||pendingStart.amount!==amount||pendingStart.asset!==assetDraft)pendingStart={amount,key:crypto.randomUUID(),asset:assetDraft};const pending=pendingStart;
- void mutation(async isCurrent=>{const task=await startTask(pending.amount,pending.key,workspaceConfig?.mode==='funded'?fundingInput():undefined);if(!isCurrent())return;pendingStart=null;tasks=[task,...tasks.filter(t=>t.id!==task.id)];history.pushState(null,'','/office?task='+task.id);notice=tr(workspaceConfig?.mode==='funded'?'funded.mode':'m5eee196f7d');});
+ if(!pendingStart||pendingStart.amount!==amount||pendingStart.asset!==assetDraft||JSON.stringify(pendingStart.exitPolicy)!==JSON.stringify(exitPolicy))pendingStart={amount,key:crypto.randomUUID(),asset:assetDraft,exitPolicy};const pending=pendingStart;
+ void mutation(async isCurrent=>{const task=await startTask(pending.amount,pending.key,workspaceConfig?.mode==='funded'?fundingInput():undefined,pending.exitPolicy);if(!isCurrent())return;pendingStart=null;tasks=[task,...tasks.filter(t=>t.id!==task.id)];history.pushState(null,'','/office?task='+task.id);notice=tr(workspaceConfig?.mode==='funded'?'funded.mode':'m5eee196f7d');});
 });
-root.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.id==='strategyAmount'){amountDraft=input.value;updateFundingForm();root.querySelectorAll('[data-amount]').forEach(b=>b.classList.toggle('selected',(b as HTMLElement).dataset.amount===input.value));const hint=document.getElementById('smallAmountHint');if(hint){try{hint.hidden=Number(normalizeAmountInput(input.value))>=170;}catch{hint.hidden=true;}}}});
+root.addEventListener('input',event=>{const input=event.target as HTMLInputElement;if(input.id==='strategyAmount'){amountDraft=input.value;updateFundingForm();root.querySelectorAll('[data-amount]').forEach(b=>b.classList.toggle('selected',(b as HTMLElement).dataset.amount===input.value));const hint=document.getElementById('smallAmountHint');if(hint){try{hint.hidden=Number(normalizeAmountInput(input.value))>=170;}catch{hint.hidden=true;}}}else if(input.id==='exitStopLoss'||input.id==='exitTakeProfit'||input.id==='exitMaximumHold'){if(input.id==='exitStopLoss')policyDraft.stopLoss=input.value;else if(input.id==='exitTakeProfit')policyDraft.takeProfit=input.value;else policyDraft.maximumHold=input.value;pendingStart=null;updateFundingForm();}});
 function globalClick(event:MouseEvent){
  const target=event.target instanceof Element?event.target.closest<HTMLElement>('button,a'):null;if(!target)return;
  if(target.dataset.navigate){event.preventDefault();if(!busy){if(accountDialog.open)accountDialog.close();navigate(target.dataset.navigate);}return;}
  if(target.dataset.auth==='login'||target.dataset.auth==='register'){auth(target.dataset.auth);return;}
  if(target.hasAttribute('data-account')){window.dispatchEvent(new Event('account:assets'));return;}
  if(busy)return;
+ if(target.hasAttribute('data-policy-reset')){policyDraft={stopLoss:String(DEFAULT_EXIT_POLICY.stopLossBps/100),takeProfit:String(DEFAULT_EXIT_POLICY.takeProfitBps/100),maximumHold:String(DEFAULT_EXIT_POLICY.maximumHoldMs/60000)};pendingStart=null;for(const [id,value] of [['exitStopLoss',policyDraft.stopLoss],['exitTakeProfit',policyDraft.takeProfit],['exitMaximumHold',policyDraft.maximumHold]] as const){const field=document.getElementById(id) as HTMLInputElement|null;if(field)field.value=value;}updateFundingForm();return;}
  if(target.dataset.amount){const input=document.getElementById('strategyAmount') as HTMLInputElement;input.value=target.dataset.amount;input.dispatchEvent(new Event('input',{bubbles:true}));return;}
  if(target.dataset.fundingAsset){const asset=workspaceConfig?.assets.find(a=>a.network+':'+a.symbol===target.dataset.fundingAsset);if(asset&&canAllocateAsset(asset)){assetDraft=target.dataset.fundingAsset;pendingStart=null;viewKey='';render();}return;}
  if(target.dataset.openTask){navigate('/office?task='+encodeURIComponent(target.dataset.openTask));return;}

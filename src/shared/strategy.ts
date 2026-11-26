@@ -3,9 +3,10 @@ import {AccountError} from './account.ts';
 import type {ObservationSnapshot} from './observation.ts';
 import type {PaperAccountSnapshot} from './paperTrading.ts';
 import {PAPER_ENTRY_POLICY} from './paperPolicy.ts';
+import type {ExitPolicySnapshot} from './exitPolicy.ts';
 export const STRATEGY_LIMITS=Object.freeze({minimum:'1',maximum:'1000000',defaultAmount:'1000'});
 export type StrategyState='starting'|'running'|'blocked'|'stopping'|'stopped'|'failed';
-export interface StrategyTask {id:string;ownerId:string;amountMicros:number;state:StrategyState;createdAt:string;finishedAt:string|null;error:string|null;}
+export interface StrategyTask {id:string;ownerId:string;amountMicros:number;exitPolicy:ExitPolicySnapshot;state:StrategyState;createdAt:string;finishedAt:string|null;error:string|null;}
 export interface EquitySample {time:string;equityMicros:number;}
 export interface StrategyDetail {task:StrategyTask;snapshot:ObservationSnapshot;equity:EquitySample[];fundedAccount?:import('./fundedStrategy.ts').FundedAccountView;}
 export const activeStrategy=(task:StrategyTask)=>!['stopped','failed'].includes(task.state);

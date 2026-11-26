@@ -7,6 +7,7 @@ import {parseStrategyAmount,activeStrategy,accountEquity,type StrategyTask,type 
 import type {ObservationSnapshot,ObservationRun} from '../../shared/observation.ts';
 import {StrategyStore} from './store.ts';
 import {logger} from '../logging/logger.ts';
+import {DEFAULT_EXIT_POLICY,type ExitPolicySnapshot} from '../../shared/exitPolicy.ts';
 export interface StrategyRuntime {
  start():void;requestStop():void;settled():boolean;snapshot():ObservationSnapshot;getRun(id:string):ObservationRun|null;close():Promise<void>;
 }
@@ -19,9 +20,9 @@ export class StrategyService {
  list(owner:string):StrategyTask[]{return [...this.store.list(owner),...(this.history?.list(owner).filter(t=>!activeStrategy(t))??[])].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,30);}
  private historical(owner:string,id:string){return this.history?.list(owner).some(t=>t.id===id&&!activeStrategy(t));}
  get funded():boolean{return this.store instanceof FundedStrategyStore;}
- start(owner:string,amount:unknown,key:string,asset?:Pick<FundedStartInput,'network'|'symbol'>):StrategyTask{
+ start(owner:string,amount:unknown,key:string,asset?:Pick<FundedStartInput,'network'|'symbol'>,exitPolicy:ExitPolicySnapshot=DEFAULT_EXIT_POLICY):StrategyTask{
   if(this.closed)throw new AccountError('strategy_unavailable',503);
-  const result=this.store instanceof FundedStrategyStore?this.store.start(owner,{amount:typeof amount==='string'?amount:'',idempotencyKey:key,network:asset?.network!,symbol:asset?.symbol!},this.now()):this.store.create(owner,parseStrategyAmount(amount),key,this.now());
+  const result=this.store instanceof FundedStrategyStore?this.store.start(owner,{amount:typeof amount==='string'?amount:'',idempotencyKey:key,network:asset?.network!,symbol:asset?.symbol!,exitPolicy},this.now()):this.store.create(owner,parseStrategyAmount(amount),key,this.now(),exitPolicy);
   if(!result.created&&(!activeStrategy(result.task)||this.engines.has(result.task.id)))return result.task;
   try{this.launch(result.task);return this.store.get(owner,result.task.id);}
   catch{this.store.update(result.task,'blocked',this.now(),'runtime_unavailable');throw new AccountError('strategy_unavailable',503);}

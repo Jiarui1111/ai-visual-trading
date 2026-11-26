@@ -1,8 +1,9 @@
 import type {FundingService} from '../funding/service.ts';
-import {isNetwork,isSymbol,canAllocateAsset} from '../../shared/funding/types.ts';
+import {isNetwork,isSymbol} from '../../shared/funding/types.ts';
 import type {IncomingMessage} from 'node:http';
 import {AccountError} from '../../shared/account.ts';
 import {STRATEGY_LIMITS} from '../../shared/strategy.ts';
+import {parseExitPolicy} from '../../shared/exitPolicy.ts';
 import type {AccountApplication} from '../identity/application.ts';
 import type {StrategyService} from '../strategy/service.ts';
 import {requestUser,readBody} from './accountHttp.ts';
@@ -28,8 +29,9 @@ export async function handleStrategyRequest(request:IncomingMessage,url:URL,app?
   const body=await readBody(request);
   if(path==='/api/strategy/tasks'){
    if(typeof body.idempotencyKey!=='string')throw new AccountError('invalid_idempotency_key');
-   if(service.funded){if(!isNetwork(body.network)||!isSymbol(body.symbol))throw new AccountError('funded_invalid_asset');if(!funding?.view(user.id).assets.some(a=>a.network===body.network&&a.symbol===body.symbol&&canAllocateAsset(a)))throw new AccountError('funded_asset_unavailable',503);return json({task:service.start(user.id,body.amount,body.idempotencyKey,{network:body.network,symbol:body.symbol})},201);}
-   return json({task:service.start(user.id,body.amount,body.idempotencyKey)},201);
+   const exitPolicy=parseExitPolicy(body.exitPolicy);
+   if(service.funded){if(!isNetwork(body.network)||!isSymbol(body.symbol))throw new AccountError('funded_invalid_asset');return json({task:service.start(user.id,body.amount,body.idempotencyKey,{network:body.network,symbol:body.symbol},exitPolicy)},201);}
+   return json({task:service.start(user.id,body.amount,body.idempotencyKey,undefined,exitPolicy)},201);
   }
   const sell=/^\/api\/strategy\/tasks\/([a-f0-9-]{36})\/sell$/.exec(path);
   if(sell){if(typeof body.idempotencyKey!=='string')throw new AccountError('invalid_idempotency_key');if(typeof body.positionId!=='string'||!body.positionId||body.positionId.length>300)throw new AccountError('funded_position_required');return json({task:service.sell(user.id,sell[1],body.idempotencyKey,body.positionId)});}

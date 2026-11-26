@@ -428,3 +428,25 @@ html[lang^="zh"] .hero-copy .hero-description{transform:translateX(clamp(0px,1.7
 .product-footer>span:first-child{display:inline-flex;align-items:center;gap:8px}
 .footer-brand-mark{display:block;width:19px;height:19px;flex:0 0 19px}
 @media(max-width:760px){.product-brand picture.product-mark{flex-basis:36px;width:36px;height:36px;border-radius:10px}}
+
+/* Strategy exit settings are editable before start and remain readable on narrow screens. */
+.strategy-parameters{margin:24px 0 18px;padding:18px;border:1px solid #343348;border-radius:14px;background:linear-gradient(145deg,#151722e8,#10131be8)}
+.strategy-parameters-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:17px}
+.strategy-parameters-heading h3{color:#eceaf5;font-size:14px;font-weight:620}
+.strategy-parameters-heading p,.strategy-parameter-grid label>small{display:block;margin-top:4px;color:#9296ab;font-size:10px;line-height:1.55}
+.strategy-parameters-heading .ws-text{flex:0 0 auto;min-height:44px;padding:8px 10px}
+.strategy-parameter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.strategy-parameter-grid label{display:grid;gap:7px;min-width:0;color:#c9c8d6;font-size:11px;font-weight:560}
+.strategy-parameter-input{display:flex;align-items:center;min-width:0;height:46px;padding:0 12px;border:1px solid #3b3a50;border-radius:9px;background:#0e1119;transition:border-color .16s,box-shadow .16s}
+.strategy-parameter-input:focus-within{border-color:#b99af7;box-shadow:0 0 0 3px #b99af71b}
+.strategy-parameter-input input{width:100%;min-width:0;height:100%;padding:0;border:0;outline:0!important;background:transparent;color:#f0eef8;font-family:var(--font-mono);font-size:17px;font-variant-numeric:tabular-nums}
+.strategy-parameter-input input::-webkit-inner-spin-button,.strategy-parameter-input input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.strategy-parameter-input input[type=number]{-moz-appearance:textfield}
+.strategy-parameter-input b{flex:0 0 auto;color:#aaa0c4;font-size:10px;font-weight:550}
+.strategy-parameters .strategy-policy-error{margin-top:10px;color:#ff9da9;font-size:11px}
+.strategy-parameters .strategy-fixed-rules{margin-top:15px;padding-top:12px;border-top:1px solid #292c39;color:#b9b2ca;font-size:10px;line-height:1.65}
+.strategy-parameters .strategy-policy-help{margin-top:6px;color:#888da1;font-size:10px;line-height:1.6}
+.run-policy-summary{color:#c2b0e5!important;font-size:11px!important;font-variant-numeric:tabular-nums}
+.office-task-banner .run-policy-summary{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:760px){.strategy-parameters{margin:19px 0 15px;padding:15px}.strategy-parameter-grid{grid-template-columns:1fr;gap:13px}.strategy-parameter-grid label{grid-template-columns:minmax(0,1fr) minmax(110px,42%);align-items:center;gap:5px 10px}.strategy-parameter-grid label>small{grid-column:1/-1;margin-top:0}.strategy-parameter-input{height:44px}.strategy-parameter-input input{font-size:16px}.strategy-parameters-heading h3{font-size:13px}.strategy-parameters-heading p{max-width:230px;font-size:9px}.run-policy-summary{font-size:10px!important}}
+@media(max-width:390px){.strategy-parameters{padding:13px}.strategy-parameters-heading{gap:7px}.strategy-parameters-heading .ws-text{font-size:10px}.strategy-parameter-grid label{grid-template-columns:minmax(0,1fr) minmax(96px,40%)}}

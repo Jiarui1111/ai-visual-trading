@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, chmodSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { ObservationRun, RunSummary } from '../../shared/observation.ts';
+import {DEFAULT_EXIT_POLICY,type ExitPolicySnapshot} from '../../shared/exitPolicy.ts';
 
 export class ObservationStore {
   private db: DatabaseSync;
@@ -13,7 +14,7 @@ export class ObservationStore {
   private owner = randomUUID();
   private closed = false;
 
-  constructor(path: string, initialCashMicros?:number, repository?:TradingAccountRepository) {
+  constructor(path: string, initialCashMicros?:number, repository?:TradingAccountRepository,exitPolicy:ExitPolicySnapshot=DEFAULT_EXIT_POLICY) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(path);
     try {
@@ -33,7 +34,7 @@ export class ObservationStore {
         this.db.prepare('INSERT OR REPLACE INTO runtime_lock(id,pid,owner) VALUES(1,?,?)').run(process.pid, this.owner);
         this.db.exec('COMMIT');
       } catch (error) { this.db.exec('ROLLBACK'); throw error; }
-      this.paper = repository??new PaperAccountStore(this.db,initialCashMicros);
+      this.paper = repository??new PaperAccountStore(this.db,initialCashMicros,exitPolicy);
       for(const row of this.db.prepare("SELECT payload FROM observation_runs WHERE json_extract(payload,'$.decision.status')='batch'").all()){
        const run=JSON.parse(String(row.payload)) as ObservationRun;if(recoverBatch(run,this.paper))this.save(run);
       }

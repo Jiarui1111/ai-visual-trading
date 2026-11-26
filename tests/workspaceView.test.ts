@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {landingView} from '../src/client/landing/view.ts';
 import {workspaceView,historyView} from '../src/client/workspace/view.ts';
 import {accountEquity} from '../src/shared/strategy.ts';
+import {DEFAULT_EXIT_POLICY} from '../src/shared/exitPolicy.ts';
 import {paperAccount} from './fixtures/paper.ts';
-const task={id:'task',ownerId:'owner',amountMicros:250000000,state:'running' as const,createdAt:new Date().toISOString(),finishedAt:null,error:null};
+const task={id:'task',ownerId:'owner',amountMicros:250000000,exitPolicy:{...DEFAULT_EXIT_POLICY},state:'running' as const,createdAt:new Date().toISOString(),finishedAt:null,error:null};
 test('landing describes product with preview and registration without fake live returns',()=>{
  const html=landingView(false);assert.match(html,/注册并开始/);assert.match(html,/界面预览/);assert.doesNotMatch(html,/已盈利|胜率|data-task=/);
 });

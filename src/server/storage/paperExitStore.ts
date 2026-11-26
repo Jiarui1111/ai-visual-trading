@@ -5,11 +5,13 @@ import type {PaperPosition,PaperQuote,PaperSale,PaperRiskState,PaperExitAssessme
 import {evaluateExit} from '../trading/exits.ts';
 import {PaperTradingError} from '../trading/policy.ts';
 import {safeInteger} from '../trading/decimal.ts';
+import {DEFAULT_EXIT_POLICY,type ExitPolicySnapshot} from '../../shared/exitPolicy.ts';
 
 export class PaperExitStore {
  private db:DatabaseSync;
- constructor(db:DatabaseSync) {
-  this.db=db;
+ private exitPolicy:ExitPolicySnapshot;
+ constructor(db:DatabaseSync,exitPolicy:ExitPolicySnapshot=DEFAULT_EXIT_POLICY) {
+  this.db=db;this.exitPolicy=exitPolicy;
   this.transaction(()=>{
    const schema=String(db.prepare("SELECT sql FROM sqlite_master WHERE name='paper_ledger'").get()!.sql);
    if(!schema.includes("'sell'")) {
@@ -62,7 +64,7 @@ export class PaperExitStore {
  assess(quote:PaperQuote,now:number,manualStop=false,positionId?:string):PaperExitAssessment {
   return this.transaction(()=>{
    const ctx=this.context(positionId);if(!ctx)throw new PaperTradingError('paper_position_missing');
-   const assessment=evaluateExit(ctx.position,quote,ctx.poolAddress,now,manualStop);
+   const assessment=evaluateExit(ctx.position,quote,ctx.poolAddress,now,manualStop,this.exitPolicy);
    this.setRisk({status:assessment.reason==='hold'?'holding':'signal',checkedAt:assessment.checkedAt,code:null,assessment});return assessment;
   });
  }
@@ -70,7 +72,7 @@ export class PaperExitStore {
   return this.transaction(()=>{
    const prior=this.db.prepare('SELECT payload FROM paper_sales WHERE position_id=?').get(positionId);if(prior)return JSON.parse(String(prior.payload)) as PaperSale;
    const ctx=this.context(positionId);if(!ctx||ctx.position.id!==positionId)throw new PaperTradingError('paper_position_changed');
-   const a=evaluateExit(ctx.position,quote,ctx.poolAddress,now,manualStop);if(a.reason==='hold')throw new PaperTradingError('paper_exit_not_triggered');
+   const a=evaluateExit(ctx.position,quote,ctx.poolAddress,now,manualStop,this.exitPolicy);if(a.reason==='hold')throw new PaperTradingError('paper_exit_not_triggered');
    const account=this.db.prepare('SELECT cash_micros,version FROM paper_accounts WHERE id=1').get()!;
    const cash=BigInt(String(account.cash_micros)),ledger=this.db.prepare('SELECT SUM(delta_micros) AS cash FROM paper_ledger').get()!;
    if(cash!==BigInt(String(ledger.cash)))throw new PaperTradingError('paper_ledger_inconsistent');

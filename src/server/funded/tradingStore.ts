@@ -66,13 +66,13 @@ export class FundedTradingStore implements TradingAccountRepository {
  }
  private fail(code:string,now:number,positionId?:string):void{const p=this.open(positionId);const a=p?this.exitSnapshot().positionRisks[p.id]?.assessment:undefined;this.setRisk({status:'error',checkedAt:new Date(now).toISOString(),code,...(a?{assessment:a}:{})},p?.id);}
  private assess(quote:PaperQuote,now:number,manual=false,positionId?:string):PaperExitAssessment{
-  return transaction(this.funding.db,()=>{const c=this.context(positionId);if(!c)throw new PaperTradingError('paper_position_missing');const a=evaluateExit(c.position,quote,c.poolAddress,now,manual||this.task().control==='stop'||this.registry.pendingSells(this.owner,this.taskId).includes(c.position.id));this.setRisk({status:a.reason==='hold'?'holding':'signal',checkedAt:a.checkedAt,code:null,assessment:a},c.position.id);return a;});
+  return transaction(this.funding.db,()=>{const c=this.context(positionId);if(!c)throw new PaperTradingError('paper_position_missing');const task=this.task(),a=evaluateExit(c.position,quote,c.poolAddress,now,manual||task.control==='stop'||this.registry.pendingSells(this.owner,this.taskId).includes(c.position.id),task.exitPolicy);this.setRisk({status:a.reason==='hold'?'holding':'signal',checkedAt:a.checkedAt,code:null,assessment:a},c.position.id);return a;});
  }
  private sell(positionId:string,quote:PaperQuote,now:number,manual=false):PaperSale{
   return transaction(this.funding.db,()=>{
    this.registry.ledger.reconcile(this.taskId);const old=this.events('sell').map(r=>JSON.parse(String(r.payload)) as PaperSale).find(s=>s.positionId===positionId);if(old)return old;
    const c=this.context(positionId),task=this.task();if(task.settledAt||!c||c.position.id!==positionId)throw new PaperTradingError('paper_position_changed');
-   this.registry.ledger.reconcile(task.id);const a=evaluateExit(c.position,quote,c.poolAddress,now,manual||task.control==='stop'||this.registry.pendingSells(this.owner,this.taskId).includes(positionId));if(a.reason==='hold')throw new PaperTradingError('paper_exit_not_triggered');
+   this.registry.ledger.reconcile(task.id);const a=evaluateExit(c.position,quote,c.poolAddress,now,manual||task.control==='stop'||this.registry.pendingSells(this.owner,this.taskId).includes(positionId),task.exitPolicy);if(a.reason==='hold')throw new PaperTradingError('paper_exit_not_triggered');
    const after=this.registry.ledger.balance(task.id).cash+BigInt(a.creditMicros);if(after>BigInt(Number.MAX_SAFE_INTEGER))throw new PaperTradingError('paper_amount_out_of_range');
    const sale:PaperSale={...a,reason:a.reason,id:'paper-sell:'+positionId,symbol:c.position.symbol,...(c.position.imageUrl?{imageUrl:c.position.imageUrl}:{}),createdAt:a.checkedAt,cashAfterMicros:Number(after)};
    const closed=this.funding.db.prepare("UPDATE funded_positions SET state='closed' WHERE task_id=? AND id=? AND state='open'").run(task.id,positionId);if(Number(closed.changes)!==1)throw new PaperTradingError('paper_position_changed');
