@@ -1,6 +1,7 @@
 import {randomUUID,randomInt,randomBytes,createHmac,timingSafeEqual} from 'node:crypto';
 import type {FundingStore} from '../funding/store.ts';import {normalizeAddress,positiveUnits,type FundingNetwork,type FundingSymbol} from '../../shared/funding/types.ts';
 import type {Withdrawal,WithdrawalQuote,WithdrawalInput,WithdrawalPolicy,WithdrawalState} from '../../shared/withdrawals/types.ts';
+export interface AdminWithdrawalPageOptions {ownerId?:string;network?:FundingNetwork;symbol?:FundingSymbol;state?:WithdrawalState;from?:number;to?:number;query?:string;cursor:{createdAt:number;id:string}|null;limit:number;}
 export class WithdrawalStore {
  private funding:FundingStore;private secret:Buffer;
  constructor(funding:FundingStore){this.funding=funding;this.secret=randomBytes(32);
@@ -62,7 +63,24 @@ export class WithdrawalStore {
  private byId(id:string):Withdrawal{const r=this.funding.db.prepare('SELECT payload FROM withdrawals WHERE id=?').get(id);if(!r)throw Error('withdrawal_not_found');return JSON.parse(String(r.payload));}
  list(owner:string):Withdrawal[]{return this.funding.db.prepare('SELECT payload FROM withdrawals WHERE owner=? ORDER BY rowid DESC LIMIT 50').all(owner).map(r=>JSON.parse(String(r.payload)));}
  queue(offset=0):Withdrawal[]{return this.funding.db.prepare("SELECT id FROM withdrawals WHERE state NOT IN ('completed','cancelled','rejected') ORDER BY rowid LIMIT 100 OFFSET ?").all(offset).map(r=>this.adminGet(String(r.id)));}
- adminGet(id:string):Withdrawal{const row=this.byId(id);row.attempts=this.funding.db.prepare('SELECT * FROM withdrawal_attempts WHERE request_id=? ORDER BY created,rowid').all(id).map(a=>({hash:String(a.hash),index:Number(a.log_index),actor:String(a.actor),createdAt:Number(a.created),observations:this.funding.db.prepare('SELECT result,time FROM withdrawal_observations WHERE request_id=? AND hash=? AND log_index=? ORDER BY id').all(id,a.hash!,a.log_index!).map(o=>({result:String(o.result),time:Number(o.time)}))}));return row;}
+ adminList(options:AdminWithdrawalPageOptions):{items:Withdrawal[];hasMore:boolean}{
+  const clauses:string[]=[],values:(string|number)[]=[];
+  if(options.ownerId){clauses.push('owner=?');values.push(options.ownerId);}
+  if(options.network){clauses.push("json_extract(payload,'$.quote.network')=?");values.push(options.network);}
+  if(options.symbol){clauses.push("json_extract(payload,'$.quote.symbol')=?");values.push(options.symbol);}
+  if(options.state){clauses.push('state=?');values.push(options.state);}
+  if(options.from!==undefined){clauses.push("json_extract(payload,'$.createdAt')>=?");values.push(options.from);}
+  if(options.to!==undefined){clauses.push("json_extract(payload,'$.createdAt')<=?");values.push(options.to);}
+  if(options.query){clauses.push("(instr(lower(id),lower(?))>0 OR instr(lower(json_extract(payload,'$.transactionHash')),lower(?))>0)");values.push(options.query,options.query);}
+  if(options.cursor){clauses.push("(json_extract(payload,'$.createdAt')<? OR (json_extract(payload,'$.createdAt')=? AND id<?))");values.push(options.cursor.createdAt,options.cursor.createdAt,options.cursor.id);}
+  const rows=this.funding.db.prepare(`SELECT id FROM withdrawals ${clauses.length?'WHERE '+clauses.join(' AND '):''} ORDER BY json_extract(payload,'$.createdAt') DESC,id DESC LIMIT ?`).all(...values,options.limit+1);
+  const hasMore=rows.length>options.limit;
+  return {items:rows.slice(0,options.limit).map(row=>this.byId(String(row.id))),hasMore};
+ }
+ adminAudit(id:string):Array<{actor:string;action:string;reason:string;time:number}>{
+  return this.funding.db.prepare('SELECT actor,action,reason,time FROM withdrawal_audit WHERE request_id=? ORDER BY time,id LIMIT 200').all(id).map(row=>({actor:String(row.actor),action:String(row.action),reason:String(row.reason),time:Number(row.time)}));
+ }
+ adminGet(id:string):Withdrawal{const row=this.byId(id);row.attempts=this.funding.db.prepare('SELECT * FROM withdrawal_attempts WHERE request_id=? ORDER BY created DESC,rowid DESC LIMIT 100').all(id).reverse().map(a=>({hash:String(a.hash),index:Number(a.log_index),actor:String(a.actor),createdAt:Number(a.created),observations:this.funding.db.prepare('SELECT result,time FROM withdrawal_observations WHERE request_id=? AND hash=? AND log_index=? ORDER BY id DESC LIMIT 50').all(id,a.hash!,a.log_index!).reverse().map(o=>({result:String(o.result),time:Number(o.time)}))}));return row;}
  confirming():Withdrawal[]{return this.funding.db.prepare("SELECT w.payload FROM withdrawals w LEFT JOIN withdrawal_checks c ON c.request_id=w.id WHERE w.state='confirming' ORDER BY COALESCE(c.checked,0),w.rowid LIMIT 20").all().map(r=>JSON.parse(String(r.payload)));}
  checked(id:string,now:number):void{this.funding.db.prepare('INSERT INTO withdrawal_checks VALUES(?,?) ON CONFLICT(request_id) DO UPDATE SET checked=excluded.checked').run(id,now);}
  private observation(row:Withdrawal,result:string,now:number){if(row.transactionHash!==null&&row.logIndex!==null)this.funding.db.prepare('INSERT INTO withdrawal_observations(request_id,hash,log_index,result,time) VALUES(?,?,?,?,?)').run(row.id,row.transactionHash,row.logIndex,result,now);}

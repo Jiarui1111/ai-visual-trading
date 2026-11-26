@@ -18,7 +18,7 @@ export class AdminStore {
   constructor(path:string,secret:string){
     if(!/^[a-f0-9]{64}$/i.test(secret))throw new Error('admin_store_secret_invalid');
     this.secret=Buffer.from(secret,'hex');
-    if(path!==':memory:')mkdirSync(dirname(path),{recursive:true,mode:0o700});
+    if(path!==':memory:'){mkdirSync(dirname(path),{recursive:true,mode:0o700});chmodSync(dirname(path),0o700);}
     this.db=new DatabaseSync(path);
     try{
       if(path!==':memory:')chmodSync(path,0o600);
@@ -39,6 +39,7 @@ export class AdminStore {
   }
 
   private key(value:string):string{return createHmac('sha256',this.secret).update(value).digest('hex');}
+  private csrf(token:string):string{return createHmac('sha256',this.secret).update('csrf:').update(token).digest('base64url');}
   private audit(actor:string|null,action:string,now:number):void{this.db.prepare('INSERT INTO admin_audit(actor,action,created_at) VALUES(?,?,?)').run(actor,action,now);}
 
   rateLimited(username:string,requester:string,now:number):boolean{
@@ -46,7 +47,7 @@ export class AdminStore {
     this.db.prepare('DELETE FROM admin_login_attempts WHERE created_at<?').run(now-86400000);
     const byName=Number(this.db.prepare('SELECT COUNT(*) AS n FROM admin_login_attempts WHERE username_key=? AND created_at>? AND success=0').get(this.key(username),since)!.n);
     const byRequester=Number(this.db.prepare('SELECT COUNT(*) AS n FROM admin_login_attempts WHERE requester_key=? AND created_at>? AND success=0').get(this.key(requester),since)!.n);
-    return byName>=10||byRequester>=40;
+    return byName>=10||byRequester>=200;
   }
 
   recordLoginFailure(username:string,requester:string,now:number):void{
@@ -56,8 +57,10 @@ export class AdminStore {
     });
   }
 
+  recordLoginRejected(username:string,now:number):void{this.audit(username||null,'login_rate_limited',now);}
+
   createSession(username:string,withdrawalActorId:string,now:number,lifetimeMs:number):{token:string;csrfToken:string;session:AdminSession}{
-    const token=randomBytes(32).toString('base64url'),csrfToken=randomBytes(32).toString('base64url'),expiresAt=now+lifetimeMs;
+    const token=randomBytes(32).toString('base64url'),csrfToken=this.csrf(token),expiresAt=now+lifetimeMs;
     this.transaction(()=>{
       this.db.prepare('DELETE FROM admin_sessions WHERE expires_at<=? OR revoked_at IS NOT NULL').run(now);
       this.db.prepare('DELETE FROM admin_login_attempts WHERE username_key=? AND success=0').run(this.key(username.toLowerCase()));
@@ -75,16 +78,14 @@ export class AdminStore {
 
   rotateCsrf(token:string,now:number):string|null{
     if(!this.session(token,now))return null;
-    const csrfToken=randomBytes(32).toString('base64url');
-    const result=this.db.prepare('UPDATE admin_sessions SET csrf_digest=? WHERE token_digest=? AND revoked_at IS NULL AND expires_at>?').run(tokenDigest(csrfToken),tokenDigest(token),now);
-    return Number(result.changes)===1?csrfToken:null;
+    return this.csrf(token);
   }
 
   verifyCsrf(token:string,csrfToken:string,now:number):boolean{
     if(!/^[A-Za-z0-9_-]{40,50}$/.test(csrfToken)||!this.session(token,now))return false;
     const row=this.db.prepare('SELECT csrf_digest FROM admin_sessions WHERE token_digest=? AND revoked_at IS NULL AND expires_at>?').get(tokenDigest(token),now);
     if(!row)return false;
-    const expected=Buffer.from(String(row.csrf_digest),'hex'),actual=Buffer.from(tokenDigest(csrfToken),'hex');
+    const expected=Buffer.from(String(row.csrf_digest),'hex'),actual=Buffer.from(tokenDigest(this.csrf(token)),'hex');
     return expected.length===actual.length&&timingSafeEqual(expected,actual);
   }
 

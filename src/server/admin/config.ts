@@ -1,4 +1,4 @@
-import {chmodSync,readFileSync,statSync} from 'node:fs';
+import {chmodSync,lstatSync,readFileSync} from 'node:fs';
 import {isAbsolute,resolve} from 'node:path';
 
 export interface AdminCredential {
@@ -44,7 +44,7 @@ export function readAdminConfiguration(environment:Record<string,string|undefine
   if(!configured)return null;
   const path=isAbsolute(configured)?configured:resolve(projectDirectory,configured);
   try{
-    const info=statSync(path);
+    const info=lstatSync(path);
     if(!info.isFile()||(typeof process.getuid==='function'&&info.uid!==process.getuid())||(info.mode&0o077)!==0)throw new Error('admin_config_permissions');
     chmodSync(path,0o600);
     return parseAdminConfiguration(JSON.parse(readFileSync(path,'utf8')),path);

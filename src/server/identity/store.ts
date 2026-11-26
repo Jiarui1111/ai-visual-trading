@@ -11,6 +11,7 @@ export function normalizeEmail(value:unknown):string {
  return email;
 }
 const digest=(token:string)=>createHash('sha256').update(token).digest('hex');
+export interface AdminUserPageOptions {query:string;from:number|null;to:number|null;cursor:{createdAt:number;id:string}|null;limit:number;}
 export class IdentityStore {
  readonly googleFlows:GoogleFlowStore;
  private db:DatabaseSync;private secret:string;
@@ -100,6 +101,33 @@ export class IdentityStore {
   if(!/^[a-f0-9]{64}$/.test(token))return null;
   const row=this.db.prepare('SELECT u.*,s.auth_provider FROM identity_sessions s JOIN identity_users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>? AND s.created_at<=?').get(digest(token),now,now);
   return row?{id:String(row.id),email:String(row.email),createdAt:new Date(Number(row.created_at)).toISOString(),...(row.auth_provider==='google'?{authProvider:'google' as const}:{})}:null;
+ }
+ adminUserById(id:string):AccountUser|null {
+  if(!/^[A-Za-z0-9_-]{8,100}$/.test(id))return null;
+  const row=this.db.prepare('SELECT id,email,created_at FROM identity_users WHERE id=?').get(id);
+  return row?{id:String(row.id),email:String(row.email),createdAt:new Date(Number(row.created_at)).toISOString()}:null;
+ }
+ adminUserByEmail(email:string):AccountUser|null {
+  let normalized:string;try{normalized=normalizeEmail(email);}catch{return null;}
+  const row=this.db.prepare('SELECT id,email,created_at FROM identity_users WHERE email=?').get(normalized);
+  return row?{id:String(row.id),email:String(row.email),createdAt:new Date(Number(row.created_at)).toISOString()}:null;
+ }
+ adminUsersByIds(ids:string[]):AccountUser[]{
+  if(!ids.length)return [];
+  if(ids.length>100)throw new AccountError('invalid_request');
+  const valid=ids.filter(id=>/^[A-Za-z0-9_-]{8,100}$/.test(id));if(valid.length!==ids.length)return [];
+  return this.db.prepare(`SELECT id,email,created_at FROM identity_users WHERE id IN (${valid.map(()=>'?').join(',')})`).all(...valid)
+   .map(row=>({id:String(row.id),email:String(row.email),createdAt:new Date(Number(row.created_at)).toISOString()}));
+ }
+ adminListUsers(options:AdminUserPageOptions):{items:Array<{id:string;email:string;registeredAt:string}>;hasMore:boolean}{
+  const clauses:string[]=[],values:(string|number)[]=[];
+  if(options.query){clauses.push('instr(lower(email),lower(?))>0');values.push(options.query);}
+  if(options.from!==null){clauses.push('created_at>=?');values.push(options.from);}
+  if(options.to!==null){clauses.push('created_at<=?');values.push(options.to);}
+  if(options.cursor){clauses.push('(created_at<? OR (created_at=? AND id<?))');values.push(options.cursor.createdAt,options.cursor.createdAt,options.cursor.id);}
+  const rows=this.db.prepare(`SELECT id,email,created_at FROM identity_users ${clauses.length?'WHERE '+clauses.join(' AND '):''} ORDER BY created_at DESC,id DESC LIMIT ?`).all(...values,options.limit+1);
+  const hasMore=rows.length>options.limit;
+  return {items:rows.slice(0,options.limit).map(row=>({id:String(row.id),email:String(row.email),registeredAt:new Date(Number(row.created_at)).toISOString()})),hasMore};
  }
  logout(token:string):void {this.db.prepare('DELETE FROM identity_sessions WHERE digest=?').run(digest(token));}
  close():void {this.db.close();}

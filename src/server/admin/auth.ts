@@ -47,7 +47,7 @@ export class AdminAuth {
     const normalized=username.toLowerCase();
     if(username.length>64||password.length>1024){this.store.recordLoginFailure(normalized,requester,this.now());throw new Error('admin_invalid_credentials');}
     const now=this.now();
-    if(this.store.rateLimited(normalized,requester,now))throw new Error('admin_rate_limited');
+    if(this.store.rateLimited(normalized,requester,now)){this.store.recordLoginRejected(normalized,now);throw new Error('admin_rate_limited');}
     const credential=this.credential(username);
     const encoded=credential?.passwordHash??await this.dummyPasswordHash();
     let valid=false;
@@ -61,7 +61,12 @@ export class AdminAuth {
     return `scrypt$${dummySalt.toString('hex')}$${dummyHash.toString('hex')}`;
   }
 
-  authenticate(token:string):AdminSession|null{return this.store.session(token,this.now());}
+  authenticate(token:string):AdminSession|null{
+    const session=this.store.session(token,this.now());
+    if(!session)return null;
+    const current=this.credential(session.username);
+    return current&&current.withdrawalActorId===session.withdrawalActorId?session:null;
+  }
   issueCsrf(token:string):string|null{return this.store.rotateCsrf(token,this.now());}
   verifyCsrf(token:string,csrfToken:string):boolean{return this.store.verifyCsrf(token,csrfToken,this.now());}
   logout(token:string):void{this.store.logout(token,this.now());}

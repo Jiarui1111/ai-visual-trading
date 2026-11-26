@@ -2,6 +2,8 @@ import {FundedStrategyStore} from './funded/strategyStore.ts';
 import {createFundedRuntimeFactory} from './funded/runtime.ts';
 import {localDocumentRedirect} from './identity/localOrigin.ts';
 import {handleWithdrawalRequest} from './api/withdrawals.ts';
+import {handleAdminRequest} from './api/admin.ts';
+import {createAdminApplication,type AdminApplication} from './admin/application.ts';
 import {handlePublicMetricsRequest} from './api/publicMetrics.ts';
 import type {DatabaseSync} from 'node:sqlite';
 import type {WithdrawalService} from './withdrawals/service.ts';
@@ -33,11 +35,14 @@ import { shutdownObservation } from './lifecycle.ts';
 const staticFiles: Record<string, { file: string; contentType: string }> = {
   '/withdrawal-admin.js': {file:'withdrawal-admin.js',contentType:'text/javascript; charset=utf-8'},
   '/withdrawal-admin.css': {file:'withdrawal-admin.css',contentType:'text/css; charset=utf-8'},
+  '/admin.js': {file:'admin.js',contentType:'text/javascript; charset=utf-8'},
+  '/admin.css': {file:'admin.css',contentType:'text/css; charset=utf-8'},
   '/': { file: 'index.html', contentType: 'text/html; charset=utf-8' },
   '/workspace': {file:'index.html',contentType:'text/html; charset=utf-8'},
   '/office': {file:'index.html',contentType:'text/html; charset=utf-8'},
   '/history': {file:'index.html',contentType:'text/html; charset=utf-8'},
   '/withdrawal-admin': {file:'withdrawal-admin.html',contentType:'text/html; charset=utf-8'},
+  '/admin': {file:'admin.html',contentType:'text/html; charset=utf-8'},
   '/i18n.css': {file:'i18n.css',contentType:'text/css; charset=utf-8'},
   '/workspace.css': {file:'workspace.css',contentType:'text/css; charset=utf-8'},
   '/brand-mark.svg': {file:'brand-mark.svg',contentType:'image/svg+xml'},
@@ -56,7 +61,7 @@ const securityHeaders = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://gmgn.ai https://*.gmgn.ai; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
 };
 
-export function createApplicationServer(publicDirectory: string, observation?: ObservationView, account?:AccountApplication,strategies?:StrategyService,funding?:FundingService,withdrawals?:WithdrawalService,metricsDatabase?:DatabaseSync): Server {
+export function createApplicationServer(publicDirectory: string, observation?: ObservationView, account?:AccountApplication,strategies?:StrategyService,funding?:FundingService,withdrawals?:WithdrawalService,metricsDatabase?:DatabaseSync,admin?:AdminApplication): Server {
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://localhost');
@@ -65,7 +70,7 @@ export function createApplicationServer(publicDirectory: string, observation?: O
         const target=localDocumentRedirect(request.headers.host,request.method??'GET',url.pathname,url.search,account.config.origin);
         if(target){response.writeHead(307,{...securityHeaders,Location:target,'Cache-Control':'no-store'});response.end();return;}
       }
-      const accountResponse=await handleWithdrawalRequest(request,url,account,withdrawals)??await handleFundingRequest(request,url,account,funding)??await handleStrategyRequest(request,url,account,strategies,funding)??await handleAccountRequest(request,url,account);
+      const accountResponse=await handleAdminRequest(request,url,admin,account,withdrawals)??await handleWithdrawalRequest(request,url,account,withdrawals)??await handleFundingRequest(request,url,account,funding)??await handleStrategyRequest(request,url,account,strategies,funding)??await handleAccountRequest(request,url,account);
       if(accountResponse){
         const headers:Record<string,string|string[]>={...securityHeaders,...Object.fromEntries(accountResponse.headers)};
         const cookies=accountResponse.headers.getSetCookie();if(cookies.length)headers['set-cookie']=cookies;
@@ -124,13 +129,14 @@ if (executedDirectly) {
     if(!funded&&funds.store.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='funded_tasks'").get()&&funds.store.db.prepare("SELECT id FROM funded_tasks WHERE state NOT IN ('stopped','failed') LIMIT 1").get())throw Error('funded_mode_required');
     const historyService=funded?new StrategyService(registry,createStrategyRuntimeFactory(directory,dependencies)):undefined;
     const strategies=new StrategyService(funded??registry,funded?createFundedRuntimeFactory(directory,funds.store,funded,dependencies):createStrategyRuntimeFactory(directory,dependencies),Date.now,historyService);
-    const server=createApplicationServer(publicDirectory,undefined,account,strategies,funds.service,funds.withdrawals,funds.store.db);
+    const admin=createAdminApplication(directory,resolve(publicDirectory,'../..'),process.env,account.store,funds.store,funds.withdrawals);
+    const server=createApplicationServer(publicDirectory,undefined,account,strategies,funds.service,funds.withdrawals,funds.store.db,admin);
     let stopping = false;
     const shutdown = async () => {
       if (stopping) return;
       stopping = true;
       logger.log('info', 'server.stopping');
-      try { await shutdownObservation(server, {stop:async()=>{await Promise.all([strategies.close(),funds.service.stop(),funds.withdrawals.stop()]);}}, {close:()=>{try{funds.store.close();}finally{try{registry.close();}finally{account.close();}}}}); }
+      try { await shutdownObservation(server, {stop:async()=>{await Promise.all([strategies.close(),funds.service.stop(),funds.withdrawals.stop()]);}}, {close:()=>{try{admin.close();}finally{try{funds.store.close();}finally{try{registry.close();}finally{account.close();}}}}}); }
       catch { console.error('服务已关闭，但观察记录保存失败。请检查数据目录。'); process.exitCode = 1; }
     };
     server.once('error', (error: NodeJS.ErrnoException) => {

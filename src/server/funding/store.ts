@@ -6,6 +6,7 @@ import {mkdirSync,chmodSync} from 'node:fs';import {dirname} from 'node:path';
 import {FUNDING_NETWORKS,normalizeAddress,positiveUnits,type FundingNetwork,type FundingSymbol,type FundingAsset,type DepositEvent,type FundingView} from '../../shared/funding/types.ts';
 export interface Binding {userId:string;network:FundingNetwork;address:string;after:number;cursor:string;}
 export interface DepositJob {id:number;userId:string;network:FundingNetwork;symbol:FundingSymbol;hash:string;}
+export interface AdminDepositPageOptions {ownerId?:string;network?:FundingNetwork;symbol?:FundingSymbol;from?:string;to?:string;hashQuery?:string;cursor:{createdAt:string;id:string}|null;limit:number;}
 export class FundingStore {
  readonly db:DatabaseSync;readonly ledger:FundingLedger;
  constructor(path:string){if(path!==':memory:')mkdirSync(dirname(path),{recursive:true,mode:0o700});this.db=new DatabaseSync(path);if(path!==':memory:')chmodSync(path,0o600);
@@ -48,6 +49,26 @@ export class FundingStore {
  this.db.prepare('INSERT OR IGNORE INTO funding_jobs(owner,network,symbol,hash,created) VALUES(?,?,?,?,?)').run(owner,network,symbol,hash,now);
  }
  jobs(network:FundingNetwork):DepositJob[]{return this.db.prepare('SELECT * FROM funding_jobs WHERE network=? AND done=0 ORDER BY checked,id LIMIT 20').all(network).map(r=>({id:Number(r.id),userId:String(r.owner),network:r.network as FundingNetwork,symbol:r.symbol as FundingSymbol,hash:String(r.hash)}));}
+ adminListDeposits(options:AdminDepositPageOptions):{items:Array<{id:string;ownerId:string;network:FundingNetwork;symbol:FundingSymbol;units:string;decimals:number;createdAt:string;transactionHash:string;receiver:string}>;hasMore:boolean}{
+  const clauses=["json_type(d.payload,'$.createdAt')='text'"],values:(string|number)[]=[];
+  if(options.ownerId){clauses.push('d.owner=?');values.push(options.ownerId);}
+  if(options.network){clauses.push('d.network=?');values.push(options.network);}
+  if(options.symbol){clauses.push('d.symbol=?');values.push(options.symbol);}
+  if(options.from){clauses.push("json_extract(d.payload,'$.createdAt')>=?");values.push(options.from);}
+  if(options.to){clauses.push("json_extract(d.payload,'$.createdAt')<=?");values.push(options.to);}
+  if(options.hashQuery){clauses.push("instr(lower(json_extract(d.payload,'$.transactionHash')),lower(?))>0");values.push(options.hashQuery);}
+  if(options.cursor){clauses.push("(json_extract(d.payload,'$.createdAt')<? OR (json_extract(d.payload,'$.createdAt')=? AND d.id<?))");values.push(options.cursor.createdAt,options.cursor.createdAt,options.cursor.id);}
+  const rows=this.db.prepare(`SELECT d.id,d.owner,d.network,d.symbol,d.units,d.payload,a.decimals FROM funding_deposits d LEFT JOIN funding_assets a ON a.network=d.network AND a.symbol=d.symbol WHERE ${clauses.join(' AND ')} ORDER BY json_extract(d.payload,'$.createdAt') DESC,d.id DESC LIMIT ?`).all(...values,options.limit+1);
+  const hasMore=rows.length>options.limit;
+  const items=rows.slice(0,options.limit).map(row=>{
+   let event:unknown;try{event=JSON.parse(String(row.payload));}catch{throw Error('funding_admin_data_invalid');}
+   if(!event||typeof event!=='object'||Array.isArray(event))throw Error('funding_admin_data_invalid');
+   const value=event as Record<string,unknown>;
+   if(typeof value.createdAt!=='string'||!Number.isFinite(Date.parse(value.createdAt))||typeof value.transactionHash!=='string'||typeof value.receiver!=='string'||value.id!==row.id||value.network!==row.network||value.symbol!==row.symbol||value.units!==row.units||row.decimals===null)throw Error('funding_admin_data_invalid');
+   return {id:String(row.id),ownerId:String(row.owner),network:row.network as FundingNetwork,symbol:row.symbol as FundingSymbol,units:String(row.units),decimals:Number(row.decimals),createdAt:value.createdAt,transactionHash:value.transactionHash,receiver:value.receiver};
+  });
+  return {items,hasMore};
+ }
  checked(id:number,done=false):void{this.db.prepare('UPDATE funding_jobs SET checked=?,done=? WHERE id=?').run(Date.now(),done?1:0,id);}
  view(owner:string,ready:string[]):FundingView {
  const tasks=this.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='funded_tasks'").get()?this.db.prepare('SELECT id,payload FROM funded_tasks WHERE owner=?').all(owner):[];
