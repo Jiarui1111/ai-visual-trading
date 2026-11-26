@@ -209,6 +209,7 @@
 .strategy-setup label,.amount-label{color:var(--text-secondary)}
 .strategy-amount{background:var(--canvas);border-color:var(--border-strong);border-radius:12px}
 .strategy-amount input{color:var(--text);font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.strategy-amount input:focus-visible{outline:0}
 .strategy-amount>span{color:var(--text-muted)}
 .amount-presets button{background:var(--surface-soft);border-color:var(--border-strong);color:var(--text-secondary);border-radius:9px}
 .amount-presets button.selected,.funded-asset-option[aria-pressed=true]{background:var(--brand-soft);border-color:#625678;color:var(--brand-strong);box-shadow:inset 0 0 0 1px #a993df24}
