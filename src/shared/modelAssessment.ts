@@ -1,4 +1,5 @@
 import { isRecord } from './judgmentValidation.ts';
+import { isSupportedBailianModel } from './aiModels.ts';
 
 /** General LLM scores are self-reported estimates, not calibrated probabilities. */
 export interface ModelAssessment {
@@ -19,5 +20,5 @@ export function validAssessment(value: unknown): value is ModelAssessment | unde
 }
 export function validAssessmentFor(model: string, assessment: unknown, inputTokens: unknown): boolean {
   return validAssessment(assessment) && (assessment === undefined ? !model.startsWith('qwen')
-    : model.startsWith('qwen3.5-flash') && assessment.usage.inputTokens === inputTokens);
+    : isSupportedBailianModel(model) && assessment.usage.inputTokens === inputTokens);
 }

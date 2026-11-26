@@ -46,16 +46,18 @@ export class WithdrawalStore {
   if(!this.authorization(owner,target,purpose,id,code,now)){this.funding.db.prepare('UPDATE withdrawal_challenges SET attempts=attempts+1 WHERE id=? AND owner=?').run(id,owner);throw Error('withdrawal_invalid_code');}
  }
  consumeAdmin(owner:string,id:string,code:string,now:number):void {this.verify(owner,'admin','admin',id,code,now);this.transaction(()=>{if(!this.authorization(owner,'admin','admin',id,code,now))throw Error('withdrawal_invalid_code');this.invalidateChallenge(id);});}
- create(owner:string,quoteId:string,key:string,challengeId:string,code:string,now:number):Withdrawal {
+ create(owner:string,quoteId:string,key:string,now:number):Withdrawal;
+ create(owner:string,quoteId:string,key:string,_legacyChallengeId:string,_legacyCode:string,now:number):Withdrawal;
+ create(owner:string,quoteId:string,key:string,nowOrChallenge:number|string,_legacyCode?:string,legacyNow?:number):Withdrawal {
+  const now=typeof nowOrChallenge==='number'?nowOrChallenge:legacyNow!;
   if(!/^[a-zA-Z0-9_-]{12,100}$/.test(key))throw Error('withdrawal_invalid_request');
   const prior=this.funding.db.prepare('SELECT payload FROM withdrawals WHERE owner=? AND key=?').get(owner,key);
   if(prior){const row=JSON.parse(String(prior.payload)) as Withdrawal;if(row.quote.id!==quoteId)throw Error('withdrawal_conflict');return row;}
-  const quote=this.getQuote(owner,quoteId,now);this.verify(owner,quote.id,'withdrawal',challengeId,code,now);
+  const quote=this.getQuote(owner,quoteId,now);
   return this.transaction(()=>{
-   if(!this.authorization(owner,quote.id,'withdrawal',challengeId,code,now))throw Error('withdrawal_invalid_code');
    const row:Withdrawal={id:randomUUID(),ownerId:owner,quote,state:'pending_review',createdAt:now,updatedAt:now,claimedBy:null,baseline:null,transactionHash:null,logIndex:null,reason:''};
    this.funding.db.prepare('INSERT INTO withdrawals VALUES(?,?,?,?,?,?)').run(row.id,owner,key,quote.id,row.state,JSON.stringify(row));
-   this.funding.ledger.move('freeze:'+row.id,owner,quote.network,quote.symbol,-BigInt(quote.totalUnits),BigInt(quote.totalUnits),0n);this.invalidateChallenge(challengeId);this.audit(row.id,owner,'submit','',now);return row;
+   this.funding.ledger.move('freeze:'+row.id,owner,quote.network,quote.symbol,-BigInt(quote.totalUnits),BigInt(quote.totalUnits),0n);this.audit(row.id,owner,'submit','',now);return row;
   });
  }
  retry(owner:string,key:string,quoteId:string):Withdrawal|null{const r=this.funding.db.prepare('SELECT payload FROM withdrawals WHERE owner=? AND key=?').get(owner,key);if(!r)return null;const row=JSON.parse(String(r.payload)) as Withdrawal;if(row.quote.id!==quoteId)throw Error('withdrawal_conflict');return row;}
@@ -90,6 +92,23 @@ export class WithdrawalStore {
  private release(row:Withdrawal){const q=row.quote;this.funding.ledger.move('release:'+row.id,row.ownerId,q.network,q.symbol,BigInt(q.totalUnits),-BigInt(q.totalUnits),0n);}
  cancel(owner:string,id:string,now:number):Withdrawal{return this.transaction(()=>{const row=this.get(owner,id);if(row.state==='cancelled')return row;if(!['pending_review','approved'].includes(row.state))throw Error('withdrawal_state_conflict');this.release(row);row.state='cancelled';return this.save(row,owner,'cancel','',now);});}
  review(actor:string,id:string,approve:boolean,reason:string,now:number):Withdrawal{return this.transaction(()=>{if(!reason.trim()||reason.length>500)throw Error('withdrawal_reason_required');const row=this.byId(id);if(approve&&row.state==='approved'||!approve&&row.state==='rejected')return row;if(!['pending_review','approved'].includes(row.state))throw Error('withdrawal_state_conflict');if(!approve)this.release(row);row.state=approve?'approved':'rejected';return this.save(row,actor,'review',reason,now);});}
+ markPaid(actor:string,id:string,reference:string,note:string,now:number):Withdrawal{return this.transaction(()=>{
+  if(!reference.trim())throw Error('withdrawal_reference_required');
+  if(reference.length>160||/[\u0000-\u001f\u007f]/.test(reference)||note.length>500)throw Error('withdrawal_invalid_request');
+  const row=this.byId(id);
+  if(row.state==='completed'&&row.payoutReference!==undefined&&row.payoutReference===reference)return row;
+  if(!['approved','sending','confirming','needs_attention'].includes(row.state))throw Error('withdrawal_state_conflict');
+  const q=row.quote;
+  this.funding.ledger.move('spend:'+row.id,row.ownerId,q.network,q.symbol,0n,-BigInt(q.totalUnits),BigInt(q.totalUnits));
+  row.state='completed';row.payoutReference=reference;
+  return this.save(row,actor,'manual_paid',note,now);
+ });}
+ reject(actor:string,id:string,reason:string,now:number):Withdrawal{return this.transaction(()=>{
+  if(!reason.trim()||reason.length>500)throw Error('withdrawal_reason_required');
+  const row=this.byId(id);if(row.state==='rejected')return row;
+  if(!['pending_review','approved'].includes(row.state))throw Error('withdrawal_state_conflict');
+  this.release(row);row.state='rejected';return this.save(row,actor,'manual_reject',reason,now);
+ });}
  claim(actor:string,id:string,baseline:number,now:number):Withdrawal{return this.transaction(()=>{const row=this.byId(id);if(row.state==='sending'&&row.claimedBy===actor)return row;if(row.state!=='approved'||!Number.isSafeInteger(baseline)||baseline<0)throw Error('withdrawal_state_conflict');row.state='sending';row.claimedBy=actor;row.baseline=baseline;return this.save(row,actor,'claim','',now);});}
  register(actor:string,id:string,hash:string,index:number,now:number):Withdrawal{return this.transaction(()=>{const row=this.byId(id);if(!/^0x[0-9a-f]{64}$/i.test(hash)||!Number.isSafeInteger(index)||index<0||index>100000||row.claimedBy!==actor)throw Error('withdrawal_invalid_request');if(row.state==='confirming'&&row.transactionHash===hash.toLowerCase()&&row.logIndex===index)return row;if(!['sending','needs_attention'].includes(row.state))throw Error('withdrawal_state_conflict');this.funding.db.prepare('DELETE FROM withdrawal_resolutions WHERE request_id=?').run(id);this.funding.db.prepare('INSERT OR IGNORE INTO withdrawal_attempts VALUES(?,?,?,?,?)').run(id,hash.toLowerCase(),index,actor,now);row.state='confirming';row.transactionHash=hash.toLowerCase();row.logIndex=index;return this.save(row,actor,'register','',now);});}
  attention(id:string,reason:string,now:number):void{this.transaction(()=>{const row=this.byId(id);if(row.state==='confirming'){this.observation(row,reason,now);row.state='needs_attention';this.save(row,'system','attention',reason,now);}});}

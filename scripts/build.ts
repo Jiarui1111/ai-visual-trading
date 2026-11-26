@@ -10,12 +10,9 @@ await rm(output, { recursive: true, force: true });
 await mkdir(publicDir, { recursive: true });
 
 await Promise.all([
-  build({entryPoints:[resolve(root,'src/client/withdrawalAdmin/main.ts')],outfile:resolve(publicDir,'withdrawal-admin.js'),bundle:true,format:'esm',target:'es2022'}),
   build({entryPoints:[resolve(root,'src/client/admin/main.ts')],outfile:resolve(publicDir,'admin.js'),bundle:true,format:'esm',target:'es2022'}),
   copyFile(resolve(root,'src/client/admin/index.html'),resolve(publicDir,'admin.html')),
   copyFile(resolve(root,'src/client/admin/styles.css'),resolve(publicDir,'admin.css')),
-  copyFile(resolve(root,'src/client/withdrawalAdmin/index.html'),resolve(publicDir,'withdrawal-admin.html')),
-  copyFile(resolve(root,'src/client/withdrawalAdmin/styles.css'),resolve(publicDir,'withdrawal-admin.css')),
   build({
     entryPoints: [resolve(root, 'src/client/main.ts')],
     outfile: resolve(publicDir, 'app.js'),

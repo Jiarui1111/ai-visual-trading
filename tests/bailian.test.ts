@@ -24,7 +24,7 @@ const pick = { best_candidate: { type: 'choice', choice: 'c0', confidence: 1, pr
 test('provider configuration selects Bailian only when configured and rejects unsupported providers/models', () => {
   assert.equal(readRuntimeConfig({}, '/project').aiProvider, 'jev');
   const c = readRuntimeConfig({ DASHSCOPE_API_KEY: 'fixture' }, '/project');
-  assert.equal(c.aiProvider, 'bailian'); assert.equal(c.bailianModel, 'qwen3.5-flash');
+  assert.equal(c.aiProvider, 'bailian'); assert.equal(c.bailianModel, 'qwen3.5-122b-a10b');
   assert.equal(readRuntimeConfig({ DASHSCOPE_API_KEY: 'fixture', AI_PROVIDER: 'jev' }, '/project').aiProvider, 'jev');
   assert.throws(() => readRuntimeConfig({ AI_PROVIDER: 'typo' }, '/project'), /AI_PROVIDER/);
   assert.throws(() => readRuntimeConfig({ DASHSCOPE_MODEL: 'unverified-model' }, '/project'), /DASHSCOPE_MODEL/);

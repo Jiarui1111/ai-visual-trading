@@ -96,7 +96,7 @@ export class AdminQueryService {
     const owner=emailQuery?this.identity.adminUserByEmail(emailQuery):null;
     if(emailQuery&&!owner)return emptyPage();
     const cursor=readCursor(params.get('cursor'),'number');
-    const page=this.withdrawals.adminList(session.withdrawalActorId,token,{ownerId:owner?.id,network:networkValue as FundingNetwork|undefined,symbol:symbolValue as FundingSymbol|undefined,
+    const page=this.withdrawals.adminList({ownerId:owner?.id,network:networkValue as FundingNetwork|undefined,symbol:symbolValue as FundingSymbol|undefined,
       state:stateValue as WithdrawalState|undefined,from:from??undefined,to:to??undefined,query:idOrHash,cursor:cursorNumber(cursor),limit});
     const users=this.identity.adminUsersByIds([...new Set(page.items.map(item=>item.ownerId))]);
     const usersById=new Map(users.map(user=>[user.id,user]));
@@ -109,10 +109,10 @@ export class AdminQueryService {
   }
 
   withdrawalDetail(session:AdminSession,token:string,id:string){
-    const result=this.withdrawals.adminDetail(session.withdrawalActorId,token,id),row=result.request;
+    const result=this.withdrawals.adminDetail(id),row=result.request;
     const owner=this.identity.adminUserById(row.ownerId);if(!owner)throw new Error('admin_data_integrity');
     return {request:{...this.withdrawalListItem(row,owner.email),receiver:row.quote.address,contract:row.quote.contract,decimals:row.quote.decimals,expiresAt:row.quote.expiresAt,
-      claimedBy:row.claimedBy,baseline:row.baseline,transactionHash:row.transactionHash,logIndex:row.logIndex,reason:row.reason,attempts:row.attempts??[]},audit:result.audit};
+      updatedAt:row.updatedAt,claimedBy:row.claimedBy,baseline:row.baseline,transactionHash:row.transactionHash,logIndex:row.logIndex,reason:row.reason,payoutReference:row.payoutReference??null,attempts:row.attempts??[]},audit:result.audit};
   }
 
   private withdrawalListItem(row:Withdrawal,email:string){

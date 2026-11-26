@@ -33,15 +33,13 @@ import { createJudges } from './judgments/factory.ts';
 import { shutdownObservation } from './lifecycle.ts';
 
 const staticFiles: Record<string, { file: string; contentType: string }> = {
-  '/withdrawal-admin.js': {file:'withdrawal-admin.js',contentType:'text/javascript; charset=utf-8'},
-  '/withdrawal-admin.css': {file:'withdrawal-admin.css',contentType:'text/css; charset=utf-8'},
   '/admin.js': {file:'admin.js',contentType:'text/javascript; charset=utf-8'},
   '/admin.css': {file:'admin.css',contentType:'text/css; charset=utf-8'},
   '/': { file: 'index.html', contentType: 'text/html; charset=utf-8' },
   '/workspace': {file:'index.html',contentType:'text/html; charset=utf-8'},
   '/office': {file:'index.html',contentType:'text/html; charset=utf-8'},
   '/history': {file:'index.html',contentType:'text/html; charset=utf-8'},
-  '/withdrawal-admin': {file:'withdrawal-admin.html',contentType:'text/html; charset=utf-8'},
+  '/withdrawal-admin': {file:'admin.html',contentType:'text/html; charset=utf-8'},
   '/admin': {file:'admin.html',contentType:'text/html; charset=utf-8'},
   '/i18n.css': {file:'i18n.css',contentType:'text/css; charset=utf-8'},
   '/workspace.css': {file:'workspace.css',contentType:'text/css; charset=utf-8'},
@@ -136,7 +134,7 @@ if (executedDirectly) {
       if (stopping) return;
       stopping = true;
       logger.log('info', 'server.stopping');
-      try { await shutdownObservation(server, {stop:async()=>{await Promise.all([strategies.close(),funds.service.stop(),funds.withdrawals.stop()]);}}, {close:()=>{try{admin.close();}finally{try{funds.store.close();}finally{try{registry.close();}finally{account.close();}}}}}); }
+      try { await shutdownObservation(server, {stop:async()=>{await Promise.all([strategies.close(),funds.service.stop()]);}}, {close:()=>{try{admin.close();}finally{try{funds.store.close();}finally{try{registry.close();}finally{account.close();}}}}}); }
       catch { console.error('服务已关闭，但观察记录保存失败。请检查数据目录。'); process.exitCode = 1; }
     };
     server.once('error', (error: NodeJS.ErrnoException) => {
@@ -148,7 +146,7 @@ if (executedDirectly) {
     server.listen(config.port, '127.0.0.1', () => {
       console.log(`TraceTrade 已启动：${account.config.origin} · ${strategies.funded?'资金策略工作台':'虚拟策略工作台'}`);
       logger.log('info', 'server.started', { status:strategies.funded?'funded':'paper', port: config.port, intervalSeconds: config.intervalMs / 1000, gmgnConfigured: Boolean(config.gmgnKey.trim()), judgeConfigured: judges.judge.configured, aiProvider: config.aiProvider });
-      strategies.run();funds.service.start();funds.withdrawals.start();
+      strategies.run();funds.service.start();
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : '';

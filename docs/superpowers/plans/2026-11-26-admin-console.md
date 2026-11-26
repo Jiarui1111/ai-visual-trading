@@ -1,5 +1,7 @@
 # Admin Console Implementation Plan
 
+> **Historical plan:** The withdrawal steps below were superseded on 2026-11-26. Current behavior is manual off-platform payout: user requests freeze their ledger balance; staff pay externally, then mark paid in `/admin`, or reject to release the frozen balance. Withdrawal email codes, payout whitelist checks, and chain receipt verification are no longer part of the current flow. See `docs/提现运行说明.md`.
+
 > **For agentic workers:** This plan is intended for direct sequential implementation by the current implementer, followed by an independent security and code review. Keep every commit in English. Do not deploy or restart the live server from this workspace.
 
 **Goal:** 在现有 TraceTrade 站点提供独立的管理控制台，让管理员安全查看用户和已入账充值，并审核、处理及追踪提现申请。

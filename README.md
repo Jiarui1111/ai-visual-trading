@@ -34,7 +34,7 @@ npm run dev
 
 将 `.env.example` 复制为 `.env`（已有文件不要覆盖），设置 GMGN 与模型凭证。Google 登录同时需要 `GOOGLE_CLIENT_ID` 与 `GOOGLE_CLIENT_SECRET`，回调地址为 `APP_ORIGIN/api/account/google/callback`。本机默认使用 `http://127.0.0.1:8000`。
 
-百炼配置 `AI_PROVIDER=bailian`、`DASHSCOPE_API_KEY`、`DASHSCOPE_MODEL=qwen3.5-flash`；Jev 配置 `AI_PROVIDER=jev`、`TYPESAFE_API_KEY`。不自动切换模型供应商。实际凭证和本地数据不上传 Git。
+百炼配置 `AI_PROVIDER=bailian`、`DASHSCOPE_API_KEY`、`DASHSCOPE_MODEL=qwen3.5-122b-a10b`；也支持 `qwen3.5-flash` 和 `qwen3.5-flash-2026-02-23`。Jev 配置 `AI_PROVIDER=jev`、`TYPESAFE_API_KEY`。不自动切换模型供应商。实际凭证和本地数据不上传 Git。
 
 用户点击开始即授权划拨所选本金并运行内部记账买卖。旧 `PAPER_AUTO_EXECUTION` 标记不控制新版用户策略。扫描默认在每轮结束后等待 10 分钟（`SCAN_INTERVAL_SECONDS=600`），继续读取 Solana 1h 热门榜的前 20 个合约；全部候选顺序深入取证，通过硬性检查的全部进入 AI 审查与 CHIEF 比较，遇限流或来源故障时中断保护；关闭网页或退出登录不停止任务。
 

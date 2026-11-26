@@ -1,38 +1,61 @@
-import {createHash} from 'node:crypto';import type {FundingStore} from '../funding/store.ts';import type {FundingService} from '../funding/service.ts';import type {FundingConfig} from '../../shared/funding/types.ts';
-import type {WithdrawalConfig} from './config.ts';import {WithdrawalStore} from './store.ts';import type {WithdrawalDelivery} from './verification.ts';import {fundingRpc,rpcHeight,type FundingRpc} from '../funding/rpc.ts';import {verifyPayout} from './payoutVerifier.ts';import {isRecord} from '../../shared/judgmentValidation.ts';import type {WithdrawalInput} from '../../shared/withdrawals/types.ts';import type {AccountUser} from '../../shared/account.ts';
-import type {AdminWithdrawalPageOptions} from './store.ts';
+import type {FundingStore} from '../funding/store.ts';
+import type {FundingService} from '../funding/service.ts';
+import type {FundingConfig,FundingNetwork,FundingSymbol} from '../../shared/funding/types.ts';
+import {WithdrawalStore,type AdminWithdrawalPageOptions} from './store.ts';
+import type {WithdrawalInput,WithdrawalPolicy} from '../../shared/withdrawals/types.ts';
+import type {WithdrawalConfig} from './config.ts';
+import type {WithdrawalDelivery} from './verification.ts';
+import type {FundingRpc} from '../funding/rpc.ts';
+
+const zeroFee='0';
+const minimum='1';
+const maximum='9'.repeat(78);
+
+/** Withdrawals are requests for staff to pay outside the platform. No key or RPC is used to send funds. */
 export class WithdrawalService {
- readonly store:WithdrawalStore;private config:WithdrawalConfig;private networks:FundingConfig;private funding:FundingService;private deliver:WithdrawalDelivery;private rpc:FundingRpc;private grants=new Map<string,{owner:string;expires:number}>();private timer:ReturnType<typeof setTimeout>|null=null;private pending:Promise<void>|null=null;private closed=false;
- constructor(store:FundingStore,funding:FundingService,networks:FundingConfig,config:WithdrawalConfig,deliver:WithdrawalDelivery,rpc:FundingRpc=fundingRpc){this.store=new WithdrawalStore(store);this.funding=funding;this.networks=networks;this.config=config;this.deliver=deliver;this.rpc=rpc;}
- view(owner:string){return {enabled:this.config.enabled,admin:this.config.admins.includes(owner),policies:this.config.enabled?this.config.policies:[],requests:this.store.list(owner)};}
- canAdmin(owner:string):boolean{return this.config.enabled&&this.config.admins.includes(owner);}
- private open(){if(!this.config.enabled)throw Error('withdrawal_unavailable');}
- private policy(input:WithdrawalInput){this.open();const p=this.config.policies.find(p=>p.network===input.network&&p.symbol===input.symbol);if(!p)throw Error('withdrawal_unavailable');const a=this.funding.view('unused').assets.find(a=>a.network===p.network&&a.symbol===p.symbol);const n=this.networks.networks.find(n=>n.id===p.network);if(!a||a.contract!==p.contract||a.decimals!==p.decimals||!n)throw Error('withdrawal_unavailable');return p;}
- quote(owner:string,input:WithdrawalInput){const p=this.policy(input);const active=this.funding.view(owner).assets.find(a=>a.network===p.network&&a.symbol===p.symbol);if(!active?.ready)throw Error('withdrawal_unavailable');return this.store.quote(owner,input,p,Date.now());}
- async challenge(user:AccountUser,target:string,purpose:'withdrawal'|'admin'){
-  this.open();if(purpose==='admin'&&!this.config.admins.includes(user.id))throw Error('withdrawal_forbidden');
-  const c=this.store.challenge(user.id,purpose==='admin'?'admin':target,purpose,Date.now());try{await this.deliver(user.email,{...c,purpose});this.store.activateChallenge(c.id);}catch{this.store.invalidateChallenge(c.id);throw Error('withdrawal_delivery_unavailable');}return {id:c.id,expiresAt:c.expiresAt};
+ readonly store:WithdrawalStore;
+ private networks:FundingConfig;
+
+ constructor(store:FundingStore,funding:FundingService,networks:FundingConfig);
+ constructor(store:FundingStore,funding:FundingService,networks:FundingConfig,_legacyConfig:WithdrawalConfig,_legacyDelivery:WithdrawalDelivery,_legacyRpc?:FundingRpc);
+ constructor(store:FundingStore,_funding:FundingService,networks:FundingConfig,..._legacy:unknown[]){
+  this.store=new WithdrawalStore(store);
+  this.networks=networks;
  }
- submit(owner:string,quoteId:string,key:string,challengeId:string,code:string){this.open();const prior=this.store.retry(owner,key,quoteId);if(prior)return prior;const q=this.store.getQuote(owner,quoteId,Date.now());if(JSON.stringify(q.policy)!==JSON.stringify(this.policy(q)))throw Error('withdrawal_quote_expired');return this.store.create(owner,quoteId,key,challengeId,code,Date.now());}
+
+ private policies():WithdrawalPolicy[]{
+  return this.networks.networks.flatMap(network=>network.assets.map(asset=>({
+   network:network.id,...asset,
+   feeUnits:zeroFee,minUnits:minimum,maxUnits:maximum,
+  })));
+ }
+
+ view(owner:string){return {enabled:this.policies().length>0,admin:false,policies:this.policies(),requests:this.store.list(owner)};}
+
+ private policy(network:FundingNetwork,symbol:FundingSymbol):WithdrawalPolicy{
+  const policy=this.policies().find(item=>item.network===network&&item.symbol===symbol);
+  const configured=this.networks.networks.find(item=>item.id===network)?.assets.find(item=>item.symbol===symbol);
+  if(!policy||!configured||configured.contract!==policy.contract||configured.decimals!==policy.decimals)throw Error('withdrawal_unavailable');
+  return policy;
+ }
+
+ quote(owner:string,input:WithdrawalInput){return this.store.quote(owner,input,this.policy(input.network,input.symbol),Date.now());}
+
+ submit(owner:string,quoteId:string,key:string){
+  const prior=this.store.retry(owner,key,quoteId);if(prior)return prior;
+  const quote=this.store.getQuote(owner,quoteId,Date.now());
+  const current=this.policy(quote.network,quote.symbol);
+  if(quote.contract!==current.contract||quote.decimals!==current.decimals||quote.feeUnits!==current.feeUnits)throw Error('withdrawal_quote_expired');
+  return this.store.create(owner,quoteId,key,Date.now());
+ }
+
  cancel(owner:string,id:string){return this.store.cancel(owner,id,Date.now());}
- private sessionKey(token:string){return createHash('sha256').update(token).digest('hex');}
- adminConfirm(owner:string,token:string,id:string,code:string){this.open();if(!this.config.admins.includes(owner))throw Error('withdrawal_forbidden');this.store.consumeAdmin(owner,id,code,Date.now());this.grants.set(this.sessionKey(token),{owner,expires:Date.now()+300000});}
- authorize(owner:string,token:string,second=false){this.open();if(!this.config.admins.includes(owner))throw Error('withdrawal_forbidden');if(second){const grant=this.grants.get(this.sessionKey(token));if(!grant||grant.owner!==owner||grant.expires<=Date.now())throw Error('withdrawal_admin_verification_required');}}
- queue(owner:string,token:string,offset=0){this.authorize(owner,token);if(!Number.isSafeInteger(offset)||offset<0||offset>1000000)throw Error('withdrawal_invalid_request');return this.store.queue(offset);}
- adminList(owner:string,token:string,options:AdminWithdrawalPageOptions){this.authorize(owner,token);return this.store.adminList(options);}
- adminDetail(owner:string,token:string,id:string){this.authorize(owner,token);return {request:this.store.adminGet(id),audit:this.store.adminAudit(id)};}
- review(owner:string,token:string,id:string,approve:boolean,reason:string){this.authorize(owner,token,true);return this.store.review(owner,id,approve,reason,Date.now());}
- async claim(owner:string,token:string,id:string){this.authorize(owner,token,true);const row=this.store.adminGet(id);if(!row)throw Error('withdrawal_not_found');const n=this.networks.networks.find(n=>n.id===row.quote.network);if(!n)throw Error('withdrawal_unavailable');if(rpcHeight(await this.rpc('eth_chainId',[],n))!==(n.id==='ethereum'?1:56))throw Error('withdrawal_unavailable');const baseline=rpcHeight(await this.rpc('eth_blockNumber',[],n));this.authorize(owner,token,true);return this.store.claim(owner,id,baseline,Date.now());}
- register(owner:string,token:string,id:string,hash:string,index:number){this.authorize(owner,token,true);return this.store.register(owner,id,hash,index,Date.now());}
- async resolve(owner:string,token:string,id:string,reason:string){this.authorize(owner,token,true);const row=this.store.adminGet(id);if(!row||row.state!=='needs_attention'||!row.transactionHash||row.baseline===null)throw Error('withdrawal_state_conflict');const n=this.networks.networks.find(n=>n.id===row.quote.network);if(!n)throw Error('withdrawal_unavailable');
- if(rpcHeight(await this.rpc('eth_chainId',[],n))!==(n.id==='ethereum'?1:56))throw Error('withdrawal_unavailable');const receipt=await this.rpc('eth_getTransactionReceipt',[row.transactionHash],n);if(!isRecord(receipt)||receipt.status!=='0x0'||String(receipt.transactionHash).toLowerCase()!==row.transactionHash)throw Error('withdrawal_failure_not_proven');
- const block=await this.rpc('eth_getBlockByNumber',[receipt.blockNumber,false],n),head=rpcHeight(await this.rpc('eth_blockNumber',[],n)),height=rpcHeight(receipt.blockNumber);
- if(!isRecord(block)||typeof block.hash!=='string'||block.hash!==receipt.blockHash||height<=row.baseline||height>head-n.confirmations)throw Error('withdrawal_failure_not_proven');this.authorize(owner,token,true);return this.store.resolve(owner,id,row.transactionHash+':'+block.hash,reason,Date.now());}
- start(){if(!this.config.enabled)return;const loop=async()=>{await this.tick();if(!this.closed)this.timer=setTimeout(()=>{void loop();},30000);};void loop();}
- tick():Promise<void>{if(!this.pending)this.pending=this.check().finally(()=>{this.pending=null;});return this.pending;}
- private async check(){for(const row of this.store.confirming()){if(this.closed)return;try{const n=this.networks.networks.find(n=>n.id===row.quote.network);if(!n)continue;if(rpcHeight(await this.rpc('eth_chainId',[],n))!==(n.id==='ethereum'?1:56))continue;
-  const receipt=await this.rpc('eth_getTransactionReceipt',[row.transactionHash],n);if(receipt===null)continue;if(!isRecord(receipt))continue;const block=await this.rpc('eth_getBlockByNumber',[receipt.blockNumber,false],n);if(!isRecord(block)||typeof block.hash!=='string')continue;
-  const head=rpcHeight(await this.rpc('eth_blockNumber',[],n));const result=verifyPayout(row,receipt,block.hash,head-n.confirmations);if(result.status==='confirmed')this.store.complete(row.id,result.eventId,Date.now());else if(result.status==='mismatch')this.store.attention(row.id,result.reason,Date.now());
- }catch{/* Unknown result remains frozen and is retried; never resubmit or refund. */}finally{this.store.checked(row.id,Date.now());}}}
- async stop(){this.closed=true;if(this.timer)clearTimeout(this.timer);await this.pending;this.grants.clear();}
+
+ /** The admin API authenticates the operator with its standalone session and CSRF token. */
+ canAdmin(actor:string):boolean{return /^[A-Za-z0-9_-]{1,100}$/.test(actor);}
+ adminList(options:AdminWithdrawalPageOptions){return this.store.adminList(options);}
+ adminDetail(id:string){return {request:this.store.adminGet(id),audit:this.store.adminAudit(id)};}
+ approve(actor:string,id:string,reason:string){return this.store.review(actor,id,true,reason,Date.now());}
+ markPaid(actor:string,id:string,reference:string,note:string){return this.store.markPaid(actor,id,reference,note,Date.now());}
+ reject(actor:string,id:string,reason:string){return this.store.reject(actor,id,reason,Date.now());}
 }

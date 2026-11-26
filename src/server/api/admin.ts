@@ -80,31 +80,12 @@ export async function handleAdminRequest(request:IncomingMessage,url:URL,admin?:
     }
 
     const actor=session.withdrawalActorId;
-    if(!withdrawals||!withdrawals.canAdmin(actor))throw new Error('withdrawal_forbidden');
-    const user=admin.identity.adminUserById(actor);
-    if(!user)throw new Error('withdrawal_forbidden');
-    if(path==='/api/admin/withdrawals/code'){
-      allowFields(body,[]);
-      const result=await withdrawals.challenge(user,'admin','admin');
-      return json({challengeId:result.id,expiresAt:new Date(result.expiresAt).toISOString()});
-    }
-    if(path==='/api/admin/withdrawals/verify'){
-      allowFields(body,['challengeId','code']);
-      withdrawals.adminConfirm(actor,token,text(body,'challengeId',100),text(body,'code',6));
-      return json({verified:true});
-    }
-    const idMatch=/^\/api\/admin\/withdrawals\/([A-Za-z0-9_-]{8,100})\/(review|claim|register|resolve)$/.exec(path);
+    if(!withdrawals||!withdrawals.canAdmin(actor)||!admin.identity.adminUserById(actor))throw new Error('withdrawal_forbidden');
+    const idMatch=/^\/api\/admin\/withdrawals\/([A-Za-z0-9_-]{8,100})\/(approve|pay|reject)$/.exec(path);
     if(!idMatch)throw new AccountError('not_found',404);
     const id=idMatch[1]!,action=idMatch[2]!;
-    if(action==='review'){
-      allowFields(body,['approve','reason']);if(typeof body.approve!=='boolean')throw new AccountError('invalid_request');
-      return json(withdrawals.review(actor,token,id,body.approve,text(body,'reason',500)));
-    }
-    if(action==='claim'){allowFields(body,[]);return json(await withdrawals.claim(actor,token,id));}
-    if(action==='register'){
-      allowFields(body,['hash','logIndex']);if(!Number.isSafeInteger(body.logIndex))throw new AccountError('invalid_request');
-      return json(withdrawals.register(actor,token,id,text(body,'hash',80),Number(body.logIndex)));
-    }
-    allowFields(body,['reason']);return json(await withdrawals.resolve(actor,token,id,text(body,'reason',500)));
+    if(action==='approve'){allowFields(body,['reason']);return json(withdrawals.approve(actor,id,text(body,'reason',500)));}
+    if(action==='pay'){allowFields(body,['reference','note']);return json(withdrawals.markPaid(actor,id,text(body,'reference',160),text(body,'note',500,true)));}
+    allowFields(body,['reason']);return json(withdrawals.reject(actor,id,text(body,'reason',500)));
   }catch(error){return errorResponse(error);}
 }

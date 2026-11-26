@@ -99,7 +99,7 @@ try{
  portfolioOwner=fundingOwner;
  fundingConfig.networks.push({id:'ethereum',rpcUrl:'https://rpc.example',confirmations:12,assets:[{symbol:'USDC',contract:assetContract,decimals:6}],receivers:[{userId:fundingOwner,address:receive}]});await funding.tick();fundingHeight=120;await funding.tick();
  await verifyFunding(send,evaluate,wait,shot,receive);
- withdrawalConfig.admins.push(fundingOwner);await verifyWithdrawals(send,evaluate,wait,shot,origin,()=>withdrawalCode,async()=>{payoutReady=true;await withdrawals.tick();});
+ withdrawalConfig.admins.push(fundingOwner);await verifyWithdrawals(send,evaluate,wait,shot,origin,()=>withdrawalCode,async()=>{payoutReady=true;});
  await verifyLanguages(send,evaluate,wait,port,origin,shot);assert.equal(scans,0);
  await shot('workspace-ready-desktop');await viewport(390);await shot('workspace-ready-mobile');assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
  // A failed start must keep the amount and reuse the key on retry.
@@ -148,5 +148,5 @@ try{
  assert.equal(errors.length,0);console.log('PASS browser: registration/session race/start retry/private office/stop/history/logout/Google identity/320px/390px/desktop. Artifacts: '+artifacts);
 }finally{
  ws?.close();chrome.kill('SIGTERM');await new Promise<void>(r=>{if(chrome.exitCode!==null)r();else chrome.once('exit',()=>r());});
- await new Promise<void>(r=>server.close(()=>r()));await strategies.close();await funding.stop();await withdrawals.stop();fundingStore.close();store.close();account.close();rmSync(directory,{recursive:true,force:true});
+ await new Promise<void>(r=>server.close(()=>r()));await strategies.close();await funding.stop();fundingStore.close();store.close();account.close();rmSync(directory,{recursive:true,force:true});
 }

@@ -8,5 +8,5 @@ test('withdrawal APIs reject guests, unconfigured payouts and non-admin users',a
  try{assert.equal((await handleWithdrawalRequest(req(),new URL('http://127.0.0.1:8000/api/withdrawals'),app,service))!.status,401);
  const own=await handleWithdrawalRequest(req('ai_session='+session.token),new URL('http://127.0.0.1:8000/api/withdrawals'),app,service);assert.equal(own!.status,200);assert.equal((await own!.json()).enabled,false);
  assert.notEqual((await handleWithdrawalRequest(req('ai_session='+session.token),new URL('http://127.0.0.1:8000/api/admin/withdrawals'),app,service))!.status,200);
- }finally{await service.stop();await funds.stop();funding.close();app.close();}
+ }finally{await funds.stop();funding.close();app.close();}
 });

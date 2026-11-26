@@ -1,6 +1,7 @@
 import { JudgmentResponseError, normalizeChoice } from './bailianResponse.ts';
 import { randomUUID } from 'node:crypto';
 import type { ModelAssessment } from '../../shared/modelAssessment.ts';
+import { BAILIAN_MODELS, isSupportedBailianModel } from '../../shared/aiModels.ts';
 import { isRecord, modelId, probability } from '../../shared/judgmentValidation.ts';
 import { logger as defaultLogger } from '../logging/logger.ts';
 import { object, readRemoteJson, UpstreamError } from '../sources/http.ts';
@@ -42,7 +43,7 @@ export class BailianClient implements JudgmentClient {
   private model: string;
   private options: JudgeOptions;
   constructor(key: string, model: string, options: JudgeOptions = {}) {
-    if (!['qwen3.5-flash', 'qwen3.5-flash-2026-02-23'].includes(model)) throw new Error('DASHSCOPE_MODEL must be a supported qwen3.5-flash version');
+    if (!isSupportedBailianModel(model)) throw new Error(`DASHSCOPE_MODEL must be one of: ${BAILIAN_MODELS.join(', ')}`);
     this.key = key.trim(); this.configured = !!this.key; this.model = model; this.options = options;
   }
   async ask(input: Record<string, unknown>, questions: Record<string, unknown>, questionVersion: string, signal: AbortSignal): Promise<JudgmentResult> {
@@ -68,7 +69,7 @@ export class BailianClient implements JudgmentClient {
         },
       }));
       const choices = payload.choices;
-      if (!modelId(payload.model) || !payload.model.startsWith('qwen3.5-flash') || !Array.isArray(choices) || choices.length !== 1) throw new JudgmentResponseError('completion_envelope');
+      if (!modelId(payload.model) || !isSupportedBailianModel(payload.model) || !Array.isArray(choices) || choices.length !== 1) throw new JudgmentResponseError('completion_envelope');
       const choice = object(choices[0]), message = object(choice.message);
       if (choice.finish_reason !== 'stop') throw new JudgmentResponseError(choice.finish_reason === 'length' ? 'completion_truncated' : 'completion_finish');
       if (message.role !== 'assistant' || typeof message.content !== 'string' || message.refusal) throw new JudgmentResponseError('completion_message');

@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { BAILIAN_MODELS, isSupportedBailianModel } from '../shared/aiModels.ts';
 
 export function readRuntimeConfig(environment: NodeJS.ProcessEnv, projectDirectory: string) {
   const funded=environment.FUNDED_STRATEGIES_ENABLED??'true';
@@ -11,8 +12,8 @@ export function readRuntimeConfig(environment: NodeJS.ProcessEnv, projectDirecto
   if (!Number.isInteger(seconds) || seconds < 60 || seconds > 86400) throw new Error('SCAN_INTERVAL_SECONDS must be between 60 and 86400');
   const aiProvider = environment.AI_PROVIDER?.trim() || (environment.DASHSCOPE_API_KEY?.trim() ? 'bailian' : 'jev');
   if (aiProvider !== 'bailian' && aiProvider !== 'jev') throw new Error('AI_PROVIDER must be bailian or jev');
-  const bailianModel = environment.DASHSCOPE_MODEL?.trim() || 'qwen3.5-flash';
-  if (!['qwen3.5-flash', 'qwen3.5-flash-2026-02-23'].includes(bailianModel)) throw new Error('DASHSCOPE_MODEL must be a supported qwen3.5-flash version');
+  const bailianModel = environment.DASHSCOPE_MODEL?.trim() || 'qwen3.5-122b-a10b';
+  if (!isSupportedBailianModel(bailianModel)) throw new Error(`DASHSCOPE_MODEL must be one of: ${BAILIAN_MODELS.join(', ')}`);
   return { fundedStrategiesEnabled:funded==='true', paperAutoExecution:paperAutoExecution==='true', aiProvider: aiProvider as 'bailian' | 'jev', bailianModel, bailianKey: environment.DASHSCOPE_API_KEY ?? '', port, intervalMs: seconds * 1000,
     databasePath: resolve(projectDirectory, environment.DATA_DIRECTORY ?? 'data', 'office.sqlite'),
     typesafeKey: environment.TYPESAFE_API_KEY ?? '', gmgnKey: environment.GMGN_API_KEY ?? '' };

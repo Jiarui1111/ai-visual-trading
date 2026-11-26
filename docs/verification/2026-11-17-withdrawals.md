@@ -1,5 +1,7 @@
 # Withdrawal implementation verification
 
+> Historical verification of the previous chain-assisted withdrawal flow. It does not verify the current manual payout implementation. The current behavior is documented in `docs/提现运行说明.md`.
+
 ## Implemented scope
 
 User-confirmed spec and implementation plan dated2026-11-17. Ethereum/BSC USDT/USDC, exact integer unit accounting, atomic quote-bound request authorization/freezes, administrator verification/review/claim, external-wallet transfer registration and read-only canonical receipt settlement. No private keys, automatic broadcasts or real payouts.
@@ -47,4 +49,4 @@ This is not an assurance of full live funding deployment readiness. Trusted RPC 
 
 Simplified Chinese, Traditional Chinese and English withdrawal copy is complete as first-pass UI wording. Existing translated concepts are reused in other languages; some new long text retains English fallback pending language review. Dictionary completeness tests do not certify native-language fluency.
 
-No real withdrawal configuration was created or enabled. See `docs/提现运行说明.md` and `withdrawal.config.example.json` for configuration, migration backup and recovery procedure. Development tests do not spend real funds or consume live model/RPC quotas.
+No real withdrawal configuration was created or enabled in that earlier implementation. See `docs/提现运行说明.md` for the current manual payout workflow. Development verification did not spend real funds or consume live model/RPC quotas.
