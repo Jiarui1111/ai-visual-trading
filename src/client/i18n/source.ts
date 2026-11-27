@@ -577,6 +577,8 @@ export const sourceMessages:Record<string,string>={
   "funding.queued": "已提交补查，达到确认条件后自动入账。",
   "funding.error": "充值服务暂不可用，请稍后重试。",
   "funding.records": "充值记录",
+  "funding.adminCredit": "管理员手动入账",
+  "funding.adminCreditReason": "入账原因",
   "funding.qr": "收款地址二维码",
   "w.unavailable": "提现暂不可用，请稍后再试。",
   "w.confirm": "确认提现",

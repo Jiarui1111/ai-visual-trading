@@ -7,7 +7,9 @@ export interface FundingNetworkConfig {id:FundingNetwork;rpcUrl:string;confirmat
 export interface FundingConfig {networks:FundingNetworkConfig[];}
 export interface DepositEvent {id:string;network:FundingNetwork;symbol:FundingSymbol;contract:string;receiver:string;transactionHash:string;units:string;}
 export interface FundingBalance extends FundingAsset {network:FundingNetwork;address:string|null;availableUnits:string;frozenUnits?:string;strategyUnits?:string;realizedPnlUnits?:string;ready:boolean;canAllocate?:boolean;}
-export interface FundingRecord extends DepositEvent {createdAt:string;}
+export interface ChainFundingRecord extends DepositEvent {source?:'chain';createdAt:string;}
+export interface AdminFundingRecord {id:string;source:'admin';network:FundingNetwork;symbol:FundingSymbol;units:string;reason:string;createdAt:string;}
+export type FundingRecord=ChainFundingRecord|AdminFundingRecord;
 export interface FundingView {assets:FundingBalance[];records:FundingRecord[];strategyMode?:'paper'|'funded';}
 export const isNetwork=(v:unknown):v is FundingNetwork=>FUNDING_NETWORKS.includes(v as FundingNetwork);
 export const isSymbol=(v:unknown):v is FundingSymbol=>v==='USDT'||v==='USDC';

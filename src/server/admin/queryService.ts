@@ -1,6 +1,6 @@
 import {isNetwork,isSymbol,type FundingNetwork,type FundingSymbol} from '../../shared/funding/types.ts';
 import {WITHDRAWAL_STATES,type Withdrawal,type WithdrawalState} from '../../shared/withdrawals/types.ts';
-import {FundingStore} from '../funding/store.ts';
+import {FundingStore,type AdminCreditInput} from '../funding/store.ts';
 import {IdentityStore} from '../identity/store.ts';
 import type {AdminSession} from './store.ts';
 import type {WithdrawalService} from '../withdrawals/service.ts';
@@ -87,6 +87,29 @@ export class AdminQueryService {
     });
     const last=page.items.at(-1);
     return {items,nextCursor:page.hasMore&&last?encodeCursor(last.createdAt,last.id):null};
+  }
+
+  fundingAssets(){return this.funds.adminAssets();}
+
+  credits(params:URLSearchParams){
+    const query=normalizedQuery(params.get('query'),500),{from,to}=parseRange(params),limit=parseLimit(params.get('limit'));
+    const networkValue=params.get('network'),symbolValue=params.get('symbol');
+    if(networkValue&&!isNetwork(networkValue)||symbolValue&&!isSymbol(symbolValue))throw new Error('admin_invalid_request');
+    const cursor=readCursor(params.get('cursor'),'string');
+    const email=query.includes('@')?this.identity.adminUserByEmail(query):null;
+    if(query.includes('@')&&!email)return emptyPage();
+    const page=this.funds.adminListCredits({ownerId:email?.id,network:networkValue as FundingNetwork|undefined,symbol:symbolValue as FundingSymbol|undefined,
+      from:from===null?undefined:new Date(from).toISOString(),to:to===null?undefined:new Date(to).toISOString(),query:query.includes('@')?'':query,cursor:cursorString(cursor),limit});
+    const owners=this.identity.adminUsersByIds([...new Set(page.items.map(item=>item.ownerId))]);
+    const usersById=new Map(owners.map(user=>[user.id,user]));
+    const items=page.items.map(item=>{const owner=usersById.get(item.ownerId);if(!owner)throw new Error('admin_data_integrity');return {...item,email:owner.email};});
+    const last=page.items.at(-1);
+    return {items,nextCursor:page.hasMore&&last?encodeCursor(last.createdAt,last.id):null};
+  }
+
+  credit(ownerId:string,input:AdminCreditInput){
+    if(!this.identity.adminUserById(ownerId))throw new Error('funding_user_not_found');
+    return this.funds.adminCredit(ownerId,input);
   }
 
   withdrawalsPage(session:AdminSession,token:string,params:URLSearchParams){

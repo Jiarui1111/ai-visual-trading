@@ -577,6 +577,8 @@ export default {
   "funding.queued": "Check queued. The deposit will be credited after confirmation.",
   "funding.error": "Deposit service unavailable. Please try again later.",
   "funding.records": "Deposit history",
+  "funding.adminCredit": "Admin manual credit",
+  "funding.adminCreditReason": "Credit reason",
   "funding.qr": "Receiving address QR code",
   "w.unavailable": "Withdrawals are temporarily unavailable. Please try again later.",
   "w.confirm": "Confirm withdrawal",

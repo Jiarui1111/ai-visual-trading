@@ -10,6 +10,10 @@ export function isFundingView(value:unknown):value is FundingView {
    if(a.contract!==''&&normalizeAddress(a.network,a.contract)!==a.contract)return false;
    if(a.ready){if(!a.contract||normalizeAddress(a.network,a.address)!==a.address)return false;}else if(a.address!==null)return false;
   }
-  const ids=new Set<string>();for(const r of value.records){if(!isRecord(r)||typeof r.id!=='string'||!r.id||r.id.length>500||ids.has(r.id)||!isNetwork(r.network)||!isSymbol(r.symbol)||!positiveUnits(r.units)||normalizeAddress(r.network,r.receiver)!==r.receiver||normalizeAddress(r.network,r.contract)!==r.contract||typeof r.transactionHash!=='string'||!(/^0x[0-9a-f]{64}$/i).test(r.transactionHash)||typeof r.createdAt!=='string'||!Number.isFinite(Date.parse(r.createdAt)))return false;ids.add(r.id);}
+  const ids=new Set<string>();for(const r of value.records){if(!isRecord(r)||typeof r.id!=='string'||!r.id||r.id.length>500||ids.has(r.id)||!isNetwork(r.network)||!isSymbol(r.symbol)||!positiveUnits(r.units)||typeof r.createdAt!=='string'||!Number.isFinite(Date.parse(r.createdAt)))return false;
+   if(r.source==='admin'){if(typeof r.reason!=='string'||!r.reason||r.reason.length>500||'transactionHash'in r||'contract'in r||'receiver'in r)return false;}
+   else if((r.source!==undefined&&r.source!=='chain')||normalizeAddress(r.network,r.receiver)!==r.receiver||normalizeAddress(r.network,r.contract)!==r.contract||typeof r.transactionHash!=='string'||!(/^0x[0-9a-f]{64}$/i).test(r.transactionHash))return false;
+   ids.add(r.id);
+  }
  }catch{return false;}return true;
 }

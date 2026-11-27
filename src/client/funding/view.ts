@@ -24,7 +24,9 @@ export function depositView(value:FundingView|null|undefined,network:FundingNetw
 }
 export function fundingRecords(value:FundingView|null|undefined):string {
  return `<div class="funding-records"><h3>${th('funding.records')}</h3>${value?.records.length?value.records.map(r=>{
- const a=value.assets.find(a=>a.network===r.network&&a.symbol===r.symbol);if(!a)return '';const url=(r.network==='ethereum'?'https://etherscan.io/tx/':'https://bscscan.com/tx/')+encodeURIComponent(r.transactionHash);
- return `<article><div><b>${tokenIcon(r.symbol)}${r.symbol}<small>${networkNames[r.network]}</small></b><strong dir="ltr">+${e(formatUnits(r.units,a.decimals))}</strong></div><time>${e(new Date(r.createdAt).toLocaleString(getLocale(),{hour12:false}))}</time><a href="${e(url)}" target="_blank" rel="noopener noreferrer" dir="ltr">${e(r.transactionHash)}</a></article>`;
+ const a=value.assets.find(a=>a.network===r.network&&a.symbol===r.symbol);if(!a)return '';const date=`<time>${e(new Date(r.createdAt).toLocaleString(getLocale(),{hour12:false}))}</time>`;
+ if(r.source==='admin')return `<article class="funding-admin-credit"><div><b>${tokenIcon(r.symbol)}${r.symbol}<small>${networkNames[r.network]}</small></b><strong dir="ltr">+${e(formatUnits(r.units,a.decimals))}</strong></div>${date}<span class="funding-record-source">${th('funding.adminCredit')}</span><p>${th('funding.adminCreditReason')}: ${e(r.reason)}</p></article>`;
+ const url=(r.network==='ethereum'?'https://etherscan.io/tx/':'https://bscscan.com/tx/')+encodeURIComponent(r.transactionHash);
+ return `<article><div><b>${tokenIcon(r.symbol)}${r.symbol}<small>${networkNames[r.network]}</small></b><strong dir="ltr">+${e(formatUnits(r.units,a.decimals))}</strong></div>${date}<a href="${e(url)}" target="_blank" rel="noopener noreferrer" dir="ltr">${e(r.transactionHash)}</a></article>`;
  }).join(''):`<div class="account-empty funding-empty">${accountIcon('history')}<p>${th('m8889961804')}</p></div>`}</div>`;
 }
