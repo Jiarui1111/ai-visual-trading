@@ -16,10 +16,12 @@ test('stop loss, take profit and max hold use net proceeds with deterministic pr
  assert.equal(evaluateExit(old,quote,'PoolA',now).reason,'max_hold');
  assert.equal(evaluateExit(old,{...quote,pricePicoUsd:'1800000000000'},'PoolA',now).reason,'stop_loss');
 });
-test('exits reject unavailable or mismatched quotes and do not require entry liquidity threshold',()=>{
+test('exits allow GMGN pool rotation for the same token, reject mismatched tokens, and do not require entry liquidity threshold',()=>{
  assert.equal(evaluateExit(position,{...quote,liquidityMicros:10000000000},'PoolA',now).reason,'hold');
- for(const patch of [{tokenId:'solana:Other'},{poolAddress:'Other'},{fetchedAt:new Date(now-60001).toISOString()},{fetchedAt:new Date(now+1).toISOString()},{pricePicoUsd:'0'},{pricePicoUsd:'1'},{liquidityMicros:0},{liquidityMicros:1000000}]){
+ assert.equal(evaluateExit(position,{...quote,poolAddress:'Other'},'PoolA',now).reason,'hold');
+ for(const patch of [{tokenId:'solana:Other'},{fetchedAt:new Date(now-60001).toISOString()},{fetchedAt:new Date(now+1).toISOString()},{pricePicoUsd:'0'},{pricePicoUsd:'1'},{liquidityMicros:0},{liquidityMicros:1000000}]){
   assert.throws(()=>evaluateExit(position,{...quote,...patch},'PoolA',now),/paper_/);
  }
+ assert.throws(()=>evaluateExit(position,quote,'TokenA',now),/paper_quote_identity/);
  assert.throws(()=>evaluateExit({...position,openedAt:new Date(now+1).toISOString()},quote,'PoolA',now),/paper_/);
 });

@@ -5,9 +5,14 @@ import { isPaperQuote } from '../../shared/paperTradingValidation.ts';
 import { PaperTradingError } from './policy.ts';
 import { ceilDivide, safeInteger } from './decimal.ts';
 
-export function evaluateExit(position: PaperPosition, quote: PaperQuote, poolAddress: string, now: number, manualStop=false, exitPolicy:ExitPolicySnapshot=DEFAULT_EXIT_POLICY): PaperExitAssessment {
+export function evaluateExit(position: PaperPosition, quote: PaperQuote, entryPoolAddress: string, now: number, manualStop=false, exitPolicy:ExitPolicySnapshot=DEFAULT_EXIT_POLICY): PaperExitAssessment {
   if (!isPaperQuote(quote)) throw new PaperTradingError('paper_invalid_quote');
-  if (quote.tokenId !== position.tokenId || quote.poolAddress !== poolAddress) throw new PaperTradingError('paper_quote_identity');
+  // GMGN can change which pool it reports as a token's biggest pool while a
+  // position is open. Keep the entry pool as provenance, but mark/exit against
+  // the current valid GMGN pool as long as the token identity is unchanged.
+  const tokenAddress = position.tokenId.startsWith('solana:') ? position.tokenId.slice('solana:'.length) : '';
+  const isPoolAddress = (value: string) => /^[a-zA-Z0-9]{1,100}$/.test(value) && value !== tokenAddress;
+  if (quote.tokenId !== position.tokenId || !isPoolAddress(entryPoolAddress) || !isPoolAddress(quote.poolAddress)) throw new PaperTradingError('paper_quote_identity');
   const fetched=Date.parse(quote.fetchedAt),opened=Date.parse(position.openedAt);
   if (!Number.isFinite(now) || !Number.isFinite(opened) || opened>now || fetched<opened || fetched>now || now-fetched>entry.quoteAgeMs) throw new PaperTradingError('paper_quote_stale');
   if (!/^[1-9]\d{0,79}$/.test(position.quantityAtoms) || !Number.isSafeInteger(position.costMicros) || position.costMicros<=0) throw new PaperTradingError('paper_invalid_position');
