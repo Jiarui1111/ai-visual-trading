@@ -22,7 +22,9 @@ export function renderOfficeRoles(stateFor: (id: RoleId) => { label: string; act
   element('workstations').innerHTML = workstationOrder.map((id) => {
     const role = byId[id];
     const state = stateFor(id);
-    return `<button type="button" class="station ${(state.active ? 'active' : '')}" style="--role-color:${(colors[role.color])}" data-role="${(id)}" data-work-state="${state.active ? 'active' : 'idle'}" aria-label="${(th("mdb8db05304"))}${(escapeHtml(trText(role.name)))}"><span class="station-avatar">${(role.icon)}</span><span class="station-body"></span><span class="station-desk"></span><span class="station-name">${(id)}</span></button>`;
+    const thought = state.active ? `<span class="station-thought" title="${escapeHtml(state.title)}"><small>${escapeHtml(state.label)}</small>${escapeHtml(state.title)}</span>` : '';
+    const label = `${th("mdb8db05304")}${trText(role.name)} · ${state.label}${state.active ? ` · ${state.title}` : ''}`;
+    return `<button type="button" class="station ${(state.active ? 'active' : '')}" style="--role-color:${(colors[role.color])}" data-role="${(id)}" data-work-state="${state.active ? 'active' : 'idle'}" aria-label="${escapeHtml(label)}">${thought}<span class="station-avatar">${(role.icon)}</span><span class="station-body"></span><span class="station-desk"></span><span class="station-name">${(id)}</span></button>`;
   }).join('');
   renderSignalNetwork(live, workstationOrder);
 }
