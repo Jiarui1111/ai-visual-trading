@@ -325,11 +325,9 @@
 .office-terminal .station-desk:before{background:#111821;border-color:#344252;box-shadow:none;border-radius:4px}
 .office-terminal .station-desk:after{background:var(--brand);box-shadow:none;opacity:.7;border-radius:50%}
 .office-terminal .station-console-status{position:absolute;z-index:2;top:6px;left:18%;width:51%;height:19px;display:flex;flex-direction:column;justify-content:center;gap:2px;overflow:hidden;text-align:left;pointer-events:none;line-height:1}
-.office-terminal .station-console-status small{display:flex;align-items:center;gap:3px;max-width:100%;overflow:hidden;color:var(--role-color);font-size:5px;font-weight:700;letter-spacing:.02em;text-overflow:ellipsis;white-space:nowrap}
+.office-terminal .station-console-status small{display:flex;align-items:center;gap:3px;max-width:100%;overflow:hidden;color:var(--role-color);font-size:6px;font-weight:700;letter-spacing:.02em;text-overflow:ellipsis;white-space:nowrap}
 .office-terminal .station-console-status small:before{content:"";flex:0 0 3px;width:3px;height:3px;border-radius:50%;background:currentColor;box-shadow:0 0 5px currentColor}
 .office-terminal .station-console-status>span{display:block;max-width:100%;overflow:hidden;color:#aeb8c9;font-size:5px;text-overflow:ellipsis;white-space:nowrap}
-.office-terminal .station:not(.front-focus) .station-console-status small{font-size:0;gap:0}
-.office-terminal .station:not(.front-focus) .station-console-status>span{opacity:0}
 .office-terminal .station.front-focus .station-desk:before{left:10%;width:72%;height:27px;border-color:color-mix(in srgb,var(--role-color) 55%,#344252);box-shadow:0 0 12px color-mix(in srgb,var(--role-color) 20%,transparent)}
 .office-terminal .station.front-focus .station-console-status{top:5px;left:12%;width:68%;height:25px;gap:4px}
 .office-terminal .station.front-focus .station-console-status small{font-size:8px;gap:4px}
