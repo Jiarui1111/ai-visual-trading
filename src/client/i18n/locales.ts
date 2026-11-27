@@ -1,6 +1,7 @@
 export const locales=[
+ {code:'en',name:'English',english:'English'},
  {code:'zh-Hans',name:'简体中文',english:'Simplified Chinese'}, {code:'zh-Hant',name:'繁體中文',english:'Traditional Chinese'},
- {code:'en',name:'English',english:'English'}, {code:'ja',name:'日本語',english:'Japanese'}, {code:'ko',name:'한국어',english:'Korean'},
+ {code:'ja',name:'日本語',english:'Japanese'}, {code:'ko',name:'한국어',english:'Korean'},
  {code:'es',name:'Español',english:'Spanish'}, {code:'fr',name:'Français',english:'French'}, {code:'de',name:'Deutsch',english:'German'},
  {code:'it',name:'Italiano',english:'Italian'}, {code:'pt',name:'Português',english:'Portuguese'}, {code:'ru',name:'Русский',english:'Russian'},
  {code:'ar',name:'العربية',english:'Arabic'}, {code:'hi',name:'हिन्दी',english:'Hindi'}, {code:'vi',name:'Tiếng Việt',english:'Vietnamese'},
