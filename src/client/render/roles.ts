@@ -23,11 +23,18 @@ export function renderOfficeRoles(stateFor: (id: RoleId) => { label: string; act
   let stations = Array.from(workstations.querySelectorAll<HTMLButtonElement>('.station'));
   const canReuse = stations.length === workstationOrder.length && stations.every((station, index) => station.dataset.role === workstationOrder[index]);
   if (!canReuse) {
-    workstations.innerHTML = workstationOrder.map((id, index) => {
+    workstations.innerHTML = `<span class="compass-core" aria-hidden="true">✦</span>${workstationOrder.map((id, index) => {
       const role = byId[id];
       return `<button type="button" class="station" style="--role-color:${(colors[role.color])};--agent-delay:${(index * 0.31).toFixed(2)}s" data-role="${(id)}"><span class="station-avatar">${(role.icon)}</span><span class="station-body"></span><span class="station-desk"></span><span class="station-name">${(id)}</span></button>`;
-    }).join('');
+    }).join('')}`;
     stations = Array.from(workstations.querySelectorAll<HTMLButtonElement>('.station'));
+  }
+  if (!workstations.querySelector('.compass-core')) {
+    const core = document.createElement('span');
+    core.className = 'compass-core';
+    core.setAttribute('aria-hidden', 'true');
+    core.textContent = '✦';
+    workstations.prepend(core);
   }
   for (const [index, id] of workstationOrder.entries()) {
     const role = byId[id];
@@ -52,18 +59,79 @@ export function renderOfficeRoles(stateFor: (id: RoleId) => { label: string; act
       if (!thought) station.prepend(bubble);
     } else thought?.remove();
   }
+  animateOfficeCompass(workstations, stations);
   renderSignalNetwork(live, workstationOrder);
+}
+
+function animateOfficeCompass(container: HTMLElement, stations: HTMLButtonElement[]): void {
+  if (!container.closest('.office-terminal')) {
+    if (compassContainer === container) {
+      cancelAnimationFrame(compassFrame);
+      compassContainer = null;
+      compassFrame = 0;
+    }
+    return;
+  }
+  if (compassContainer !== container) {
+    cancelAnimationFrame(compassFrame);
+    compassContainer = container;
+    compassStartedAt = performance.now();
+    compassFrame = 0;
+  }
+  if (compassFrame) return;
+
+  const scene = container.closest<HTMLElement>('.office-scene');
+  if (!scene) return;
+  const render = (now: number): void => {
+    compassFrame = 0;
+    if (!container.isConnected || !scene.isConnected) {
+      compassContainer = null;
+      return;
+    }
+    const width = scene.clientWidth;
+    const height = scene.clientHeight;
+    const centerX = width / 2;
+    const centerY = height * 0.68;
+    const radiusX = Math.min(width * 0.34, 390);
+    const radiusY = Math.min(height * 0.17, 78);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rotation = reducedMotion ? 0 : ((now - compassStartedAt) / 28_000) * Math.PI * 2;
+
+    stations.forEach((station, index) => {
+      const angle = (index / stations.length) * Math.PI * 2 + rotation;
+      const depth = (Math.cos(angle) + 1) / 2;
+      const hiddenBehind = !reducedMotion && depth < 0.085;
+      const x = centerX + Math.sin(angle) * radiusX;
+      const y = centerY + Math.cos(angle) * radiusY;
+      const scale = 0.56 + depth * 0.48 + (station.classList.contains('active') ? 0.04 : 0);
+      const opacity = reducedMotion ? 0.68 + depth * 0.32 : hiddenBehind ? 0 : Math.min(1, 0.12 + depth * 0.88);
+      station.style.left = `${x.toFixed(1)}px`;
+      station.style.top = `${y.toFixed(1)}px`;
+      station.style.setProperty('--orbit-scale', scale.toFixed(3));
+      station.style.opacity = opacity.toFixed(3);
+      station.style.zIndex = String(Math.round(depth * 100));
+      station.style.visibility = hiddenBehind ? 'hidden' : 'visible';
+      station.setAttribute('aria-hidden', hiddenBehind ? 'true' : 'false');
+    });
+    compassFrame = requestAnimationFrame(render);
+  };
+  compassFrame = requestAnimationFrame(render);
 }
 
 let signalResizeObserver: ResizeObserver | null = null;
 let observedSignalScene: HTMLElement | null = null;
 let signalFrame = 0;
+let compassContainer: HTMLElement | null = null;
+let compassStartedAt = 0;
+let compassFrame = 0;
 
 function renderSignalNetwork(live: boolean, routeRoles: RoleId[]): void {
   const scene = document.querySelector<HTMLElement>('.office-scene');
-  const screen = scene?.querySelector<HTMLElement>('.main-screen');
-  if (!scene || !screen) return;
+  if (!scene) return;
   scene.classList.toggle('signal-live', live);
+  if (scene.closest('.office-terminal')) return;
+  const screen = scene?.querySelector<HTMLElement>('.main-screen');
+  if (!screen) return;
   let svg = scene.querySelector<SVGSVGElement>('.signal-network');
   if (!svg) {
     svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

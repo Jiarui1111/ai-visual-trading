@@ -284,6 +284,7 @@
 .office-terminal .office-scene{height:436px;background:linear-gradient(180deg,#141b25,#11161e 63%,#10141b);filter:none}
 .office-terminal .office-scene:before{background:linear-gradient(90deg,transparent,transparent);opacity:0}
 .office-terminal .signal-network{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2}
+.office-terminal .signal-network,.office-terminal .signal-hub{display:none}
 .office-terminal .signal-route{fill:none;stroke:var(--brand-strong);stroke-width:1.5;stroke-dasharray:2 15;stroke-linecap:round;opacity:.17;transition:opacity .25s,stroke-width .25s;animation:signal-travel 3.8s linear infinite}
 .office-terminal .signal-network:not(.is-live) .signal-route{opacity:.045;animation-play-state:paused}
 .office-terminal .signal-route:nth-of-type(even){animation-delay:-1.9s}
@@ -308,8 +309,13 @@
 .office-terminal .screen-top,.office-terminal .screen-bottom{color:var(--text-muted);font-family:var(--font-mono);font-size:10px;letter-spacing:.02em;border-color:var(--border)}
 .office-terminal .screen-logo,.office-terminal .screen-top span:last-child{color:var(--brand-strong)}
 .office-terminal .screen-bottom span:last-child{color:var(--text-secondary)}
-.office-terminal .workstations{left:8%;right:8%;bottom:25px;gap:12px 14px}
-.office-terminal .station{color:var(--text-secondary)}
+.office-terminal .workstations{inset:0;left:0;right:0;top:0;bottom:0;display:block;transform-style:preserve-3d;isolation:isolate}
+.office-terminal .workstations:before,.office-terminal .workstations:after{content:"";position:absolute;left:50%;top:68%;width:min(74%,820px);height:clamp(105px,34%,170px);border-radius:50%;pointer-events:none}
+.office-terminal .workstations:before{border:1px solid color-mix(in srgb,var(--brand-strong) 24%,transparent);box-shadow:0 0 34px color-mix(in srgb,var(--brand-strong) 9%,transparent),inset 0 0 24px color-mix(in srgb,var(--brand-strong) 7%,transparent);transform:translate(-50%,-50%)}
+.office-terminal .workstations:after{border:1px solid transparent;border-top-color:color-mix(in srgb,var(--brand-strong) 82%,white);border-right-color:color-mix(in srgb,var(--brand-strong) 32%,transparent);filter:drop-shadow(0 0 7px var(--brand-strong));transform:translate(-50%,-50%);animation:compass-arc-spin 8s linear infinite}
+.office-terminal .compass-core{position:absolute;z-index:50;left:50%;top:68%;display:grid;place-items:center;width:36px;height:36px;border:1px solid color-mix(in srgb,var(--brand-strong) 65%,transparent);border-radius:50%;background:radial-gradient(circle,#202034 0%,#10131c 72%);color:var(--brand-strong);font-size:20px;box-shadow:0 0 24px color-mix(in srgb,var(--brand-strong) 36%,transparent);transform:translate(-50%,-50%);pointer-events:none}
+.office-terminal .station,.office-terminal .workstations .station:hover,.office-terminal .workstations .station.active{position:absolute;left:0;top:0;width:120px;color:var(--text-secondary);transform:translate(-50%,-50%) scale(var(--orbit-scale,1));transform-origin:center;transition:opacity .35s,filter .35s;backface-visibility:hidden}
+.office-terminal .station.active{filter:drop-shadow(0 0 12px color-mix(in srgb,var(--role-color) 45%,transparent))}
 .office-terminal .station-name{font-family:var(--font-sans);font-size:10px;letter-spacing:.02em;color:var(--text-muted);text-shadow:none}
 .office-terminal .station.active .station-name{color:var(--brand-strong);text-shadow:none}
 .office-terminal .station-avatar{box-shadow:inset -4px -4px #0002,0 0 0 3px #1b222d,0 5px 0 #0b1017;border-radius:12px}
@@ -389,8 +395,8 @@
  .office-terminal .office-scene{height:370px;border-radius:0 0 12px 12px}
  .office-terminal .main-screen{top:14px;left:5%;transform:none;width:90%;height:158px;border-width:1px;border-bottom-width:3px}
  .office-terminal .screen-top,.office-terminal .screen-bottom{height:25px;padding-inline:8px;font-size:9px}
- .office-terminal .workstations{left:5%;right:5%;bottom:19px;gap:7px 5px;grid-template-columns:repeat(4,minmax(0,1fr))}
- .office-terminal .station{min-height:59px}
+ .office-terminal .workstations{inset:0;left:0;right:0;top:0;bottom:0;display:block}
+ .office-terminal .station,.office-terminal .workstations .station:hover,.office-terminal .workstations .station.active{width:96px;min-height:59px}
  .office-terminal .station-avatar{width:32px;height:32px;font-size:18px;border-radius:10px}
  .office-terminal .station-body,.office-terminal .station-desk{display:none}
  .office-terminal .station-name{margin-top:5px;font-size:9px;line-height:1.3;overflow-wrap:anywhere}
@@ -407,7 +413,8 @@
  .office-terminal .position-contract{font-size:9px}
  .office-terminal .live-trades-list{max-height:none}
 }
-@media(max-width:360px){.office-terminal .office-scene{height:348px}.office-terminal .workstations{left:3%;right:3%;gap:6px 2px}.office-terminal .station-name{font-size:8px}.office-terminal .office-position-row{padding:12px 10px;grid-template-columns:minmax(0,1fr) minmax(96px,.7fr)}}
+@media(max-width:360px){.office-terminal .office-scene{height:348px}.office-terminal .workstations{inset:0;left:0;right:0;top:0;bottom:0}.office-terminal .station,.office-terminal .workstations .station:hover,.office-terminal .workstations .station.active{width:86px}.office-terminal .station-name{font-size:8px}.office-terminal .office-position-row{padding:12px 10px;grid-template-columns:minmax(0,1fr) minmax(96px,.7fr)}}
+@keyframes compass-arc-spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 
 /* Public landing hero: open editorial layout with a local network canvas. */
 .landing-hero{isolation:isolate;display:flex;flex-direction:column;align-items:center;gap:44px;min-height:760px;padding:94px 0 58px;overflow:hidden;border:1px solid #252b3b;border-radius:22px;background:radial-gradient(ellipse at 70% 39%,#16182b 0%,#0d1018 45%,#090c12 78%)}
