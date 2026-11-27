@@ -13,18 +13,19 @@ export function renderRoles(frame: Frame, scenario: ScenarioRecord, selectedRole
     title: latestRoleEvent(scenario, frame.index, id)?.title ?? tr("m95ad9fea4b") }), selectedRole);
 }
 
-export function renderOfficeRoles(stateFor: (id: RoleId) => { label: string; active: boolean; title: string }, selectedRole: RoleId | null, live = false): void {
+export function renderOfficeRoles(stateFor: (id: RoleId) => { label: string; active: boolean; title: string; spotlight?: boolean }, selectedRole: RoleId | null, live = false): void {
   element('agentGrid').innerHTML = roles.map((role) => {
     const state = stateFor(role.id);
     return `<button type="button" class="agent-card ${(state.active ? 'active' : '')} ${(selectedRole === role.id ? 'selected' : '')}" style="--role-color:${(colors[role.color])}" data-role="${(role.id)}" aria-label="${(th("mdb8db05304"))}${(escapeHtml(trText(role.name)))}${(th("m6320b4a872"))}"><div class="agent-top"><span class="agent-icon">${(role.icon)}</span>${(role.id)}<span class="agent-state">${(escapeHtml(state.label))}</span></div><div class="agent-sub">${(escapeHtml(trText(role.name)))} / ${(escapeHtml(trText(role.description)))}</div><div class="agent-count">${(escapeHtml(state.title))}</div><div class="agent-meter"></div></button>`;
   }).join('');
   const byId = Object.fromEntries(roles.map((role) => [role.id, role])) as Record<RoleId, (typeof roles)[number]>;
-  element('workstations').innerHTML = workstationOrder.map((id) => {
+  element('workstations').innerHTML = workstationOrder.map((id, index) => {
     const role = byId[id];
     const state = stateFor(id);
-    const thought = state.active ? `<span class="station-thought" title="${escapeHtml(state.title)}"><small>${escapeHtml(state.label)}</small>${escapeHtml(state.title)}</span>` : '';
-    const label = `${th("mdb8db05304")}${trText(role.name)} · ${state.label}${state.active ? ` · ${state.title}` : ''}`;
-    return `<button type="button" class="station ${(state.active ? 'active' : '')}" style="--role-color:${(colors[role.color])}" data-role="${(id)}" data-work-state="${state.active ? 'active' : 'idle'}" aria-label="${escapeHtml(label)}">${thought}<span class="station-avatar">${(role.icon)}</span><span class="station-body"></span><span class="station-desk"></span><span class="station-name">${(id)}</span></button>`;
+    const hasNote = state.active || state.spotlight;
+    const thought = hasNote ? `<span class="station-thought" title="${escapeHtml(state.title)}"><small>${escapeHtml(state.label)}</small>${escapeHtml(state.title)}</span>` : '';
+    const label = `${th("mdb8db05304")}${trText(role.name)} · ${state.label}${hasNote ? ` · ${state.title}` : ''}`;
+    return `<button type="button" class="station ${(state.active ? 'active' : '')} ${state.spotlight && !state.active ? 'spotlight' : ''}" style="--role-color:${(colors[role.color])};--agent-delay:${(index * 0.31).toFixed(2)}s" data-role="${(id)}" data-work-state="${state.active ? 'active' : 'idle'}" aria-label="${escapeHtml(label)}">${thought}<span class="station-avatar">${(role.icon)}</span><span class="station-body"></span><span class="station-desk"></span><span class="station-name">${(id)}</span></button>`;
   }).join('');
   renderSignalNetwork(live, workstationOrder);
 }

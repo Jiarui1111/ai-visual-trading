@@ -322,6 +322,9 @@
 .office-terminal .station-thought:after{content:"";position:absolute;left:50%;bottom:-5px;width:8px;height:8px;border-right:1px solid color-mix(in srgb,var(--role-color) 55%,var(--border));border-bottom:1px solid color-mix(in srgb,var(--role-color) 55%,var(--border));background:var(--surface);transform:translateX(-50%) rotate(45deg)}
 .office-terminal .station-thought small{display:block;margin-bottom:3px;color:var(--role-color);font-size:8px;font-weight:700;letter-spacing:.06em}
 .office-terminal .station-body{position:relative}
+.office-terminal .station:not(.active) .station-avatar{animation:agent-idle 2.7s ease-in-out var(--agent-delay,0s) infinite}
+.office-terminal .station:not(.active) .station-desk:before{animation:agent-screen-idle 5.6s ease-in-out var(--agent-delay,0s) infinite}
+.office-terminal .station.spotlight .station-avatar{box-shadow:inset -4px -4px #0002,0 0 0 3px #282332,0 0 0 5px color-mix(in srgb,var(--role-color) 25%,transparent)}
 .office-terminal .station-body:before,.office-terminal .station-body:after{content:"";position:absolute;top:5px;width:8px;height:3px;border-radius:3px;background:color-mix(in srgb,var(--role-color) 78%,white);opacity:0;transform-origin:center}
 .office-terminal .station-body:before{left:-5px}.office-terminal .station-body:after{right:-5px}
 .office-terminal .station.active .station-body:before{opacity:1;animation:agent-work-left .32s ease-in-out infinite alternate}
@@ -333,6 +336,8 @@
 @keyframes agent-work-left{to{transform:translate(-2px,4px) rotate(24deg)}}
 @keyframes agent-work-right{to{transform:translate(2px,4px) rotate(-24deg)}}
 @keyframes agent-console{50%{box-shadow:inset 0 0 10px color-mix(in srgb,var(--role-color) 65%,transparent)}}
+@keyframes agent-idle{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(2deg)}}
+@keyframes agent-screen-idle{0%,78%,100%{box-shadow:none}84%{box-shadow:inset 0 0 8px color-mix(in srgb,var(--role-color) 25%,transparent)}}
 .office-terminal .portfolio-panel,.office-terminal .live-trades-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-panel)}
 .office-terminal .portfolio-heading{padding:17px 20px;border-color:var(--border);background:var(--surface)}
 .office-terminal .portfolio-heading h2{font-size:16px;font-weight:620;color:var(--text)}
