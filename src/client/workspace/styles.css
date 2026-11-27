@@ -283,6 +283,25 @@
 .office-terminal .pulse-dot{background:var(--positive);box-shadow:none}
 .office-terminal .office-scene{height:436px;background:linear-gradient(180deg,#141b25,#11161e 63%,#10141b);filter:none}
 .office-terminal .office-scene:before{background:linear-gradient(90deg,transparent,transparent);opacity:0}
+.office-terminal .signal-network{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2}
+.office-terminal .signal-route{fill:none;stroke:var(--brand-strong);stroke-width:1.5;stroke-dasharray:2 15;stroke-linecap:round;opacity:.17;transition:opacity .25s,stroke-width .25s;animation:signal-travel 3.8s linear infinite}
+.office-terminal .signal-network:not(.is-live) .signal-route{opacity:.045;animation-play-state:paused}
+.office-terminal .signal-route:nth-of-type(even){animation-delay:-1.9s}
+.office-terminal .signal-route.is-active{stroke:var(--brand);stroke-width:2.7;opacity:.95;filter:url(#signal-glow);animation-duration:1.05s}
+.office-terminal .signal-hub{position:absolute;z-index:5;width:13px;height:13px;border:2px solid var(--brand-strong);border-radius:50%;background:var(--surface);transform:translate(-50%,-50%);opacity:.55;transition:opacity .2s,box-shadow .2s;pointer-events:none}
+.office-terminal .signal-hub:before,.office-terminal .signal-hub:after{content:"";position:absolute;inset:-7px;border:1px solid color-mix(in srgb,var(--brand-strong) 55%,transparent);border-radius:50%;opacity:0}
+.office-terminal .signal-live .signal-hub{opacity:1;box-shadow:0 0 18px color-mix(in srgb,var(--brand-strong) 75%,transparent)}
+.office-terminal .signal-live .signal-hub:before{animation:signal-ripple 2s ease-out infinite}
+.office-terminal .signal-live .signal-hub:after{animation:signal-ripple 2s ease-out 1s infinite}
+.office-terminal .main-screen:before{content:"";position:absolute;z-index:3;inset:30px 0 26px;pointer-events:none;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--brand) 12%,transparent),transparent);transform:translateY(-120%);opacity:0}
+.office-terminal .signal-live .main-screen:before{opacity:1;animation:signal-sweep 4.2s ease-in-out infinite}
+.office-terminal .main-screen{z-index:3}
+.office-terminal .workstations{z-index:4}
+.office-terminal .station.active .station-avatar{animation:station-focus 1.15s ease-in-out infinite alternate;box-shadow:inset -4px -4px #0002,0 0 0 3px #282332,0 0 0 6px color-mix(in srgb,var(--role-color) 23%,transparent),0 0 26px color-mix(in srgb,var(--role-color) 55%,transparent)}
+@keyframes signal-travel{to{stroke-dashoffset:-68}}
+@keyframes signal-ripple{0%{transform:scale(.55);opacity:.75}100%{transform:scale(2.8);opacity:0}}
+@keyframes signal-sweep{0%,12%{transform:translateY(-120%)}70%,100%{transform:translateY(120%)}}
+@keyframes station-focus{to{transform:translateY(-4px) scale(1.04)}}
 .office-terminal .scene-scanlines,.office-terminal .wall-label,.office-terminal .side-monitor,.office-terminal .office-floor-grid,.office-terminal .floor-caption{display:none}
 .office-terminal .main-screen{top:20px;width:min(56%,640px);height:190px;border:1px solid var(--border-strong);border-bottom:4px solid #394555;border-radius:12px;background:#0d1219;box-shadow:0 12px 28px #0003;overflow:hidden}
 .office-terminal .main-screen:after{height:5px;background:#394555;bottom:-9px}

@@ -68,7 +68,7 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
   element('screenStatus').textContent = tr("md43184de07");
   element('marketChart').innerHTML = selected ? `<div class="market-snapshot">${([['LIQUIDITY', selected.token.liquidityUsd], [run?.feed === 'trending-1h' ? 'VOLUME 1H' : 'VOLUME 24H', run?.feed === 'trending-1h' ? selected.token.volume1hUsd ?? null : selected.token.volume24hUsd], ['MARKET CAP', selected.token.marketCapUsd]].map(([label, value]) => `<div><small>${label}</small><strong>${escapeHtml(metric(value as number | null))}</strong></div>`).join(''))}<p>${(escapeHtml(selected.token.source))} ${(th("m9295fa121a"))}</p></div>` : `<div class="empty-copy">${(th("m7519320680"))}</div>`;
   const roleState=(role:RoleId)=>role==='RISK'&&!selection.runId ? paperRiskRoleState(snapshot.paperAccount)??observationRoleState(run,role) : observationRoleState(run,role);
-  renderOfficeRoles(roleState, selection.role);
+  renderOfficeRoles(roleState, selection.role, snapshot.running);
 
   const alert = element('observationAlert');
   alert.hidden = false;
