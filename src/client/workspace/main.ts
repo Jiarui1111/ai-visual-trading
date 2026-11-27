@@ -137,7 +137,7 @@ async function refresh(){
   detailLoading=false;
   if(error instanceof AuthenticationRequired){acceptIdentity(null);render();window.dispatchEvent(new Event('account:refresh'));auth('login');}
   else{failure=error instanceof Error?error.message:tr("mdaca0cb843");if(!document.getElementById('workspaceMessage')||page()==='/office')render();message();}
- }finally{if(current===version&&!disposed&&authorized()){request=null;timer=setTimeout(()=>{void refresh();},5000);}}
+ }finally{if(current===version&&!disposed&&authorized()){request=null;const refreshDelay=page()==='/office'&&detail?.snapshot.running?1000:5000;timer=setTimeout(()=>{void refresh();},refreshDelay);}}
 }
 async function mutation(work:(isCurrent:()=>boolean)=>Promise<void>){
  if(busy||!authorized())return;const owner=session?.user?.id,epoch=identityEpoch;const isCurrent=()=>!disposed&&epoch===identityEpoch&&owner===session?.user?.id;busy=true;invalidate();failure='';actionFailure=false;notice='';root.querySelectorAll<HTMLButtonElement>('button').forEach(b=>{b.disabled=true;});root.setAttribute('aria-busy','true');

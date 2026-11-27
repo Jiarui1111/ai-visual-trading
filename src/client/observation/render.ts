@@ -69,8 +69,8 @@ export function renderObservation(snapshot: ObservationSnapshot, run: Observatio
   element('marketChart').innerHTML = selected ? `<div class="market-snapshot">${([['LIQUIDITY', selected.token.liquidityUsd], [run?.feed === 'trending-1h' ? 'VOLUME 1H' : 'VOLUME 24H', run?.feed === 'trending-1h' ? selected.token.volume1hUsd ?? null : selected.token.volume24hUsd], ['MARKET CAP', selected.token.marketCapUsd]].map(([label, value]) => `<div><small>${label}</small><strong>${escapeHtml(metric(value as number | null))}</strong></div>`).join(''))}<p>${(escapeHtml(selected.token.source))} ${(th("m9295fa121a"))}</p></div>` : `<div class="empty-copy">${(th("m7519320680"))}</div>`;
   const roleState=(role:RoleId)=>{
     const state=role==='RISK'&&!selection.runId ? paperRiskRoleState(snapshot.paperAccount)??observationRoleState(run,role) : observationRoleState(run,role);
-    const lastEvent=run?.events.at(-1);
-    const spotlight=Boolean(lastEvent&&lastEvent.role===role&&lastEvent.status!=='running'&&Date.now()-Date.parse(lastEvent.time)<30_000);
+    const event=state.event;
+    const spotlight=Boolean(event&&event.status!=='running'&&Date.now()-Date.parse(event.time)<12_000);
     return {...state,spotlight};
   };
   renderOfficeRoles(roleState, selection.role, snapshot.running);
