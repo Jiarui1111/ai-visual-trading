@@ -328,6 +328,13 @@
 .office-terminal .station-console-status small{display:flex;align-items:center;gap:3px;max-width:100%;overflow:hidden;color:var(--role-color);font-size:5px;font-weight:700;letter-spacing:.02em;text-overflow:ellipsis;white-space:nowrap}
 .office-terminal .station-console-status small:before{content:"";flex:0 0 3px;width:3px;height:3px;border-radius:50%;background:currentColor;box-shadow:0 0 5px currentColor}
 .office-terminal .station-console-status>span{display:block;max-width:100%;overflow:hidden;color:#aeb8c9;font-size:5px;text-overflow:ellipsis;white-space:nowrap}
+.office-terminal .station:not(.front-focus) .station-console-status small{font-size:0;gap:0}
+.office-terminal .station:not(.front-focus) .station-console-status>span{opacity:0}
+.office-terminal .station.front-focus .station-desk:before{left:10%;width:72%;height:27px;border-color:color-mix(in srgb,var(--role-color) 55%,#344252);box-shadow:0 0 12px color-mix(in srgb,var(--role-color) 20%,transparent)}
+.office-terminal .station.front-focus .station-console-status{top:5px;left:12%;width:68%;height:25px;gap:4px}
+.office-terminal .station.front-focus .station-console-status small{font-size:8px;gap:4px}
+.office-terminal .station.front-focus .station-console-status small:before{flex-basis:5px;width:5px;height:5px}
+.office-terminal .station.front-focus .station-console-status>span{font-size:7px}
 .office-terminal .station.active .station-console-status small:before{animation:console-status-pulse 1s ease-in-out infinite alternate}
 .office-terminal .station-thought{position:absolute;z-index:6;left:50%;bottom:calc(100% + 9px);width:max-content;max-width:min(220px,34vw);padding:8px 10px;border:1px solid color-mix(in srgb,var(--role-color) 55%,var(--border));border-radius:10px;background:color-mix(in srgb,var(--surface) 94%,transparent);color:var(--text-secondary);box-shadow:0 8px 24px #0006;font-size:10px;line-height:1.45;text-align:start;white-space:normal;overflow-wrap:anywhere;transform:translateX(-50%);animation:thought-arrive .22s ease-out both}
 .office-terminal .station-thought:after{content:"";position:absolute;left:50%;bottom:-5px;width:8px;height:8px;border-right:1px solid color-mix(in srgb,var(--role-color) 55%,var(--border));border-bottom:1px solid color-mix(in srgb,var(--role-color) 55%,var(--border));background:var(--surface);transform:translateX(-50%) rotate(45deg)}

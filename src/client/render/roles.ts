@@ -117,6 +117,7 @@ function animateOfficeCompass(container: HTMLElement, stations: HTMLButtonElemen
       const angle = (index / stations.length) * Math.PI * 2 + rotation;
       const depth = (Math.cos(angle) + 1) / 2;
       const hiddenBehind = !reducedMotion && depth < 0.085;
+      station.classList.toggle('front-focus', depth >= 0.92);
       const x = centerX + Math.sin(angle) * radiusX;
       const y = centerY + Math.cos(angle) * radiusY;
       const scale = 0.56 + depth * 0.48 + (station.classList.contains('active') ? 0.04 : 0);
