@@ -3,7 +3,7 @@ import {dictionaries} from './dictionaries.ts';
 import {sourceMessages} from './source.ts';
 import {isLocale,type Locale} from './locales.ts';
 import {escapeHtml} from '../render/html.ts';
-let locale:Locale='zh-Hans';
+let locale:Locale='en';
 export function getLocale():Locale{return locale;}
 export function setLocale(next:string):void{if(isLocale(next))locale=next;}
 export function tr(key:string,params:Record<string,unknown>={}):string{

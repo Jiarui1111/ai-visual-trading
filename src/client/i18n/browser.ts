@@ -3,7 +3,7 @@ import {getLocale,setLocale,tr} from './index.ts';
 import {LANGUAGE_STORAGE_KEY,loadPreference,savePreference} from './preference.ts';
 import {escapeHtml as e} from '../render/html.ts';
 let storage:Storage|undefined;try{storage=window.localStorage;}catch{ /* Still allow in-memory selection. */ }
-setLocale(loadPreference(storage,navigator.languages));
+setLocale(loadPreference(storage,['en']));
 const trigger=document.createElement('button');trigger.id='languageOpen';trigger.className='language-trigger';trigger.type='button';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','languageDialog');trigger.setAttribute('aria-expanded','false');
 const tools=document.createElement('div');tools.className='header-tools';const account=document.querySelector('.product-header .account-entry-actions')!;account.before(tools);tools.append(trigger,account);
 const globe='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5h14M5 17.5h14"/></svg>';
@@ -32,5 +32,5 @@ trigger.addEventListener('click',()=>openLanguage(trigger));drawerTrigger.addEve
 dialog.addEventListener('input',event=>{if((event.target as HTMLElement).id==='languageSearch')list((event.target as HTMLInputElement).value);});
 dialog.addEventListener('click',event=>{const button=event.target instanceof Element?event.target.closest<HTMLButtonElement>('button'):null;if(button?.classList.contains('language-close'))dialog.close();const locale=button?.dataset.locale;if(isLocale(locale)){chooseLanguage(locale);dialog.close();}});
 dialog.addEventListener('close',()=>{trigger.setAttribute('aria-expanded','false');drawerTrigger.setAttribute('aria-expanded','false');document.body.classList.remove('language-dialog-open');returnFocus.focus();});
-window.addEventListener('storage',event=>{if(event.key!==LANGUAGE_STORAGE_KEY)return;const locale=isLocale(event.newValue)?event.newValue:loadPreference(undefined,navigator.languages);if(locale!==getLocale()){chooseLanguage(locale,false);if(dialog.open){renderDialog();document.getElementById('languageSearch')!.focus();}}});
+window.addEventListener('storage',event=>{if(event.key!==LANGUAGE_STORAGE_KEY)return;const locale=isLocale(event.newValue)?event.newValue:loadPreference(undefined,['en']);if(locale!==getLocale()){chooseLanguage(locale,false);if(dialog.open){renderDialog();document.getElementById('languageSearch')!.focus();}}});
 updateShell();
