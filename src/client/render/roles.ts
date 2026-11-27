@@ -25,7 +25,7 @@ export function renderOfficeRoles(stateFor: (id: RoleId) => { label: string; act
   if (!canReuse) {
     workstations.innerHTML = `<span class="compass-core" aria-hidden="true">✦</span>${workstationOrder.map((id, index) => {
       const role = byId[id];
-      return `<button type="button" class="station" style="--role-color:${(colors[role.color])};--agent-delay:${(index * 0.31).toFixed(2)}s" data-role="${(id)}"><span class="station-avatar">${(role.icon)}</span><span class="station-body"></span><span class="station-desk"></span><span class="station-name">${(id)}</span></button>`;
+      return `<button type="button" class="station" style="--role-color:${(colors[role.color])};--agent-delay:${(index * 0.31).toFixed(2)}s" data-role="${(id)}"><span class="station-avatar">${(role.icon)}</span><span class="station-body"></span><span class="station-desk"><span class="station-console-status" aria-hidden="true"><small></small><span></span></span></span><span class="station-name">${(id)}</span></button>`;
     }).join('')}`;
     stations = Array.from(workstations.querySelectorAll<HTMLButtonElement>('.station'));
   }
@@ -44,7 +44,23 @@ export function renderOfficeRoles(stateFor: (id: RoleId) => { label: string; act
     station.classList.toggle('active', state.active);
     station.classList.toggle('spotlight', Boolean(state.spotlight && !state.active));
     station.dataset.workState = state.active ? 'active' : 'idle';
-    station.setAttribute('aria-label', `${th("mdb8db05304")}${trText(role.name)} · ${state.label}${hasNote ? ` · ${state.title}` : ''}`);
+    station.setAttribute('aria-label', `${th("mdb8db05304")}${trText(role.name)} · ${state.label} · ${state.title}`);
+    let consoleStatus = station.querySelector<HTMLElement>('.station-console-status');
+    if (!consoleStatus) {
+      const desk = station.querySelector<HTMLElement>('.station-desk');
+      if (desk) {
+        consoleStatus = document.createElement('span');
+        consoleStatus.className = 'station-console-status';
+        consoleStatus.setAttribute('aria-hidden', 'true');
+        consoleStatus.innerHTML = '<small></small><span></span>';
+        desk.append(consoleStatus);
+      }
+    }
+    if (consoleStatus) {
+      consoleStatus.querySelector('small')!.textContent = state.label;
+      consoleStatus.querySelector('span')!.textContent = state.title;
+      consoleStatus.title = state.title;
+    }
     const thought = station.querySelector<HTMLElement>('.station-thought');
     if (hasNote) {
       const bubble = thought ?? document.createElement('span');
