@@ -348,6 +348,66 @@
 .office-terminal .station.active .station-avatar{animation:station-focus 1.15s ease-in-out infinite alternate}
 .office-terminal .station.active .station-desk:before{animation:agent-console .8s steps(2,end) infinite}
 .office-terminal .station.active .station-thought{border-color:color-mix(in srgb,var(--role-color) 70%,var(--border));box-shadow:0 0 22px color-mix(in srgb,var(--role-color) 16%,transparent),0 8px 24px #0006}
+/* Compact, dimensional agent characters and integrated workstations. */
+.office-terminal .workstations{perspective:1050px}
+.office-terminal .workstations:before{width:min(78%,900px);height:clamp(118px,38%,190px);border-color:#a8a4ff24;box-shadow:0 18px 52px #05070c44,inset 0 5px 28px #a8a4ff08;transform:translate(-50%,-50%) rotateX(8deg)}
+.office-terminal .workstations:after{width:min(78%,900px);height:clamp(118px,38%,190px);border-top-color:#c5b6ff69;border-right-color:#a8a4ff18;filter:drop-shadow(0 0 4px #a8a4ff55);transform:translate(-50%,-50%) rotateX(8deg);animation:compass-arc-spin 18s linear infinite}
+.office-terminal .station,.office-terminal .workstations .station:hover,.office-terminal .workstations .station.active{width:138px;min-height:132px;gap:0;overflow:visible}
+.office-terminal .station-avatar{position:relative;z-index:3;display:grid;place-items:center;width:78px;height:62px;margin:0;background:none;border:0;border-radius:0;box-shadow:none;color:var(--role-color);font-size:0;overflow:visible;transform-origin:50% 85%;filter:drop-shadow(0 8px 7px #0007)}
+.office-terminal .station-avatar:before{content:"";position:absolute;z-index:-1;left:50%;top:14px;width:48px;height:41px;border-radius:50%;background:color-mix(in srgb,var(--role-color) 20%,transparent);filter:blur(17px);opacity:.34;transform:translateX(-50%);transition:opacity .35s}
+.office-terminal .agent-head{width:100%;height:100%;overflow:visible}
+.office-terminal .agent-antenna{stroke:#7f8999;stroke-width:2;stroke-linecap:round}
+.office-terminal .agent-antenna-tip{fill:var(--role-color);filter:drop-shadow(0 0 3px var(--role-color))}
+.office-terminal .agent-ear{fill:none;stroke:#737f91;stroke-width:3;stroke-linecap:round}
+.office-terminal .agent-shell{stroke:#b9c2d1;stroke-opacity:.34;stroke-width:1.5;filter:drop-shadow(0 3px 2px #05070c99)}
+.office-terminal .agent-shell-highlight{fill:none;stroke:#fff;stroke-opacity:.48;stroke-width:1.6;stroke-linecap:round}
+.office-terminal .agent-visor{stroke:#dbe3f1;stroke-opacity:.27;stroke-width:1.25}
+.office-terminal .agent-visor-glint{fill:none;stroke:#fff;stroke-opacity:.38;stroke-width:1.3;stroke-linecap:round}
+.office-terminal .agent-eye{fill:var(--role-color);filter:drop-shadow(0 0 3px var(--role-color));transform-box:fill-box;transform-origin:center}
+.office-terminal .agent-mouth{fill:none;stroke:#7d8999;stroke-width:1.25;stroke-linecap:round}
+.office-terminal .agent-scan-beam{fill:none;stroke:var(--role-color);stroke-width:1;opacity:0;filter:drop-shadow(0 0 3px var(--role-color))}
+.office-terminal .agent-temple{fill:#798598;stroke:#cbd3df;stroke-opacity:.35;stroke-width:1}
+.office-terminal .agent-role-mark{stroke:var(--role-color);stroke-width:2;stroke-linecap:round;filter:drop-shadow(0 0 2px var(--role-color))}
+.office-terminal .station-body{position:relative;z-index:2;display:block;width:82px;height:35px;margin:-3px 0 -3px;opacity:1;background:none;box-shadow:none;overflow:visible}
+.office-terminal .agent-torso{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 4px 3px #0006)}
+.office-terminal .agent-neck{fill:#566273;stroke:#aab4c3;stroke-opacity:.2;stroke-width:1}
+.office-terminal .agent-arm{fill:none;stroke:color-mix(in srgb,var(--role-color) 53%,#677487);stroke-width:8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 1px #0008);transform-box:fill-box;transform-origin:top center}
+.office-terminal .agent-shoulders{fill:color-mix(in srgb,var(--role-color) 34%,#303a49);stroke:#aab5c5;stroke-opacity:.3;stroke-width:1.4}
+.office-terminal .agent-chest{fill:#17202b;stroke:#b3bfce;stroke-opacity:.23;stroke-width:1}
+.office-terminal .agent-chest-light{fill:var(--role-color);filter:drop-shadow(0 0 3px var(--role-color));opacity:.85}
+.office-terminal .station-desk{position:relative;z-index:1;width:112px;min-width:0;max-width:none;height:28px;margin-top:0;border:1px solid #576477;background:linear-gradient(155deg,#303a49,#1c2532 68%,#151c27);border-radius:7px 7px 9px 9px;box-shadow:0 5px 8px #0006, inset 0 1px #ffffff1a;transform:perspective(180px) rotateX(5deg)}
+.office-terminal .station-desk:before{top:4px;left:12%;width:75%;height:16px;border:1px solid #647185;background:linear-gradient(120deg,#101923,#121c28);border-radius:4px;box-shadow:inset 0 0 12px color-mix(in srgb,var(--role-color) 15%,transparent)}
+.office-terminal .station-desk:after{top:10px;right:7%;width:4px;height:4px;background:var(--role-color);box-shadow:0 0 5px color-mix(in srgb,var(--role-color) 60%,transparent)}
+.office-terminal .station-console-status{top:6px;left:15%;width:67%;height:13px;gap:1px}
+.office-terminal .station-console-status small{font-size:6px}
+.office-terminal .station-console-status>span{font-size:5px}
+.office-terminal .station.front-focus .station-desk:before{left:12%;width:75%;height:16px;box-shadow:inset 0 0 14px color-mix(in srgb,var(--role-color) 21%,transparent),0 0 8px color-mix(in srgb,var(--role-color) 12%,transparent)}
+.office-terminal .station.front-focus .station-console-status{top:6px;left:15%;width:67%;height:13px;gap:1px}
+.office-terminal .station.front-focus .station-console-status small{font-size:6px;gap:3px}
+.office-terminal .station.front-focus .station-console-status small:before{flex-basis:4px;width:4px;height:4px}
+.office-terminal .station.front-focus .station-console-status>span{font-size:5px}
+.office-terminal .station-name{position:relative;z-index:2;margin-top:3px;font-size:9px;font-weight:650;letter-spacing:.12em;text-shadow:0 2px 5px #080b10}
+.office-terminal .station-body:before,.office-terminal .station-body:after{display:none}
+.office-terminal .station:not(.active) .station-avatar{animation:agent-idle 3.6s ease-in-out var(--agent-delay,0s) infinite;will-change:transform}
+.office-terminal .station:not(.active) .agent-eyes{animation:agent-blink 5.2s ease-in-out var(--agent-delay,0s) infinite;transform-box:fill-box;transform-origin:center}
+.office-terminal .station:not(.active) .station-desk:before{animation:agent-screen-idle 6.4s ease-in-out var(--agent-delay,0s) infinite}
+.office-terminal .station.active .station-avatar{animation:agent-working-bob 1.8s ease-in-out infinite;filter:drop-shadow(0 8px 8px #0008) drop-shadow(0 0 8px color-mix(in srgb,var(--role-color) 30%,transparent))}
+.office-terminal .station.active .station-avatar:before{opacity:.75;animation:agent-breath 2s ease-in-out infinite alternate}
+.office-terminal .station.active .agent-scan-beam{opacity:.56;animation:agent-scan 1.8s ease-in-out infinite}
+.office-terminal .station.active .agent-arm-left{animation:agent-arm-left .72s ease-in-out infinite alternate}
+.office-terminal .station.active .agent-arm-right{animation:agent-arm-right .72s ease-in-out .36s infinite alternate}
+.office-terminal .station.active .agent-chest-light{animation:agent-breath 1.2s ease-in-out infinite alternate}
+.office-terminal .station.spotlight .station-avatar{filter:drop-shadow(0 8px 7px #0008) drop-shadow(0 0 8px color-mix(in srgb,var(--role-color) 33%,transparent))}
+.office-terminal .station.spotlight .agent-chest-light{animation:agent-complete .7s ease-out 2}
+.office-terminal .station[data-work-state="idle"] .agent-chest-light{opacity:.45}
+@keyframes agent-blink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}
+@keyframes agent-breath{from{opacity:.42}to{opacity:.96}}
+@keyframes agent-working-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes agent-arm-left{to{transform:rotate(-9deg) translateY(2px)}}
+@keyframes agent-arm-right{to{transform:rotate(9deg) translateY(2px)}}
+@keyframes agent-scan{0%,100%{transform:translateY(-3px);opacity:.18}50%{transform:translateY(12px);opacity:.72}}
+@keyframes agent-complete{0%,100%{opacity:.45}45%{opacity:1;filter:drop-shadow(0 0 7px var(--role-color))}}
+@media(prefers-reduced-motion:reduce){.office-terminal .workstations:after,.office-terminal .station:not(.active) .station-avatar,.office-terminal .station:not(.active) .agent-eyes,.office-terminal .station:not(.active) .station-desk:before,.office-terminal .station.active .station-avatar,.office-terminal .station.active .station-avatar:before,.office-terminal .station.active .agent-scan-beam,.office-terminal .station.active .agent-arm,.office-terminal .station.active .agent-chest-light,.office-terminal .station.spotlight .agent-chest-light{animation:none!important;will-change:auto}}
 @keyframes thought-arrive{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}
 @keyframes agent-work-left{to{transform:translate(-2px,4px) rotate(24deg)}}
 @keyframes agent-work-right{to{transform:translate(2px,4px) rotate(-24deg)}}
@@ -407,10 +467,20 @@
  .office-terminal .main-screen{top:14px;left:5%;transform:none;width:90%;height:158px;border-width:1px;border-bottom-width:3px}
  .office-terminal .screen-top,.office-terminal .screen-bottom{height:25px;padding-inline:8px;font-size:9px}
  .office-terminal .workstations{inset:0;left:0;right:0;top:0;bottom:0;display:block}
- .office-terminal .station,.office-terminal .workstations .station:hover,.office-terminal .workstations .station.active{width:96px;min-height:59px}
- .office-terminal .station-avatar{width:32px;height:32px;font-size:18px;border-radius:10px}
- .office-terminal .station-body,.office-terminal .station-desk{display:none}
- .office-terminal .station-name{margin-top:5px;font-size:9px;line-height:1.3;overflow-wrap:anywhere}
+ .office-terminal .workstations:before,.office-terminal .workstations:after{width:94%;height:clamp(94px,34%,132px);top:70%}
+ .office-terminal .station,.office-terminal .workstations .station:hover,.office-terminal .workstations .station.active{width:105px;min-height:118px}
+ .office-terminal .station-avatar{width:62px;height:51px}
+ .office-terminal .station-body{width:65px;height:29px;margin-top:-2px}
+ .office-terminal .station-desk{width:82px;height:24px}
+ .office-terminal .station-desk:before{top:4px;height:13px}
+ .office-terminal .station-console-status{top:5px;height:11px}
+ .office-terminal .station-console-status small{font-size:5px}
+ .office-terminal .station-console-status>span{font-size:4px}
+ .office-terminal .station.front-focus .station-desk:before{height:13px}
+ .office-terminal .station.front-focus .station-console-status{top:5px;height:11px}
+ .office-terminal .station.front-focus .station-console-status small{font-size:5px}
+ .office-terminal .station.front-focus .station-console-status>span{font-size:4px}
+ .office-terminal .station-name{margin-top:3px;font-size:8px;line-height:1.3;overflow-wrap:anywhere}
  .office-terminal .portfolio-heading{padding:14px 15px}
  .office-terminal .office-position-row{grid-template-columns:minmax(0,1fr) minmax(110px,.7fr);gap:10px 12px;padding:14px}
  .office-terminal .office-position-row .position-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-column:1/-1;gap:9px 12px}
@@ -424,7 +494,7 @@
  .office-terminal .position-contract{font-size:9px}
  .office-terminal .live-trades-list{max-height:none}
 }
-@media(max-width:360px){.office-terminal .office-scene{height:348px}.office-terminal .workstations{inset:0;left:0;right:0;top:0;bottom:0}.office-terminal .station,.office-terminal .workstations .station:hover,.office-terminal .workstations .station.active{width:86px}.office-terminal .station-name{font-size:8px}.office-terminal .office-position-row{padding:12px 10px;grid-template-columns:minmax(0,1fr) minmax(96px,.7fr)}}
+@media(max-width:360px){.office-terminal .office-scene{height:348px}.office-terminal .workstations{inset:0;left:0;right:0;top:0;bottom:0}.office-terminal .station,.office-terminal .workstations .station:hover,.office-terminal .workstations .station.active{width:94px;min-height:108px}.office-terminal .station-avatar{width:56px;height:46px}.office-terminal .station-body{width:59px;height:26px}.office-terminal .station-desk{width:76px;height:22px}.office-terminal .station-name{font-size:7px}.office-terminal .office-position-row{padding:12px 10px;grid-template-columns:minmax(0,1fr) minmax(96px,.7fr)}}
 @keyframes compass-arc-spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 
 /* Public landing hero: open editorial layout with a local network canvas. */

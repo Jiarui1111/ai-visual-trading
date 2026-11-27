@@ -13,6 +13,45 @@ export function renderRoles(frame: Frame, scenario: ScenarioRecord, selectedRole
     title: latestRoleEvent(scenario, frame.index, id)?.title ?? tr("m95ad9fea4b") }), selectedRole);
 }
 
+function agentPortrait(role: (typeof roles)[number]): string {
+  const id = role.id.toLowerCase();
+  const eyes: Record<RoleId, string> = {
+    CHIEF: '<path class="agent-eye" d="M34 35l5-4 5 4-5 4z"/><path class="agent-eye" d="M56 35l5-4 5 4-5 4z"/>',
+    SCAN: '<path class="agent-eye" d="M35 31h7v9h-7z"/><path class="agent-eye" d="M56 31h7v9h-7z"/>',
+    VET: '<circle class="agent-eye" cx="39" cy="35" r="4.2"/><circle class="agent-eye" cx="59" cy="35" r="4.2"/>',
+    SOCIAL: '<path class="agent-eye" d="M39 30l1.8 3.4 3.7.6-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.7-.6z"/><path class="agent-eye" d="M59 30l1.8 3.4 3.7.6-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.7-.6z"/>',
+    SIZE: '<path class="agent-eye" d="M39 30l5 5-5 5-5-5z"/><path class="agent-eye" d="M59 30l5 5-5 5-5-5z"/>',
+    FILLS: '<ellipse class="agent-eye" cx="39" cy="35" rx="3.5" ry="5"/><ellipse class="agent-eye" cx="59" cy="35" rx="3.5" ry="5"/>',
+    RISK: '<path class="agent-eye" d="M39 30l4.5 2.5v5L39 40l-4.5-2.5v-5z"/><path class="agent-eye" d="M59 30l4.5 2.5v5L59 40l-4.5-2.5v-5z"/>',
+    CRAWLER: '<path class="agent-eye" d="M34 32l3-3h4l3 3v6l-3 3h-4l-3-3z"/><path class="agent-eye" d="M54 32l3-3h4l3 3v6l-3 3h-4l-3-3z"/>',
+  };
+  return `<svg class="agent-head" viewBox="0 0 100 70" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="head-${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="color-mix(in srgb,var(--role-color) 72%,#f3f5ff)"/><stop offset=".48" stop-color="color-mix(in srgb,var(--role-color) 48%,#667087)"/><stop offset="1" stop-color="#343d4d"/></linearGradient><linearGradient id="visor-${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1b2430"/><stop offset="1" stop-color="#080d14"/></linearGradient></defs>
+    <path class="agent-antenna" d="M50 12V7"/><circle class="agent-antenna-tip" cx="50" cy="6" r="2.5"/>
+    <path class="agent-ear" d="M15 29q-5 1-5 7t5 8M85 29q5 1 5 7t-5 8"/>
+    <path class="agent-shell" fill="url(#head-${id})" d="M19 29Q20 13 37 12h26q17 1 18 17l-1 21q-1 12-14 13H34Q21 62 20 50z"/>
+    <path class="agent-shell-highlight" d="M27 25q3-8 12-9"/>
+    <path class="agent-visor" fill="url(#visor-${id})" d="M27 29q1-7 10-7h26q9 0 10 7v17q-1 8-10 8H37q-9 0-10-8z"/>
+    <path class="agent-visor-glint" d="M33 28q3-3 8-3"/>
+    <g class="agent-eyes">${eyes[role.id]}</g>
+    <path class="agent-mouth" d="M46 47q4 2 8 0"/>
+    <path class="agent-scan-beam" d="M29 34h42"/>
+    <circle class="agent-temple" cx="23" cy="37" r="2"/><circle class="agent-temple" cx="77" cy="37" r="2"/>
+    <path class="agent-role-mark" d="M47 15h6"/>
+  </svg>`;
+}
+
+function agentTorso(): string {
+  return `<svg class="agent-torso" viewBox="0 0 100 46" aria-hidden="true" focusable="false">
+    <path class="agent-neck" d="M43 0h14v8H43z"/>
+    <path class="agent-arm agent-arm-left" d="M31 13Q20 15 18 26l-5 7q-2 4 2 5t7-3l9-8"/>
+    <path class="agent-arm agent-arm-right" d="M69 13q11 2 13 13l5 7q2 4-2 5t-7-3l-9-8"/>
+    <path class="agent-shoulders" d="M31 11q8-5 19-5t19 5l5 7-4 23H30l-4-23z"/>
+    <path class="agent-chest" d="M39 15h22l2 15H37z"/>
+    <circle class="agent-chest-light" cx="50" cy="22" r="2.6"/>
+  </svg>`;
+}
+
 export function renderOfficeRoles(stateFor: (id: RoleId) => { label: string; active: boolean; title: string; spotlight?: boolean }, selectedRole: RoleId | null, live = false): void {
   element('agentGrid').innerHTML = roles.map((role) => {
     const state = stateFor(role.id);
@@ -25,7 +64,7 @@ export function renderOfficeRoles(stateFor: (id: RoleId) => { label: string; act
   if (!canReuse) {
     workstations.innerHTML = `<span class="compass-core" aria-hidden="true">✦</span>${workstationOrder.map((id, index) => {
       const role = byId[id];
-      return `<button type="button" class="station" style="--role-color:${(colors[role.color])};--agent-delay:${(index * 0.31).toFixed(2)}s" data-role="${(id)}"><span class="station-avatar">${(role.icon)}</span><span class="station-body"></span><span class="station-desk"><span class="station-console-status" aria-hidden="true"><small></small><span></span></span></span><span class="station-name">${(id)}</span></button>`;
+      return `<button type="button" class="station" style="--role-color:${(colors[role.color])};--agent-delay:${(index * 0.31).toFixed(2)}s" data-role="${(id)}"><span class="station-avatar">${agentPortrait(role)}</span><span class="station-body">${agentTorso()}</span><span class="station-desk"><span class="station-console-status" aria-hidden="true"><small></small><span></span></span></span><span class="station-name">${(id)}</span></button>`;
     }).join('')}`;
     stations = Array.from(workstations.querySelectorAll<HTMLButtonElement>('.station'));
   }
